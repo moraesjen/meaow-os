@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* ===== design tokens =====
+   fontes empacotadas via @fontsource (funcionam offline no APK)
+   cores: rosa bebê de fundo, verde SUAVE p/ destaques grandes,
+   neon só em texto sobre preto (cara de terminal) */
+@theme {
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-pixel: "Pixelify Sans", "JetBrains Mono", ui-monospace, monospace;
+
+  --color-rosa: #FFD1DC;
+  --color-rosa-claro: #FFF0F5;
+  --color-verde: #BDF3AB;
+  --color-verde-barra: #7FDB6A;
+  --color-verde-neon: #39FF14;
+  --color-salmao: #FFB0B0;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-rosa, #FFD1DC);
+  color: #111;
+  font-family: var(--font-mono);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* pixel art sem borrão */
+.pixelated { image-rendering: crisp-edges; image-rendering: pixelated; }
+
+/* app de celular: rolagem sem barra visível */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* referências sutis de terminal: cursor piscando e entrada "seca" da tela */
+@keyframes blink { 50% { opacity: 0; } }
+.cursor-blink { animation: blink 1s steps(1) infinite; margin-left: 2px; }
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.screen-in { animation: screen-in 180ms steps(3, end) both; }
+
+/* equalizador 8-bit do last.fm */
+@keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+.eq span { animation: eq 900ms steps(4) infinite; }
+.eq span:nth-child(2) { animation-delay: -300ms; }
+.eq span:nth-child(3) { animation-delay: -600ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-in, .cursor-blink, .eq span { animation: none; }
+}
+
+/* Rich text das notas (o preflight do Tailwind zera listas) */
+.rich { line-height: 1.6; }
+.rich ol { list-style: decimal; padding-left: 1.75rem; }
+.rich ul { list-style: square; padding-left: 1.75rem; }
+.rich b, .rich strong { font-weight: 700; }
+.rich i, .rich em { font-style: italic; }
+.rich input[type="checkbox"] {
+  width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px;
+  accent-color: #7FDB6A;
+}
+.rich:empty::before { content: attr(data-placeholder); color: #9ca3af; }
+.rich:focus { outline: none; }
+
+/* texto sobre o contêiner translúcido das notas com estampa: contorno branco suave = leitura fácil */
+.glass-text { text-shadow: 0 0 2px #fff, 0 0 5px #fff, 0 0 8px rgba(255, 255, 255, 0.9); }
+
+/* adesivos: arrastar sem rolar a página */
+.sticker { touch-action: none; user-select: none; -webkit-user-select: none; }
