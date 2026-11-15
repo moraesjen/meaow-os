@@ -1,0 +1,387 @@
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import type { DiaryEntry, MoodId } from '../types'
+import { addDays, brl, dateKey, dayStat, marksBetween, norm, parseKey, shortDate, weekLabel, weekStart } from '../lib'
+import type { DayStat } from '../lib'
+import { DIAS, MOODS } from '../data'
+import { Badge, CARD, Emoticon, HpBar, PixelCard, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
+import { useApp } from '../store'
+
+/* ============================================================
+   ~/stats — progresso e métricas, calculados a partir do que fica
+   arquivado: tarefas concluídas, marcações de hábito, cronograma, diário, XP
+   ============================================================ */
+
+type StatsTab = 'semana' | 'habitos' | 'arquivo'
+
+function countMoods(list: DiaryEntry[]) {
+  return MOODS.map((m) => ({ id: m.id, n: list.filter((e) => e.mood === m.id).length }))
+}
+
+/** humor mais frequente do dia (empate: o mais recente) */
+function dayMood(list: DiaryEntry[]): MoodId | null {
+  const withMood = list.filter((e) => e.mood).sort((a, b) => a.time.localeCompare(b.time))
+  if (!withMood.length) return null
+  const counts = new Map<MoodId, number>()
+  let best: MoodId | null = null
+  let bestN = 0
+  for (const e of withMood) {
+    const n = (counts.get(e.mood!) ?? 0) + 1
+    counts.set(e.mood!, n)
+    if (n >= bestN) {
+      best = e.mood
+      bestN = n
+    }
+  }
+  return best
+}
+
+const pctOf = (done: number, total: number) => (total ? Math.round((done / total) * 100) : 0)
+
+const Tile = ({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) => (
+  <div className={`${CARD} p-3`}>
+    <p className="text-[11px] font-bold leading-tight">{label}</p>
+    <p className="mt-1 font-pixel text-3xl leading-none">{value}</p>
+    {sub && <p className="mt-1 text-[11px] text-gray-600">{sub}</p>}
+  </div>
+)
+
+/** resumo de uma semana (usado na semana atual, nas anteriores e no arquivo) */
+function useWeek(ws: Date) {
+  const app = useApp()
+  const keys = Array.from({ length: 7 }, (_, i) => dateKey(addDays(ws, i)))
+  const from = keys[0]
+  const to = keys[6]
+  const stats = keys.map((k) => dayStat(k, app.routine, app.tasks, app.taskArchive, app.since, app.today))
+  const valid = stats.filter((s): s is DayStat => s !== null)
+  const planned = valid.reduce((a, s) => a + s.planned, 0)
+  const done = valid.reduce((a, s) => a + s.done, 0)
+  const routineTotal = valid.reduce((a, s) => a + s.routineTotal, 0)
+  const routineDone = valid.reduce((a, s) => a + s.routineDone, 0)
+  const tasksDone = valid.reduce((a, s) => a + s.tasksDone, 0)
+  const habitMarks = app.habits.reduce((a, h) => a + marksBetween(h, from, to), 0)
+  const isCurrent = from === dateKey(weekStart(app.now))
+  const snapshot = app.habitWeeks.find((w) => w.weekStart === from)
+  const goals = isCurrent
+    ? app.habits.filter((h) => h.name.trim()).map((h) => h.checks >= h.goal)
+    : (snapshot?.items.map((i) => i.checks >= i.goal) ?? [])
+  const xp = keys.reduce((a, k) => a + (app.xpLog[k] ?? 0), 0)
+  const entries = app.diary.filter((e) => e.date >= from && e.date <= to)
+  return { keys, from, to, stats, planned, done, routineTotal, routineDone, tasksDone, habitMarks, goals, xp, entries, hasData: valid.length > 0 }
+}
+
+/* ---------------- semana ---------------- */
+
+function WeekView() {
+  const app = useApp()
+  const [offset, setOffset] = useState(0)
+  const ws = weekStart(addDays(app.now, offset * 7))
+  const w = useWeek(ws)
+  const moods = countMoods(w.entries)
+  const best =
+    [...w.entries]
+      .filter((e) => e.text.trim())
+      .sort((a, b) => {
+        const good = (e: DiaryEntry) => (e.mood === 'feliz' || e.mood === 'calma' ? 1 : 0)
+        return good(b) - good(a) || b.text.length - a.text.length
+      })[0] ?? null
+
+  return (
+    <>
+      <div className={`${CARD} flex items-center justify-between gap-2 p-2`}>
+        <TxtBtn onClick={() => setOffset(offset - 1)} title="semana anterior">
+          {'<'}
+        </TxtBtn>
+        <div className="min-w-0 text-center">
+          <p className="truncate font-pixel text-xl leading-none">{offset === 0 ? 'esta semana' : weekLabel(ws)}</p>
+          <p className="mt-0.5 text-[11px] text-gray-500">
+            {shortDate(w.from)} a {shortDate(w.to)}
+          </p>
+        </div>
+        <TxtBtn onClick={() => setOffset(Math.min(0, offset + 1))} disabled={offset >= 0} title="próxima semana">
+          {'>'}
+        </TxtBtn>
+      </div>
+
+      <PixelCard title="dia a dia" action={<span className="text-xs font-bold">{pctOf(w.done, w.planned)}% feito</span>}>
+        <div className="grid grid-cols-7 gap-1.5">
+          {w.keys.map((k, i) => {
+            const s = w.stats[i]
+            const pct = s ? pctOf(s.done, s.planned) : 0
+            const mood = dayMood(app.diary.filter((e) => e.date === k))
+            const isToday = k === app.today
+            return (
+              <div key={k} className="flex flex-col items-center gap-1">
+                <span className={`px-0.5 text-[11px] font-bold ${isToday ? 'bg-black text-verde-neon' : ''}`}>{DIAS[parseKey(k).getDay()]}</span>
+                <div className={`flex h-24 w-full items-end border-2 border-black ${s ? 'bg-white' : 'border-dashed bg-transparent'}`}>
+                  {s && s.planned > 0 && <div className="w-full bg-verde-barra" style={{ height: `${Math.max(pct, 4)}%` }} />}
+                </div>
+                <span className="text-[11px] font-bold">{s ? (s.planned ? `${pct}%` : '–') : '·'}</span>
+                <span className="flex h-4 items-center">{mood && <Emoticon id={mood} size="sm" />}</span>
+              </div>
+            )
+          })}
+        </div>
+        <p className="mt-2 text-[11px] leading-snug text-gray-500">a barra mostra quanto do planejado no dia (cronograma fixo + tarefas) foi feito.</p>
+      </PixelCard>
+
+      {!w.hasData && <p className="text-center text-sm">// sem dados nessa semana (o histórico começa em {shortDate(app.since)})</p>}
+
+      <div className="grid grid-cols-2 gap-3">
+        <Tile label="tarefas concluídas" value={w.tasksDone} />
+        <Tile label="cronograma fixo" value={`${w.routineDone}/${w.routineTotal}`} sub={w.routineTotal ? `${pctOf(w.routineDone, w.routineTotal)}% cumprido` : undefined} />
+        <Tile label="marcações de hábito" value={w.habitMarks} sub={w.goals.length ? `${w.goals.filter(Boolean).length}/${w.goals.length} metas batidas` : undefined} />
+        <Tile label="xp ganho" value={w.xp} />
+      </div>
+
+      <PixelCard title="humor da semana">
+        <div className="flex flex-wrap gap-4 text-sm">
+          {moods.map((m) => (
+            <span key={m.id} className={`flex items-center gap-1 ${m.n ? '' : 'opacity-30'}`}>
+              <Emoticon id={m.id} size="sm" />
+              <b>x{m.n}</b>
+            </span>
+          ))}
+        </div>
+      </PixelCard>
+
+      <PixelCard title="retrato do diário">
+        {best ? (
+          <blockquote className="border-l-4 border-black bg-rosa-claro p-3 text-sm leading-relaxed">
+            <p className="mb-1 flex items-center gap-1 text-[11px] font-bold text-gray-600">
+              {best.mood && <Emoticon id={best.mood} size="sm" />} melhor dia: {shortDate(best.date)}
+            </p>
+            <p className="whitespace-pre-wrap">{best.text.length > 200 ? `${best.text.slice(0, 200)}...` : best.text}</p>
+          </blockquote>
+        ) : (
+          <p className="text-sm text-gray-500">// escreva no diário pra ver o retrato da semana</p>
+        )}
+      </PixelCard>
+    </>
+  )
+}
+
+/* ---------------- hábitos ---------------- */
+
+type Cell = 'hit' | 'part' | 'miss' | 'none'
+const CELL_CLASS: Record<Cell, string> = {
+  hit: 'bg-verde-barra',
+  part: 'bg-verde',
+  miss: 'bg-white',
+  none: 'border-dashed bg-transparent',
+}
+
+function HabitsProgress() {
+  const app = useApp()
+  const ws = weekStart(app.now)
+  const past = Array.from({ length: 7 }, (_, i) => dateKey(addDays(ws, -(7 - i) * 7))) // mais antiga -> mais recente
+  const byWeek = new Map(app.habitWeeks.map((w) => [w.weekStart, w]))
+  const live = app.habits.filter((h) => h.name.trim())
+
+  return (
+    <>
+      <div className={`${CARD} flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-[11px] font-bold`}>
+        <span className="flex items-center gap-1">
+          <span className="block h-4 w-4 border-2 border-black bg-verde-barra" /> meta batida
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="block h-4 w-4 border-2 border-black bg-verde" /> fez um pouco
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="block h-4 w-4 border-2 border-black bg-white" /> não fez
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="block h-4 w-4 border-2 border-dashed border-black" /> não existia
+        </span>
+      </div>
+
+      {live.length === 0 && <p className="text-center text-sm">// nenhum hábito cadastrado</p>}
+      {live.map((h) => {
+        const cells: Cell[] = [
+          ...past.map((wk): Cell => {
+            const it = byWeek.get(wk)?.items.find((i) => norm(i.name) === norm(h.name))
+            if (!it) return 'none'
+            return it.checks >= it.goal ? 'hit' : it.checks > 0 ? 'part' : 'miss'
+          }),
+          h.checks >= h.goal ? 'hit' : h.checks > 0 ? 'part' : 'miss',
+        ]
+        // sequência de semanas batendo a meta (a semana atual só conta se já bateu)
+        let streak = 0
+        for (let i = cells.length - 1; i >= 0; i--) {
+          if (cells[i] === 'hit') streak += 1
+          else if (i === cells.length - 1) continue
+          else break
+        }
+        return (
+          <PixelCard key={h.id} title={h.name} action={<Tag>{h.period === 'fds' ? 'fim de semana' : 'seg a sex'}</Tag>}>
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <HpBar value={h.checks} max={h.goal} segments={Math.max(1, h.goal)} />
+              <b>
+                {h.checks}/{h.goal}
+              </b>
+              <span className="text-gray-600">esta semana</span>
+              {h.stars > 0 && <b className="bg-black px-1 text-verde-neon">★ x{h.stars}</b>}
+            </div>
+            <p className="mt-3 text-[11px] font-bold">últimas 8 semanas</p>
+            <div className="mt-1 flex gap-1">
+              {cells.map((c, i) => (
+                <span key={i} className={`h-7 flex-1 border-2 border-black ${CELL_CLASS[c]} ${i === cells.length - 1 ? 'shadow-[inset_0_-3px_0_0_#000]' : ''}`} />
+              ))}
+            </div>
+            <div className="mt-1 flex justify-between text-[11px] text-gray-500">
+              <span>8 sem. atrás</span>
+              <span>esta semana</span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2 border-t-2 border-dashed border-black pt-2 text-xs">
+              <span>
+                sequência: <b>{streak} sem.</b>
+              </span>
+              <span>
+                marcações: <b>{h.history?.length ?? 0}</b>
+              </span>
+            </div>
+          </PixelCard>
+        )
+      })}
+    </>
+  )
+}
+
+/* ---------------- arquivo ---------------- */
+
+function WeekRow({ ws }: { ws: Date }) {
+  const w = useWeek(ws)
+  const moods = countMoods(w.entries).filter((m) => m.n > 0)
+  return (
+    <div className="border-b-2 border-dashed border-black py-3 first:pt-0 last:border-b-0 last:pb-0">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-bold">{weekLabel(ws)}</span>
+        <span className="text-[11px] text-gray-500">
+          {shortDate(w.from)} a {shortDate(w.to)}
+        </span>
+      </div>
+      {w.hasData ? (
+        <>
+          <div className="mt-1.5 flex items-center gap-2 text-xs">
+            <HpBar value={w.done} max={Math.max(1, w.planned)} />
+            <b>{pctOf(w.done, w.planned)}% feito</b>
+          </div>
+          <p className="mt-1 text-xs text-gray-700">
+            {w.tasksDone} tarefas · {w.goals.length ? `${w.goals.filter(Boolean).length}/${w.goals.length} metas` : 'sem metas'} · {w.xp} xp
+          </p>
+          {moods.length > 0 && (
+            <div className="mt-1 flex gap-2 text-xs">
+              {moods.map((m) => (
+                <span key={m.id} className="flex items-center gap-0.5">
+                  <Emoticon id={m.id} size="sm" />x{m.n}
+                </span>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="mt-1 text-xs text-gray-400">// sem dados</p>
+      )}
+    </div>
+  )
+}
+
+function ArchiveView() {
+  const app = useApp()
+  const weeks = Array.from({ length: 8 }, (_, i) => weekStart(addDays(app.now, -i * 7)))
+  const done = [
+    ...app.tasks.filter((t) => t.doneAt).map((t) => ({ id: t.id, title: t.title, doneAt: t.doneAt as string })),
+    ...app.taskArchive.map((t) => ({ id: t.id, title: t.title, doneAt: t.doneAt })),
+  ].sort((a, b) => b.doneAt.localeCompare(a.doneAt))
+  const days = [...new Set(done.map((t) => t.doneAt))].slice(0, 21)
+  const monthEntries = app.diary.filter((e) => e.date.startsWith(app.today.slice(0, 7)))
+  const tagCounts = new Map<string, number>()
+  for (const e of monthEntries) for (const t of e.tags) tagCounts.set(norm(t), (tagCounts.get(norm(t)) ?? 0) + 1)
+  const topTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12)
+  const c = app.finCalc
+
+  return (
+    <>
+      <PixelCard title="semanas">
+        {weeks.map((ws) => (
+          <WeekRow key={dateKey(ws)} ws={ws} />
+        ))}
+      </PixelCard>
+
+      <PixelCard title="tarefas concluídas" action={<b className="text-sm">{done.length}</b>}>
+        <p className="mb-1 text-[11px] text-gray-500">tudo que você concluiu fica guardado aqui (as riscadas saem do to-do na virada do dia).</p>
+        {days.length === 0 && <p className="text-sm text-gray-500">// nada concluído ainda</p>}
+        {days.map((d) => (
+          <div key={d}>
+            <SubTitle>{d === app.today ? 'hoje' : shortDate(d)}</SubTitle>
+            {done
+              .filter((t) => t.doneAt === d)
+              .map((t) => (
+                <p key={t.id} className="flex min-h-[32px] items-center gap-2 text-sm">
+                  <span className="shrink-0 bg-verde px-0.5 font-bold">[X]</span>
+                  <span className="min-w-0 truncate">{t.title}</span>
+                </p>
+              ))}
+          </div>
+        ))}
+      </PixelCard>
+
+      <PixelCard title="tags do mês">
+        {topTags.length === 0 ? (
+          <p className="text-sm text-gray-500">// use tags nas entradas do diário</p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {topTags.map(([t, n]) => (
+              <Badge key={t}>
+                --{t} x{n}
+              </Badge>
+            ))}
+          </div>
+        )}
+      </PixelCard>
+
+      <PixelCard title="dinheiro do mês">
+        {c ? (
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="border-2 border-black bg-verde p-2">
+              entrou
+              <p className="text-sm font-bold">{brl(c.entradas)}</p>
+            </div>
+            <div className="border-2 border-black p-2">
+              saiu
+              <p className="text-sm font-bold">{brl(c.gastos)}</p>
+            </div>
+            <div className="col-span-2 border-2 border-black p-2">
+              saldo livre <b>{brl(c.livre)}</b> · no cofre <b>{brl(c.preso)}</b>
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm text-gray-500">// preencha o marco zero em ./financas</p>
+        )}
+      </PixelCard>
+    </>
+  )
+}
+
+/* ---------------- tela ---------------- */
+
+export function StatsScreen() {
+  const [tab, setTab] = useState<StatsTab>('semana')
+  return (
+    <div className="space-y-4">
+      <ScreenHeader path="~/stats" />
+      <Segmented
+        options={[
+          { id: 'semana', label: 'semana' },
+          { id: 'habitos', label: 'hábitos' },
+          { id: 'arquivo', label: 'arquivo' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+      {tab === 'semana' && <WeekView />}
+      {tab === 'habitos' && <HabitsProgress />}
+      {tab === 'arquivo' && <ArchiveView />}
+    </div>
+  )
+}
