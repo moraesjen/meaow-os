@@ -12,24 +12,34 @@ import { formatMoneyInput } from './lib'
 export const CARD_FRAME = 'border-[3px] border-black rounded-none shadow-[4px_4px_0px_0px_#000000]'
 export const CARD = `bg-white ${CARD_FRAME}`
 
-export function PixelCard({ title, action, children, className = '', bodyClass = 'p-4', headerClass = '', style }: {
+export function PixelCard({ title, action, help, children, className = '', bodyClass = 'p-4', headerClass = '', style }: {
   title?: ReactNode
   action?: ReactNode
+  /** "como funciona" do card: fica escondido atrás de um [ ? ] ao lado do título */
+  help?: ReactNode
   children: ReactNode
   className?: string
   bodyClass?: string
   headerClass?: string
   style?: CSSProperties
 }) {
+  const [helpOpen, setHelpOpen] = useState(false)
   return (
     <section className={`${CARD} ${className}`} style={style}>
       {title != null && (
         <header className={`flex min-h-[48px] items-center justify-between gap-2 border-b-[3px] border-black px-4 py-1 ${headerClass}`}>
-          <h2 className="flex min-w-0 items-center gap-2 font-pixel text-xl leading-none lowercase">{title}</h2>
+          <div className="flex min-w-0 items-center gap-1">
+            <h2 className="flex min-w-0 items-center gap-2 whitespace-nowrap font-pixel text-xl leading-none lowercase">{title}</h2>
+            {help != null && <QBtn open={helpOpen} onClick={() => setHelpOpen((o) => !o)} />}
+          </div>
           {action && <div className="shrink-0">{action}</div>}
         </header>
       )}
-      <div className={bodyClass}>{children}</div>
+      <div className={bodyClass}>
+        {/* corpo sem padding (bodyClass=""): a explicação ganha margem própria pra não encostar na borda */}
+        {help != null && helpOpen && <HelpBox className={bodyClass.trim() ? 'mb-3' : 'm-3'}>{help}</HelpBox>}
+        {children}
+      </div>
     </section>
   )
 }
@@ -202,35 +212,42 @@ function useTypewriter(text: string, speed = 16) {
   return text.slice(0, n)
 }
 
-/** Cabeçalho das telas: o caminho "digita" ao entrar na tela */
+/**
+ * Cabeçalho das telas: o caminho "digita" ao entrar na tela.
+ * Fica preso no topo ao rolar (faixa rosa atrás), então o [ < ] de voltar está sempre à mão
+ * — inclusive no ./cron, que abre rolado até a hora atual.
+ * -mx-4/-mt-2 cobrem o padding do <main> (px-4 pt-2): a faixa vai de ponta a ponta e o card fica no mesmo lugar.
+ * -top-2 (e não top-0): o sticky para no padding-top do <main>, então sobe 8px pra faixa rosa tapar essa fresta.
+ * A sombra rosa de 8px embaixo faz o conteúdo sumir um pouco antes do card (sem mudar o espaçamento).
+ * z-40: acima dos adesivos das notas (z 20/30) e abaixo da barra de abas (z-50).
+ */
 export function ScreenHeader({ path, onBack, right }: { path: string; onBack?: () => void; right?: ReactNode }) {
   const typed = useTypewriter(path)
   return (
-    <div className={`${CARD} flex min-h-[52px] items-center justify-between gap-2 px-2 py-1`}>
-      <div className="flex min-w-0 items-center gap-1">
-        {onBack && (
-          <TxtBtn onClick={onBack} title="voltar">
-            {'<'}
-          </TxtBtn>
-        )}
-        <h1 className="truncate font-pixel text-2xl leading-none">
-          {typed}
-          <Cursor />
-        </h1>
+    <div className="sticky -top-2 z-40 -mx-4 -mt-2 bg-rosa px-4 pt-2 shadow-[0_8px_0_0_var(--color-rosa)]">
+      <div className={`${CARD} flex min-h-[52px] items-center justify-between gap-2 px-2 py-1`}>
+        <div className="flex min-w-0 items-center gap-1">
+          {onBack && (
+            <TxtBtn onClick={onBack} title="voltar">
+              {'<'}
+            </TxtBtn>
+          )}
+          <h1 className="truncate font-pixel text-2xl leading-none">
+            {typed}
+            <Cursor />
+          </h1>
+        </div>
+        {right && <div className="shrink-0">{right}</div>}
       </div>
-      {right && <div className="shrink-0">{right}</div>}
     </div>
   )
 }
 
-/** silhueta pixel-art usada enquanto não há foto */
+/** enquanto não há foto: o avatar padrão "pessoa sem foto" (cabeça + ombros, sem rosto), em pixel-art 16x16 */
 const PixelPerson = () => (
-  <svg viewBox="0 0 12 12" className="h-full w-full" shapeRendering="crispEdges" aria-hidden>
-    <rect width="12" height="12" fill="#FFF0F5" />
-    <path d="M4 2h4v1h1v3H8v1H4V6H3V3h1z" fill="#000" />
-    <path d="M5 7h2v1H5z" fill="#000" />
-    <path d="M2 8h8v1h1v3H1V9h1z" fill="#000" />
-    <path d="M5 4h1v1H5zM7 4h1v1H7z" fill="#39FF14" />
+  <svg viewBox="0 0 16 16" className="h-full w-full" shapeRendering="crispEdges" role="img" aria-label="sem foto de perfil">
+    <rect width="16" height="16" fill="#FFF0F5" />
+    <path d="M6 2h4v1h1v5h-1v1H6V8H5V3h1zM4 10h8v1h2v1h1v4H1v-4h1v-1h2z" fill="#F7A8BE" />
   </svg>
 )
 
@@ -285,11 +302,29 @@ export function MoneyField({ value, onChange, placeholder = '0,00', autoFocus, o
   )
 }
 
-/** Rótulo visível acima de um campo (+ dica opcional) */
-export function Labeled({ label, hint, children, className = '' }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
+/**
+ * Rótulo visível acima de um campo.
+ * `hint` fica sempre à vista (avisos curtos que não podem passar batido); `help` fica atrás de um [ ? ].
+ */
+export function Labeled({ label, hint, help, children, className = '' }: {
+  label: string
+  hint?: ReactNode
+  help?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
   return (
     <div className={`min-w-0 ${className}`}>
-      <span className="mb-1 block text-xs font-bold">{label}</span>
+      {help != null ? (
+        <div className="mb-1 flex items-center gap-1">
+          <span className="min-w-0 text-xs font-bold">{label}</span>
+          <QBtn open={open} onClick={() => setOpen((o) => !o)} className="-my-1" />
+        </div>
+      ) : (
+        <span className="mb-1 block text-xs font-bold">{label}</span>
+      )}
+      {help != null && open && <HelpBox className="mb-2">{help}</HelpBox>}
       {children}
       {hint && <span className="mt-1 block text-[11px] leading-snug text-gray-500">{hint}</span>}
     </div>
@@ -304,7 +339,50 @@ export function Help({ children, label = 'como funciona' }: { children: ReactNod
       <TxtBtn active={open} onClick={() => setOpen((o) => !o)}>
         ? {label}
       </TxtBtn>
-      {open && <div className="mt-2 border-2 border-dashed border-black bg-rosa-claro p-3 text-xs leading-relaxed">{children}</div>}
+      {open && <HelpBox className="mt-2">{children}</HelpBox>}
+    </div>
+  )
+}
+
+/** [ ? ]: mostra/esconde a explicação de como aquilo funciona. abre ali mesmo, embaixo (sem pop-up) */
+export function QBtn({ open, onClick, className = '' }: { open: boolean; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      aria-label={open ? 'esconder explicação' : 'como funciona'}
+      title="como funciona"
+      className={`min-h-9 shrink-0 whitespace-nowrap px-1 font-mono text-xs font-bold normal-case transition-colors active:translate-y-px ${
+        open ? 'bg-verde' : 'hover:bg-black hover:text-white'
+      } ${className}`}
+    >
+      [ ? ]
+    </button>
+  )
+}
+
+/** a explicação aberta por um [ ? ] */
+export const HelpBox = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
+  <div className={`border-2 border-dashed border-black bg-rosa-claro p-3 text-xs font-normal leading-relaxed text-black ${className}`}>{children}</div>
+)
+
+/** bloco com um [ ? ] à direita; a explicação abre logo abaixo dele */
+export function WithHelp({ children, help, align = 'center', className = '' }: {
+  children: ReactNode
+  help: ReactNode
+  /** 'start': o [ ? ] fica no alto (blocos com mais de uma linha) */
+  align?: 'center' | 'start'
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={className}>
+      <div className={`flex justify-between gap-2 ${align === 'start' ? 'items-start' : 'items-center'}`}>
+        <div className="min-w-0 flex-1">{children}</div>
+        <QBtn open={open} onClick={() => setOpen((o) => !o)} className={align === 'start' ? '-mt-2' : '-my-2'} />
+      </div>
+      {open && <HelpBox className="mt-2">{help}</HelpBox>}
     </div>
   )
 }
@@ -383,7 +461,17 @@ export function HpBar({ value, max, segments = 10, color = NEON, over = '#FFB0B0
   )
 }
 
-/** Linha de sub-título dentro de um card */
-export const SubTitle = ({ children }: { children: ReactNode }) => (
-  <p className="mb-1.5 mt-4 border-b-2 border-dashed border-black pb-1 text-xs font-bold first:mt-0">{children}</p>
-)
+/** Linha de sub-título dentro de um card. `help`: [ ? ] ao lado do título, a explicação abre embaixo */
+export function SubTitle({ children, help }: { children: ReactNode; help?: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  if (help == null) return <p className="mb-1.5 mt-4 border-b-2 border-dashed border-black pb-1 text-xs font-bold first:mt-0">{children}</p>
+  return (
+    <div className="mb-1.5 mt-4 first:mt-0">
+      <div className="flex items-center gap-1 border-b-2 border-dashed border-black">
+        <p className="min-w-0 py-1 text-xs font-bold">{children}</p>
+        <QBtn open={open} onClick={() => setOpen((o) => !o)} className="-my-1" />
+      </div>
+      {open && <HelpBox className="mt-1.5">{help}</HelpBox>}
+    </div>
+  )
+}

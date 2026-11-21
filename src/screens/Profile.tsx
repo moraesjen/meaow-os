@@ -1,10 +1,13 @@
 import { useRef, useState } from 'react'
 import { exportBackup, importBackup, processPhoto } from '../device'
-import { BlockBtn, Field, PixelCard, ProfilePhoto, ScreenHeader, Segmented, TxtBtn } from '../ui'
+import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
+import type { CloudState } from '../cloud'
+import { dateKey, pad, todayKey } from '../lib'
+import { BlockBtn, Field, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
-   ~/perfil — foto (do aparelho), nome e backup dos dados
+   ~/perfil — foto (do aparelho), nome, nuvem e backup dos dados
    ============================================================ */
 
 export function ProfileScreen() {
@@ -15,6 +18,8 @@ export function ProfileScreen() {
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState(p.name)
   const [pendingBackup, setPendingBackup] = useState<File | null>(null)
+  const cloud = useCloudStatus()
+  const cloudOn = cloud.state !== 'off' && cloud.state !== 'out'
 
   const onPhoto = async (file: File | undefined) => {
     if (!file) return
@@ -44,7 +49,11 @@ export function ProfileScreen() {
     <div className="space-y-4">
       <ScreenHeader path="~/perfil" onBack={() => app.setView('dashboard')} />
 
-      <PixelCard title="foto" bodyClass="flex flex-col items-center gap-3 p-4">
+      <PixelCard
+        title="foto"
+        bodyClass="flex flex-col items-center gap-3 p-4"
+        help={`a foto é recortada no centro (quadrada)${cloudOn ? ' e vai junto pra nuvem.' : ' e fica salva neste aparelho.'} o efeito 8-bit deixa ela pixelada.`}
+      >
         <ProfilePhoto profile={p} className="h-48 w-48 border-[3px] border-black" />
         <input
           ref={photoInput}
@@ -77,7 +86,6 @@ export function ProfileScreen() {
             </TxtBtn>
           </>
         )}
-        <p className="text-center text-[11px] text-gray-500">a foto é recortada no centro (quadrada) e fica salva só neste aparelho.</p>
       </PixelCard>
 
       <PixelCard title="nome" bodyClass="flex gap-2 p-4">
@@ -94,10 +102,24 @@ export function ProfileScreen() {
         </BlockBtn>
       </PixelCard>
 
-      <PixelCard title="backup" bodyClass="space-y-2 p-3">
-        <p className="text-[11px] text-gray-600">seus dados ficam só neste aparelho. exporte um backup antes de trocar de celular ou reinstalar o app.</p>
+      <CloudCard />
+
+      <PixelCard
+        title="backup"
+        bodyClass="space-y-2 p-3"
+        help={
+          cloudOn
+            ? 'com a nuvem ligada, seus dados também ficam no supabase. o backup .json é uma cópia extra, bom de ter antes de mudanças grandes.'
+            : 'sem a nuvem, seus dados ficam só neste aparelho: exporte um backup antes de trocar de celular ou reinstalar o app.'
+        }
+      >
         <div className="flex gap-2">
-          <BlockBtn className="flex-1" onClick={exportBackup}>
+          <BlockBtn
+            className="flex-1"
+            onClick={() => {
+              exportBackup().catch((e) => app.log(`[ !! ] ${e instanceof Error ? e.message : 'não deu pra exportar'}`))
+            }}
+          >
             [ exportar ]
           </BlockBtn>
           <BlockBtn className="flex-1" onClick={() => backupInput.current?.click()}>
@@ -117,6 +139,7 @@ export function ProfileScreen() {
         {pendingBackup && (
           <div className="border-2 border-black bg-salmao p-2 text-xs">
             <p className="font-bold">substituir TODOS os dados atuais por &quot;{pendingBackup.name}&quot;?</p>
+            {cloudOn && <p className="mt-1">a nuvem também recebe esses dados.</p>}
             <div className="mt-2 flex gap-2">
               <BlockBtn size="sm" onClick={restore}>
                 [ sim, restaurar ]
@@ -129,5 +152,269 @@ export function ProfileScreen() {
         )}
       </PixelCard>
     </div>
+  )
+}
+
+/* ---------------- nuvem ---------------- */
+
+function syncLabel(ms: number | null) {
+  if (!ms) return 'ainda não sincronizou'
+  const d = new Date(ms)
+  const day = dateKey(d) === todayKey() ? 'hoje' : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
+  return `${day} às ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+const CLOUD_TAG: Record<CloudState, { label: string; tone: 'gray' | 'salmao' | 'neon' }> = {
+  off: { label: 'desligada', tone: 'gray' },
+  out: { label: 'sem conta', tone: 'gray' },
+  syncing: { label: 'ligada', tone: 'neon' },
+  ok: { label: 'ligada', tone: 'neon' },
+  offline: { label: 'offline', tone: 'gray' },
+  error: { label: 'atenção', tone: 'salmao' },
+  choose: { label: 'atenção', tone: 'salmao' },
+}
+
+/** nuvem (Supabase): conectar o projeto → entrar / criar conta → sincroniza sozinho */
+function CloudCard() {
+  const app = useApp()
+  const st = useCloudStatus()
+  const saved = readCloudConfig()
+  const [url, setUrl] = useState(saved?.url ?? '')
+  const [key, setKey] = useState(saved?.key ?? '')
+  const [mode, setMode] = useState<'entrar' | 'criar'>('entrar')
+  const [email, setEmail] = useState('')
+  const [pass, setPass] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
+  const [note, setNote] = useState<string | null>(null)
+  /** nuvem desligada: o formulário só abre ao tocar em [ ligar nuvem ] */
+  const [setup, setSetup] = useState(false)
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setErr(null)
+    try {
+      await fn()
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'algo deu errado')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const connect = () =>
+    run(async () => {
+      const { confirmEmail } = await connectCloudProject(url, key)
+      setMode('criar')
+      setNote(
+        confirmEmail
+          ? 'projeto conectado. crie sua conta: o supabase vai mandar um link de confirmação pro seu e-mail.'
+          : 'projeto conectado. agora crie sua conta (ou entre, se já tiver).',
+      )
+      app.log('[ ok ] projeto conectado')
+    })
+
+  const enter = () =>
+    run(async () => {
+      if (!email.trim() || !pass) throw new Error('preencha e-mail e senha')
+      if (mode === 'entrar') {
+        await cloudSignIn(email, pass)
+        setPass('')
+        setNote(null)
+        app.log('[ ok ] nuvem ligada')
+        return
+      }
+      const r = await cloudSignUp(email, pass)
+      setPass('')
+      if (r === 'confirm') {
+        setMode('entrar')
+        setNote('quase lá: abra o link que chegou no seu e-mail e depois toque em [ entrar ]. (se esse e-mail já tinha conta, é só entrar.)')
+      } else {
+        setNote(null)
+        app.log('[ ok ] nuvem ligada')
+      }
+    })
+
+  const tag = CLOUD_TAG[st.state]
+  const signedIn = st.state !== 'off' && st.state !== 'out'
+  const line =
+    st.state === 'syncing'
+      ? 'sincronizando...'
+      : st.state === 'ok'
+        ? `em dia · última sincronização ${syncLabel(st.lastSync)}`
+        : st.state === 'offline'
+          ? 'sem internet: as mudanças ficam guardadas aqui e sobem quando a conexão voltar.'
+          : st.state === 'error'
+            ? `[ !! ] ${st.message}`
+            : ''
+
+  return (
+    <PixelCard
+      title="nuvem"
+      action={<Tag tone={tag.tone}>{tag.label}</Tag>}
+      bodyClass="space-y-3 p-4"
+      help={
+        <>
+          guarda uma cópia dos seus dados no supabase (grátis) pra usar o app no celular e no pc com os mesmos dados. sem internet, tudo continua
+          funcionando aqui.
+          <br />o 1º aparelho que entrar manda os dados pra nuvem; nos outros, é só entrar com a mesma conta. depois, cada mudança sobe sozinha em
+          poucos segundos. sair não apaga nada deste aparelho.
+          <br />
+          <b>como ligar</b>:
+          <ol className="mt-1 list-decimal space-y-1 pl-4">
+            <li>
+              crie uma conta em <b>supabase.com</b> e um projeto novo. a senha do banco é sua: guarde.
+            </li>
+            <li>
+              no projeto, abra o <b>SQL Editor</b>, cole o arquivo <b>supabase/schema.sql</b> e toque em <b>Run</b>.
+            </li>
+            <li>
+              toque em <b>Connect</b> (no topo do projeto) ou vá em <b>Project Settings → API Keys</b> e copie o <b>Project URL</b> e a chave{' '}
+              <b>publishable</b> (ou a <b>anon public</b>).
+            </li>
+            <li>
+              aqui, toque em <b>[ ligar nuvem ]</b>, cole os dois e toque em <b>[ conectar projeto ]</b>.
+            </li>
+          </ol>
+        </>
+      }
+    >
+      {st.state === 'off' && !setup && (
+        <BlockBtn tone="neon" className="w-full" onClick={() => setSetup(true)}>
+          [ ligar nuvem ]
+        </BlockBtn>
+      )}
+      {st.state === 'off' && setup && (
+        <>
+          <Labeled label="project url">
+            <Field
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://xxxx.supabase.co"
+              inputMode="url"
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+          </Labeled>
+          <Labeled label="chave publishable / anon public" help="é a chave pública: pode ficar no app. nunca cole a secret / service_role (o app recusa).">
+            <Field
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder="sb_publishable_... ou eyJ..."
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+            />
+          </Labeled>
+          <div className="flex items-center gap-2">
+            <BlockBtn tone="neon" className="flex-1" disabled={busy || !url.trim() || !key.trim()} onClick={connect}>
+              {busy ? '[ testando... ]' : '[ conectar projeto ]'}
+            </BlockBtn>
+            <TxtBtn onClick={() => setSetup(false)}>cancelar</TxtBtn>
+          </div>
+        </>
+      )}
+
+      {st.state === 'out' && (
+        <>
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="min-w-0 truncate">
+              projeto: <b>{st.project}</b>
+            </span>
+            <TxtBtn
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await forgetCloudProject()
+                  setNote(null)
+                })
+              }
+            >
+              trocar
+            </TxtBtn>
+          </div>
+          <Segmented
+            flat
+            options={[
+              { id: 'entrar', label: 'entrar' },
+              { id: 'criar', label: 'criar conta' },
+            ]}
+            value={mode}
+            onChange={(v) => {
+              setMode(v)
+              setErr(null)
+            }}
+          />
+          <Labeled label="e-mail">
+            <Field type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" autoCapitalize="off" spellCheck={false} />
+          </Labeled>
+          <Labeled label="senha" help={mode === 'criar' ? 'mínimo 6 caracteres. é a senha da sua conta no app (não a do banco).' : undefined}>
+            <Field
+              type="password"
+              value={pass}
+              onChange={(e) => setPass(e.target.value)}
+              autoComplete={mode === 'entrar' ? 'current-password' : 'new-password'}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !busy) enter()
+              }}
+            />
+          </Labeled>
+          <BlockBtn tone="neon" className="w-full" disabled={busy} onClick={enter}>
+            {busy ? '[ conectando... ]' : mode === 'entrar' ? '[ entrar ]' : '[ criar conta ]'}
+          </BlockBtn>
+        </>
+      )}
+
+      {signedIn && (
+        <>
+          <p className="text-xs">
+            conta: <b className="break-all">{st.email}</b>
+          </p>
+          {st.state === 'choose' ? (
+            <div className="border-2 border-black bg-salmao p-2 text-xs">
+              <p className="font-bold">a nuvem já tem dados de outro aparelho, e este aparelho também. qual versão fica?</p>
+              <p className="mt-1">a escolhida substitui a outra. se tiver dúvida, exporte um backup antes.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <BlockBtn size="sm" disabled={busy} onClick={() => run(() => resolveCloudChoice('cloud'))}>
+                  [ usar os da nuvem ]
+                </BlockBtn>
+                <BlockBtn size="sm" disabled={busy} onClick={() => run(() => resolveCloudChoice('device'))}>
+                  [ manter os daqui ]
+                </BlockBtn>
+              </div>
+            </div>
+          ) : (
+            <p className={`text-xs leading-snug ${st.state === 'error' ? 'font-bold text-red-700' : 'text-gray-700'}`} role="status">
+              {line}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <BlockBtn className="flex-1" disabled={busy || st.state === 'syncing' || st.state === 'choose'} onClick={() => run(syncNow)}>
+              [ sincronizar ]
+            </BlockBtn>
+            <BlockBtn
+              className="flex-1"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await cloudSignOut()
+                  setNote(null)
+                })
+              }
+            >
+              [ sair ]
+            </BlockBtn>
+          </div>
+        </>
+      )}
+
+      {note && <p className="border-2 border-dashed border-black bg-rosa-claro p-2 text-xs leading-relaxed">{note}</p>}
+      {err && (
+        <p className="border-2 border-black bg-salmao p-2 text-xs font-bold" role="alert">
+          [ !! ] {err}
+        </p>
+      )}
+    </PixelCard>
   )
 }

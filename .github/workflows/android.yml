@@ -1,0 +1,85 @@
+# Monta o APK do jennyfer.os a cada push (ou à mão, em Actions > apk android > Run workflow).
+# O APK fica na release "apk" do repositório (jennyfer-os.apk) e também como artefato da execução.
+name: apk android
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: instalar dependências
+        run: npm install --no-audit --no-fund
+
+      - name: montar o app (web)
+        run: npm run build
+
+      - name: criar o projeto android
+        run: |
+          npx cap add android
+          # ícone e tela de abertura a partir de assets/logo.png, com fundo rosa
+          npx --yes @capacitor/assets@3 generate --android \
+            --iconBackgroundColor '#FFD1DC' --iconBackgroundColorDark '#FFD1DC' \
+            --splashBackgroundColor '#FFD1DC' --splashBackgroundColorDark '#FFD1DC' \
+            || echo "aviso: ícones não gerados, usando o padrão do Capacitor"
+          # barras do sistema rosa com ícones escuros, e o app não passa por baixo delas
+          STYLES=android/app/src/main/res/values/styles.xml
+          sed -i 's|\(<style name="AppTheme.NoActionBar"[^>]*>\)|\1\n        <item name="android:statusBarColor">#FFD1DC</item>\n        <item name="android:navigationBarColor">#FFD1DC</item>\n        <item name="android:windowLightStatusBar">true</item>\n        <item name="android:windowLightNavigationBar">true</item>\n        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>|' "$STYLES"
+          npx cap sync android
+
+      - name: chave fixa de assinatura (cada APK novo instala por cima do anterior, sem perder os dados)
+        run: |
+          if [ ! -f android-keystore/debug.keystore ]; then
+            mkdir -p android-keystore
+            keytool -genkeypair -noprompt -keystore android-keystore/debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add android-keystore/debug.keystore
+            git commit -m "chave fixa pra assinar o APK"
+            git push || echo "aviso: não consegui salvar a chave no repositório"
+          fi
+          mkdir -p ~/.android
+          cp android-keystore/debug.keystore ~/.android/debug.keystore
+
+      - name: montar o APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: dar nome ao arquivo
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk jennyfer-os.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jennyfer-os-apk
+          path: jennyfer-os.apk
+
+      - name: publicar na release "apk"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view apk >/dev/null 2>&1 || gh release create apk --target "$GITHUB_SHA" --prerelease \
+            --title "jennyfer.os (android)" --notes "APK mais recente do jennyfer.os: baixe jennyfer-os.apk no celular e instale."
+          gh release upload apk jennyfer-os.apk --clobber

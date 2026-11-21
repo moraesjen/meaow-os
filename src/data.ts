@@ -79,14 +79,15 @@ export const defaultNotes = (): Note[] => []
 export const defaultDiary = (): DiaryEntry[] => []
 
 export const defaultFinance = (): FinanceState => ({
+  v: 2,
   renda: 0,
   diaPagamento: 5,
   cycleStart: '',
+  inicio: '',
   bills: [],
-  provisions: [],
-  inventory: [],
-  expenses: [],
-  incomes: [],
+  limits: [],
+  purchases: [],
+  entries: [],
   receivables: [],
   leftovers: [],
   dismissed: [],

@@ -1,7 +1,7 @@
 import type { Habit } from '../types'
 import { addDays, dateKey, dayStat, fmtIn, hm, parseKey, remainingDays, toMin, weekStart } from '../lib'
 import { DIAS_LETRA, MOODS } from '../data'
-import { BlockBtn, CARD, Emoticon, HpBar, PixelCard, ProfilePhoto, Tag, TxtBtn } from '../ui'
+import { BlockBtn, CARD, Emoticon, HpBar, PixelCard, ProfilePhoto, Tag, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
 import { ItemRow, QuickAdd } from './agenda'
 
@@ -87,7 +87,7 @@ function WeekMini() {
         })}
       </div>
       <p className="mt-2 text-xs text-gray-600">
-        {planned ? `${Math.round((done / planned) * 100)}% do planejado feito até agora` : '// o progresso aparece conforme você marca as coisas'}
+        {planned ? `${Math.round((done / planned) * 100)}% do planejado feito até agora` : '// nada marcado ainda'}
       </p>
     </PixelCard>
   )
@@ -131,7 +131,9 @@ export function Dashboard() {
           </div>
         </div>
         <div className="mt-4 border-t-2 border-dashed border-black pt-3">
-          <p className="text-xs font-bold">como você está? (toque = novo log)</p>
+          <WithHelp help="toque num humor pra abrir um log novo no diário, já com ele.">
+            <p className="text-xs font-bold">como você está?</p>
+          </WithHelp>
           <div className="flex justify-around">
             {MOODS.map((m) => (
               <Emoticon key={m.id} id={m.id} label={m.label} onClick={() => app.startLog(m.id)} />
@@ -141,14 +143,20 @@ export function Dashboard() {
       </section>
 
       {/* HOJE: rotina fixa do dia + tarefas */}
-      <PixelCard title="hoje" action={<TxtBtn onClick={() => app.setView('cron')}>ver cronograma</TxtBtn>} bodyClass="px-4 pb-4 pt-3">
+      <PixelCard
+        title="hoje"
+        action={<TxtBtn onClick={() => app.setView('cron')}>ver cronograma</TxtBtn>}
+        bodyClass="px-4 pb-4 pt-3"
+        help="escreva uma tarefa no campo de baixo (o horário é opcional). toque no nome de um item pra editar ou excluir. itens [fixo] vêm do cronograma fixo (./cron) e entram sozinhos no dia certo."
+      >
         <div className="mb-1.5 flex items-center gap-2 text-xs">
           <HpBar value={app.itemsDone} max={Math.max(1, total)} />
           <b>
             {app.itemsDone}/{total} feitos
           </b>
         </div>
-        <p className="mb-1 truncate text-xs text-gray-600">
+        {total > 0 && (
+          <p className="mb-1 truncate text-xs text-gray-600">
           {next?.time ? (
             <>
               próximo:{' '}
@@ -160,13 +168,13 @@ export function Dashboard() {
           ) : (
             '// nada mais com horário hoje'
           )}
-        </p>
-        {total === 0 && <p className="py-2 text-sm text-gray-500">// dia livre. adicione abaixo ou monte o cronograma fixo em ./cron</p>}
+          </p>
+        )}
+        {total === 0 && <p className="py-2 text-xs text-gray-500">// dia livre</p>}
         {app.todayItems.map((i) => (
           <ItemRow key={i.key} item={i} date={app.today} />
         ))}
         <QuickAdd />
-        <p className="mt-2 text-[11px] leading-snug text-gray-500">toque no nome pra editar ou excluir · itens [fixo] vêm do cronograma fixo</p>
       </PixelCard>
 
       {/* SUA SEMANA (atalho p/ ./stats) */}
@@ -174,17 +182,14 @@ export function Dashboard() {
 
       {/* HÁBITOS */}
       <PixelCard
-        title={
-          <>
-            hábitos <span className="font-mono text-[11px] font-bold normal-case">{weekend ? '· fim de semana' : '· seg a sex'}</span>
-          </>
-        }
+        title="hábitos"
         action={<TxtBtn onClick={() => app.setView('habitos')}>editar</TxtBtn>}
         bodyClass="px-4 py-1"
+        help={`marque um quadradinho cada vez que fizer. a meta é por semana; depois de batida, [ + executar extra ] vale XP em dobro. ${
+          weekend ? 'no fim de semana aparecem só os hábitos de fim de semana.' : 'de seg a sex aparecem só os hábitos de seg a sex.'
+        } [ editar ] cria e muda os hábitos.`}
       >
-        {app.todayHabits.length === 0 && (
-          <p className="py-3 text-sm text-gray-500">// sem hábitos {weekend ? 'de fim de semana' : 'de seg a sex'}. crie em [ editar ]</p>
-        )}
+        {app.todayHabits.length === 0 && <p className="py-3 text-xs text-gray-500">// sem hábitos {weekend ? 'de fim de semana' : 'de seg a sex'}</p>}
         {app.todayHabits.map((h) => (
           <HabitRow key={h.id} habit={h} />
         ))}
@@ -196,11 +201,16 @@ export function Dashboard() {
       </PixelCard>
 
       {/* NOTAS RÁPIDAS */}
-      <PixelCard title="notas rápidas" action={<TxtBtn onClick={() => app.setView('notas')}>ver notas</TxtBtn>} bodyClass="p-4 space-y-2">
+      <PixelCard
+        title="notas rápidas"
+        action={<TxtBtn onClick={() => app.setView('notas')}>ver notas</TxtBtn>}
+        bodyClass="p-4 space-y-2"
+        help="salva sozinho enquanto você escreve. [ salvar como nota ] transforma o texto numa nota de ./notas e limpa aqui."
+      >
         <textarea
           value={app.quickNote}
           onChange={(e) => app.setQuickNote(e.target.value)}
-          placeholder=">_ despejo mental... (salva sozinho)"
+          placeholder=">_ despejo mental..."
           className="h-28 w-full resize-none border-2 border-black p-3 text-[15px] leading-relaxed outline-none placeholder:text-gray-400 focus:bg-[#f6fff3]"
         />
         {app.quickNote.trim() && <TxtBtn onClick={app.archiveQuickNote}>salvar como nota</TxtBtn>}

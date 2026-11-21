@@ -1,10 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { DayItem, DiaryEntry, DoneTask, FinanceState, Habit, HabitWeek, Meta, MoodId, Note, Profile, RoutineItem, Settings, Task, View } from './types'
+import { calcFinance, closeCycle, cycleStartFor, isFinanceV2, migrateFinance } from './finance'
 import {
   addDays,
-  calcFinance,
-  closeCycle,
-  cycleStartFor,
   dateKey,
   hm,
   itemsForDate,
@@ -87,7 +85,8 @@ function removeOldExamples() {
     edit<Habit[]>('habits', (v) => v.filter((h) => !ex.habits.includes(h.name)))
     edit<HabitWeek[]>('habitWeeks', (v) => v.map((w) => ({ ...w, items: w.items.filter((i) => !ex.habits.includes(i.name)) })).filter((w) => w.items.length))
     edit<Note[]>('notes', (v) => v.filter((n) => !ex.notes.includes(n.title)))
-    edit<FinanceState>('finance', (f) => ({ ...f, inventory: f.inventory.filter((i) => !ex.inventory.includes(i.nome)) }))
+    // só existe na versão antiga das finanças (a nova não tem "inventory")
+    edit<{ inventory?: { nome: string }[] }>('finance', (f) => (f.inventory ? { ...f, inventory: f.inventory.filter((i) => !ex.inventory.includes(i.nome)) } : f))
     // o nível 08 era de mentirinha: recomeça do zero
     if (ls.getItem('jos2:xp') != null) ls.setItem('jos2:xp', '0')
     ls.removeItem('jos2:xpLog')
@@ -97,6 +96,16 @@ function removeOldExamples() {
   }
 }
 removeOldExamples()
+
+/** nota que nunca recebeu nada: sem título, sem texto, sem checklist e sem adesivo */
+const isEmptyNote = (n: Note) =>
+  !n.title.trim() &&
+  !n.stickers?.length &&
+  !/<(input|img)\b/i.test(n.html) &&
+  !n.html
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .trim()
 
 export type Status = 'operacional' | 'otimizado' | 'pendente'
 
@@ -114,7 +123,13 @@ export function useAppStore() {
   const [diary, setDiary] = usePersisted<DiaryEntry[]>('diary', defaultDiary)
   const [notes, setNotes] = usePersisted<Note[]>('notes', defaultNotes)
   const [quickNote, setQuickNote] = usePersisted<string>('quicknote', '')
-  const [fin, setFin] = usePersisted<FinanceState>('finance', defaultFinance)
+  const [finRaw, setFinRaw] = usePersisted<FinanceState>('finance', defaultFinance)
+  // dados da versão anterior (deste aparelho ou vindos de outro) são convertidos antes de qualquer uso
+  const fin = useMemo(() => migrateFinance(finRaw, today), [finRaw, today])
+  const setFin = (fn: (f: FinanceState) => FinanceState) => setFinRaw((r) => fn(migrateFinance(r, todayKey())))
+  useEffect(() => {
+    if (!isFinanceV2(finRaw)) setFinRaw(migrateFinance(finRaw, todayKey()))
+  }, [finRaw, setFinRaw])
   const [meta, setMeta] = usePersisted<Meta>('meta', () => ({ lastDay: dateKey(new Date()), weekStart: dateKey(weekStart(new Date())), lastBoot: '', since: dateKey(new Date()) }))
   /** tarefas concluídas arquivadas (não somem: alimentam as métricas) */
   const [taskArchive, setTaskArchive] = usePersisted<DoneTask[]>('taskArchive', [])
@@ -180,15 +195,16 @@ export function useAppStore() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wk, meta.weekStart])
 
-  // ciclo financeiro: no dia do pagamento a sobra vai pro arquivo e as contas reabrem
+  // mês financeiro novo (dia do pagamento): sobra vai pras sobras guardadas, limites recomeçam,
+  // contas do novo período entram no cofre e o salário entra sozinho
   useEffect(() => {
-    if (!fin.renda || !fin.cycleStart) return
+    if (!fin.cycleStart) return
     const cs = dateKey(cycleStartFor(now, fin.diaPagamento))
     if (cs <= fin.cycleStart) return
-    setFin((f) => (f.cycleStart >= cs ? f : closeCycle(f, cs)))
-    log('[ ok ] ciclo fechado: sobra enviada ao arquivo')
+    setFin((f) => (!f.cycleStart || f.cycleStart >= cs ? f : closeCycle(f, cs)))
+    log(fin.renda > 0 ? '[ ok ] mês novo: salário lançado e sobra guardada' : '[ ok ] mês novo nas finanças: a sobra foi guardada')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [today, fin.renda, fin.diaPagamento, fin.cycleStart])
+  }, [today, fin.diaPagamento, fin.cycleStart])
 
   /* ---------------- gamificação ---------------- */
 
@@ -240,7 +256,7 @@ export function useAppStore() {
       .map(([tag, count]) => ({ tag, count }))
   }, [diary, habits, today])
 
-  const finCalc = useMemo(() => (fin.cycleStart ? calcFinance(fin, fin.cycleStart, '') : null), [fin])
+  const finCalc = useMemo(() => (fin.cycleStart ? calcFinance(fin, today) : null), [fin, today])
 
   /* ---------------- ações: cronograma + to-do ---------------- */
 
@@ -327,6 +343,17 @@ export function useAppStore() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view])
 
+  // saiu do editor sem escrever nada (sem título, texto, checklist ou adesivo): a nota vazia não fica na lista
+  const prevView = useRef(view)
+  useEffect(() => {
+    const id = activeNoteId
+    if (prevView.current === 'nota_editor' && view !== 'nota_editor' && id) {
+      setNotes((p) => (p.some((n) => n.id === id && isEmptyNote(n)) ? p.filter((n) => n.id !== id) : p))
+    }
+    prevView.current = view
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view])
+
   const newNote = (html = '') => {
     const n: Note = { id: uid(), title: '', html, theme: 'padrao', updatedAt: Date.now() }
     setNotes((p) => [n, ...p])
@@ -355,8 +382,6 @@ export function useAppStore() {
     newNote(html)
   }
 
-  const saveMarcoZero = (renda: number, dia: number) =>
-    setFin((f) => ({ ...f, renda, diaPagamento: dia, cycleStart: dateKey(cycleStartFor(new Date(), dia)) }))
 
   const showBoot = meta.lastBoot !== today
   const finishBoot = () => setMeta((m) => ({ ...m, lastBoot: today }))
@@ -432,7 +457,6 @@ export function useAppStore() {
     archiveNote,
     deleteNote,
     archiveQuickNote,
-    saveMarcoZero,
   }
 }
 

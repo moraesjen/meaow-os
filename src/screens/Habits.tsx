@@ -1,20 +1,42 @@
 import { useState } from 'react'
 import type { Habit } from '../types'
 import { dateKey, rollWeek, uid, weekStart } from '../lib'
-import { BlockBtn, CARD, ConfirmDelete, Field, Labeled, PixelCard, ScreenHeader, Segmented, Stepper, TxtBtn } from '../ui'
+import { BlockBtn, ConfirmDelete, Field, Labeled, PixelCard, ScreenHeader, Segmented, Stepper, TxtBtn } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
    ~/habitos — cadastro de hábitos (um cartão por hábito, sem pop-ups)
    ============================================================ */
 
-function HabitCard({ h, autoFocus }: { h: Habit; autoFocus?: boolean }) {
+/** um hábito da lista: linha compacta; tocar abre a edição ali mesmo */
+function HabitItem({ h, startOpen }: { h: Habit; startOpen?: boolean }) {
   const app = useApp()
+  const [open, setOpen] = useState(Boolean(startOpen))
   const patch = (p: Partial<Habit>) => app.setHabits((prev) => prev.map((x) => (x.id === h.id ? { ...x, ...p } : x)))
+  if (!open) {
+    const meta = [h.category, `${h.goal}x/sem`, h.period === 'fds' ? 'fim de semana' : 'seg a sex', h.repeat ? '' : 'só esta semana'].filter(Boolean).join(' · ')
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex w-full items-center gap-3 border-b border-dashed border-black/25 py-2.5 text-left last:border-b-0 active:bg-rosa-claro"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-bold">{h.name || '(sem nome)'}</span>
+          <span className="block truncate text-[11px] text-gray-500">{meta}</span>
+        </span>
+        <span className="shrink-0 text-xs font-bold">
+          {h.checks}/{h.goal}
+          {h.stars > 0 && ` ★${h.stars}`}
+        </span>
+        <span className="shrink-0 text-xs font-bold">[ editar ]</span>
+      </button>
+    )
+  }
   return (
-    <section className={`${CARD} space-y-3 p-4`}>
+    <section className="-mx-4 space-y-3 border-b border-dashed border-black/25 bg-rosa-claro px-4 py-3 last:border-b-0">
       <Labeled label="hábito">
-        <Field autoFocus={autoFocus} value={h.name} placeholder="ex: beber 2L de água" onChange={(e) => patch({ name: e.target.value })} />
+        <Field autoFocus={startOpen} value={h.name} placeholder="ex: beber 2L de água" onChange={(e) => patch({ name: e.target.value })} />
       </Labeled>
       <div className="grid grid-cols-2 gap-3">
         <Labeled label="categoria">
@@ -24,7 +46,7 @@ function HabitCard({ h, autoFocus }: { h: Habit; autoFocus?: boolean }) {
           <Stepper value={h.goal} min={1} max={7} suffix="x" onChange={(goal) => patch({ goal, checks: Math.min(h.checks, goal) })} />
         </Labeled>
       </div>
-      <Labeled label="vale em" hint="hábitos de seg a sex somem no fim de semana, e vice-versa">
+      <Labeled label="vale em" help="hábitos de seg a sex somem no fim de semana, e vice-versa.">
         <Segmented
           flat
           options={[
@@ -35,7 +57,7 @@ function HabitCard({ h, autoFocus }: { h: Habit; autoFocus?: boolean }) {
           onChange={(period) => patch({ period })}
         />
       </Labeled>
-      <Labeled label="repetir" hint={h.repeat ? 'na segunda ele volta zerado pra nova semana' : 'some sozinho na próxima virada de semana'}>
+      <Labeled label="repetir" help="toda semana: na segunda ele volta zerado pra semana nova. só esta semana: some sozinho na próxima virada de semana.">
         <Segmented
           flat
           options={[
@@ -56,7 +78,12 @@ function HabitCard({ h, autoFocus }: { h: Habit; autoFocus?: boolean }) {
             </>
           )}
         </span>
-        <ConfirmDelete onConfirm={() => app.setHabits((p) => p.filter((x) => x.id !== h.id))} />
+        <span className="flex items-center gap-1">
+          <ConfirmDelete onConfirm={() => app.setHabits((p) => p.filter((x) => x.id !== h.id))} />
+          <TxtBtn active onClick={() => setOpen(false)}>
+            pronto
+          </TxtBtn>
+        </span>
       </div>
     </section>
   )
@@ -124,7 +151,16 @@ export function HabitsScreen() {
         </PixelCard>
       )}
 
-      <PixelCard title="regra: 1 marcação por dia">
+      <PixelCard
+        title="1 marcação por dia"
+        help={
+          <>
+            <b>ligada</b>: cada hábito ganha no máximo 1 quadradinho por dia, como na vida real (não dá pra &quot;adiantar&quot; a meta da semana num dia só).
+            <br />
+            <b>desligada</b>: dá pra marcar vários quadradinhos do mesmo hábito no mesmo dia. serve pra testar o app.
+          </>
+        }
+      >
         <Segmented
           flat
           options={[
@@ -134,27 +170,28 @@ export function HabitsScreen() {
           value={app.settings.testMode ? 'off' : 'on'}
           onChange={(v) => app.setSettings((s) => ({ ...s, testMode: v === 'off' }))}
         />
-        <p className="mt-3 text-xs leading-relaxed text-gray-700">
-          {app.settings.testMode
-            ? 'agora está desligada: você pode marcar vários quadradinhos do mesmo hábito no mesmo dia. serve pra testar o app.'
-            : 'agora está ligada: cada hábito ganha no máximo 1 quadradinho por dia, como na vida real (não dá pra "adiantar" a meta da semana num dia só).'}
-        </p>
       </PixelCard>
 
       <BlockBtn tone="neon" className="w-full" onClick={add}>
         [ + novo hábito ]
       </BlockBtn>
 
-      {app.habits.length === 0 && <p className="text-center text-sm">// nenhum hábito ainda</p>}
-      {app.habits.map((h) => (
-        <HabitCard key={h.id} h={h} autoFocus={h.id === newId} />
-      ))}
+      <PixelCard
+        title="seus hábitos"
+        bodyClass="px-4 py-1"
+        help="toque num hábito pra editar. o número à direita é quanto você já marcou da meta desta semana (★ = execuções extras)."
+      >
+        {app.habits.length === 0 && <p className="py-3 text-xs text-gray-500">// nenhum hábito ainda</p>}
+        {app.habits.map((h) => (
+          <HabitItem key={h.id} h={h} startOpen={h.id === newId} />
+        ))}
+      </PixelCard>
 
-      <PixelCard title="avançado">
-        <p className="text-xs leading-relaxed text-gray-700">
-          toda segunda a semana anterior vai pro resumo e os quadradinhos zeram sozinhos. só use o botão abaixo se quiser fazer isso agora.
-        </p>
-        <BlockBtn className="mt-3 w-full" onClick={newWeek}>
+      <PixelCard
+        title="avançado"
+        help="toda segunda a semana anterior vai pro resumo e os quadradinhos zeram sozinhos. só use o botão se quiser fazer isso agora."
+      >
+        <BlockBtn className="w-full" onClick={newWeek}>
           [ arquivar e zerar a semana agora ]
         </BlockBtn>
       </PixelCard>
