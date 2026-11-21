@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { DayItem, DoneTask, Expense, FinanceState, Habit, HabitPeriod, HabitWeek, Income, RoutineItem, Task } from './types'
+import type { DayItem, DoneTask, Habit, HabitPeriod, HabitWeek, RoutineItem, Task } from './types'
 
 /* ============================================================
    Helpers puros (datas, dinheiro, regras de negócio)
@@ -189,110 +189,21 @@ export function rollWeek(habits: Habit[], prevWeekStart: string): { habits: Habi
   }
 }
 
-/* ---------------- finanças ---------------- */
-
-export const daysInMonth = (y: number, m: number) => new Date(y, m + 1, 0).getDate()
-
-/** O "dia 1" do mês financeiro é o dia do pagamento */
-export function cycleStartFor(d: Date, payDay: number) {
-  const y = d.getFullYear()
-  const m = d.getMonth()
-  const thisMonth = Math.min(payDay, daysInMonth(y, m))
-  if (d.getDate() >= thisMonth) return new Date(y, m, thisMonth)
-  const pm = m === 0 ? 11 : m - 1
-  const py = m === 0 ? y - 1 : y
-  return new Date(py, pm, Math.min(payDay, daysInMonth(py, pm)))
-}
-export function nextCycleStart(start: Date, payDay: number) {
-  const nm = (start.getMonth() + 1) % 12
-  const ny = start.getMonth() === 11 ? start.getFullYear() + 1 : start.getFullYear()
-  return new Date(ny, nm, Math.min(payDay, daysInMonth(ny, nm)))
-}
-export const cycleLabel = (startKey: string) => {
-  const s = parseKey(startKey)
-  return `${MESES[s.getMonth()].slice(0, 3)}/${s.getFullYear()}`
-}
-
-export interface FinanceCalc {
-  entradas: number
-  gastos: number
-  emConta: number
-  preso: number
-  livre: number
-  billsOpen: number
-  provOpen: number
-  invOpen: number
-  invTotal: number
-  provSpent: Record<string, number>
-  expenses: Expense[]
-  incomes: Income[]
-  aReceber: number
-}
-
-/**
- * Saldo livre = (renda + entradas extras) − gastos − dinheiro preso.
- * Preso = contas não pagas + provisões ainda não consumidas + reposições não compradas.
- * "Em conta" = livre + preso (o que existe de fato). A receber nunca entra no saldo.
- */
-export function calcFinance(f: FinanceState, startKey: string, endKey: string): FinanceCalc {
-  const inCycle = (d: string) => d >= startKey && (!endKey || d < endKey)
-  const expenses = f.expenses.filter((e) => inCycle(e.date))
-  const incomes = f.incomes.filter((i) => inCycle(i.date))
-  const provSpent: Record<string, number> = {}
-  for (const e of expenses) provSpent[norm(e.categoria)] = (provSpent[norm(e.categoria)] ?? 0) + e.valor
-  const billsPaid = sum(f.bills.filter((b) => b.pago).map((b) => b.valor))
-  const billsOpen = sum(f.bills.filter((b) => !b.pago).map((b) => b.valor))
-  const invBought = sum(f.inventory.filter((i) => i.comprado).map((i) => i.valor))
-  const invOpen = sum(f.inventory.filter((i) => !i.comprado).map((i) => i.valor))
-  const provOpen = sum(f.provisions.map((p) => Math.max(0, p.valor - (provSpent[norm(p.nome)] ?? 0))))
-  const entradas = f.renda + sum(incomes.map((i) => i.valor))
-  const gastos = sum(expenses.map((e) => e.valor)) + billsPaid + invBought
-  const emConta = entradas - gastos
-  const preso = billsOpen + invOpen + provOpen
-  return {
-    entradas,
-    gastos,
-    emConta,
-    preso,
-    livre: emConta - preso,
-    billsOpen,
-    provOpen,
-    invOpen,
-    invTotal: sum(f.inventory.map((i) => i.valor)),
-    provSpent,
-    expenses,
-    incomes,
-    aReceber: sum(f.receivables.map((r) => r.valor)),
-  }
-}
-
-/** Fecha o ciclo: sobra vai pro arquivo, contas/reposições reabrem, parcelas avançam */
-export function closeCycle(f: FinanceState, newStart: string): FinanceState {
-  const c = calcFinance(f, f.cycleStart, newStart)
-  const leftovers =
-    c.livre > 0.005
-      ? [{ id: uid(), ciclo: cycleLabel(f.cycleStart), valor: Math.round(c.livre * 100) / 100, resgatado: false }, ...f.leftovers]
-      : f.leftovers
-  const bills = f.bills.flatMap((b) => {
-    if (b.parcelas == null) return [{ ...b, pago: false }]
-    const next = b.pago ? b.parcelaAtual + 1 : b.parcelaAtual
-    return next > b.parcelas ? [] : [{ ...b, parcelaAtual: next, pago: false }]
-  })
-  return {
-    ...f,
-    cycleStart: newStart,
-    leftovers,
-    bills,
-    inventory: f.inventory.map((i) => ({ ...i, comprado: false })),
-    dismissed: [],
-  }
-}
-
 /* ---------------- hooks ---------------- */
 
-const STORAGE_PREFIX = 'jos2:'
+/** prefixo dos dados no localStorage */
+export const STORAGE_PREFIX = 'jos2:'
+/**
+ * hora (ms) da última alteração LOCAL de cada chave, p/ a sincronização saber qual versão é a mais nova.
+ * '0' = valor padrão que nunca foi editado (qualquer versão da nuvem ganha dele).
+ */
+export const STAMP_PREFIX = 'jos2@'
 
-/** useState persistido no localStorage (falha em silêncio se o storage estiver bloqueado) */
+/**
+ * useState persistido no localStorage (falha em silêncio se o storage estiver bloqueado).
+ * - cada alteração de verdade grava a hora em `jos2@<chave>` e avisa com o evento `jos-local-change` (detail: chave)
+ * - o evento `jos-remote-apply` (detail: lista de chaves) relê o valor que a nuvem gravou, sem contar como alteração local
+ */
 export function usePersisted<T>(key: string, initial: T | (() => T)) {
   const [value, setValue] = useState<T>(() => {
     try {
@@ -303,9 +214,36 @@ export function usePersisted<T>(key: string, initial: T | (() => T)) {
     }
     return typeof initial === 'function' ? (initial as () => T)() : initial
   })
+
+  // chegou uma versão mais nova da nuvem (já gravada no storage): só atualiza a tela
+  useEffect(() => {
+    const onRemote = (e: Event) => {
+      const keys = (e as CustomEvent<string[]>).detail
+      if (!Array.isArray(keys) || !keys.includes(key)) return
+      try {
+        const raw = localStorage.getItem(STORAGE_PREFIX + key)
+        if (raw != null) setValue(JSON.parse(raw) as T)
+      } catch {
+        /* valor corrompido: mantém o atual */
+      }
+    }
+    window.addEventListener('jos-remote-apply', onRemote)
+    return () => window.removeEventListener('jos-remote-apply', onRemote)
+  }, [key])
+
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value))
+      const json = JSON.stringify(value)
+      const prev = localStorage.getItem(STORAGE_PREFIX + key)
+      if (prev === json) return // nada mudou (abriu o app, ou o valor acabou de vir da nuvem)
+      localStorage.setItem(STORAGE_PREFIX + key, json)
+      if (prev == null) {
+        // 1ª gravação do valor padrão: carimbo 0, p/ nunca passar por cima do que já estiver na nuvem
+        if (localStorage.getItem(STAMP_PREFIX + key) == null) localStorage.setItem(STAMP_PREFIX + key, '0')
+      } else {
+        localStorage.setItem(STAMP_PREFIX + key, String(Date.now()))
+        window.dispatchEvent(new CustomEvent('jos-local-change', { detail: key }))
+      }
     } catch {
       // storage cheio (fotos/adesivos grandes) ou bloqueado: avisa o app
       window.dispatchEvent(new Event('jos-storage-full'))

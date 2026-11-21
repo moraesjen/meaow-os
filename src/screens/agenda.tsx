@@ -33,13 +33,13 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
 
   return (
     <div className={`border-b border-dashed border-black/25 last:border-b-0 ${mode !== 'idle' ? '-mx-2 bg-rosa-claro px-2' : ''}`}>
-      <div className="flex min-h-[48px] items-center gap-2">
+      <div className="flex min-h-[42px] items-center gap-2">
         <button
           type="button"
           onClick={() => app.toggleItem(item, date)}
           disabled={future}
           aria-label={item.done ? `desmarcar ${item.title}` : `concluir ${item.title}`}
-          className={`min-h-[44px] shrink-0 text-sm font-bold disabled:opacity-30 ${item.done ? 'bg-verde' : ''}`}
+          className={`min-h-[38px] shrink-0 px-0.5 text-sm font-bold disabled:opacity-30 ${item.done ? 'bg-verde' : ''}`}
         >
           {item.done ? '[X]' : '[ ]'}
         </button>
@@ -47,7 +47,7 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
           type="button"
           onClick={() => setMode((m) => (m === 'idle' ? 'menu' : 'idle'))}
           aria-expanded={mode !== 'idle'}
-          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 text-left text-sm"
+          className="flex min-h-[38px] min-w-0 flex-1 items-center gap-2 text-left text-sm"
         >
           {item.time && <b className="shrink-0 font-pixel text-lg leading-none">{item.time}</b>}
           <span className={`min-w-0 flex-1 truncate ${item.done ? 'text-gray-400 line-through' : ''}`}>{item.title}</span>
@@ -158,7 +158,7 @@ export function ItemEditor({ routine, task, onDone, onDelete }: { routine?: Rout
         )}
       </div>
       {routine && (
-        <Labeled label="dias da semana" hint="item fixo: a mudança vale para todos os dias marcados">
+        <Labeled label="dias da semana" help="item fixo: a mudança vale pra todos os dias marcados.">
           <DayChips value={days} onChange={setDays} />
         </Labeled>
       )}

@@ -4,7 +4,7 @@ import type { DiaryEntry, MoodId } from '../types'
 import { addDays, brl, dateKey, dayStat, marksBetween, norm, parseKey, shortDate, weekLabel, weekStart } from '../lib'
 import type { DayStat } from '../lib'
 import { DIAS, MOODS } from '../data'
-import { Badge, CARD, Emoticon, HpBar, PixelCard, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
+import { Badge, CARD, Emoticon, HpBar, PixelCard, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
@@ -103,7 +103,11 @@ function WeekView() {
         </TxtBtn>
       </div>
 
-      <PixelCard title="dia a dia" action={<span className="text-xs font-bold">{pctOf(w.done, w.planned)}% feito</span>}>
+      <PixelCard
+        title="dia a dia"
+        action={<span className="text-xs font-bold">{pctOf(w.done, w.planned)}% feito</span>}
+        help="a barra de cada dia mostra quanto do planejado (cronograma fixo + tarefas) foi feito."
+      >
         <div className="grid grid-cols-7 gap-1.5">
           {w.keys.map((k, i) => {
             const s = w.stats[i]
@@ -122,10 +126,9 @@ function WeekView() {
             )
           })}
         </div>
-        <p className="mt-2 text-[11px] leading-snug text-gray-500">a barra mostra quanto do planejado no dia (cronograma fixo + tarefas) foi feito.</p>
       </PixelCard>
 
-      {!w.hasData && <p className="text-center text-sm">// sem dados nessa semana (o histórico começa em {shortDate(app.since)})</p>}
+      {!w.hasData && <p className="text-center text-sm">// sem dados nessa semana</p>}
 
       <div className="grid grid-cols-2 gap-3">
         <Tile label="tarefas concluídas" value={w.tasksDone} />
@@ -154,7 +157,7 @@ function WeekView() {
             <p className="whitespace-pre-wrap">{best.text.length > 200 ? `${best.text.slice(0, 200)}...` : best.text}</p>
           </blockquote>
         ) : (
-          <p className="text-sm text-gray-500">// escreva no diário pra ver o retrato da semana</p>
+          <p className="text-sm text-gray-500">// nada no diário nessa semana</p>
         )}
       </PixelCard>
     </>
@@ -180,20 +183,27 @@ function HabitsProgress() {
 
   return (
     <>
-      <div className={`${CARD} flex flex-wrap items-center gap-x-4 gap-y-1 p-3 text-[11px] font-bold`}>
-        <span className="flex items-center gap-1">
-          <span className="block h-4 w-4 border-2 border-black bg-verde-barra" /> meta batida
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="block h-4 w-4 border-2 border-black bg-verde" /> fez um pouco
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="block h-4 w-4 border-2 border-black bg-white" /> não fez
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="block h-4 w-4 border-2 border-dashed border-black" /> não existia
-        </span>
-      </div>
+      <WithHelp
+        className={`${CARD} p-3`}
+        help={
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-bold">
+            <span className="flex items-center gap-1">
+              <span className="block h-4 w-4 border-2 border-black bg-verde-barra" /> meta batida
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="block h-4 w-4 border-2 border-black bg-verde" /> fez um pouco
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="block h-4 w-4 border-2 border-black bg-white" /> não fez
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="block h-4 w-4 border-2 border-dashed border-black" /> não existia
+            </span>
+          </span>
+        }
+      >
+        <p className="text-xs font-bold">últimas 8 semanas de cada hábito</p>
+      </WithHelp>
 
       {live.length === 0 && <p className="text-center text-sm">// nenhum hábito cadastrado</p>}
       {live.map((h) => {
@@ -308,8 +318,11 @@ function ArchiveView() {
         ))}
       </PixelCard>
 
-      <PixelCard title="tarefas concluídas" action={<b className="text-sm">{done.length}</b>}>
-        <p className="mb-1 text-[11px] text-gray-500">tudo que você concluiu fica guardado aqui (as riscadas saem do to-do na virada do dia).</p>
+      <PixelCard
+        title="tarefas concluídas"
+        action={<b className="text-sm">{done.length}</b>}
+        help="tudo que você concluiu fica guardado aqui (as riscadas saem do to-do na virada do dia)."
+      >
         {days.length === 0 && <p className="text-sm text-gray-500">// nada concluído ainda</p>}
         {days.map((d) => (
           <div key={d}>
@@ -328,7 +341,7 @@ function ArchiveView() {
 
       <PixelCard title="tags do mês">
         {topTags.length === 0 ? (
-          <p className="text-sm text-gray-500">// use tags nas entradas do diário</p>
+          <p className="text-sm text-gray-500">// nenhuma tag neste mês</p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
             {topTags.map(([t, n]) => (
@@ -352,11 +365,11 @@ function ArchiveView() {
               <p className="text-sm font-bold">{brl(c.gastos)}</p>
             </div>
             <div className="col-span-2 border-2 border-black p-2">
-              saldo livre <b>{brl(c.livre)}</b> · no cofre <b>{brl(c.preso)}</b>
+              saldo livre <b>{brl(c.livre)}</b> · no cofre <b>{brl(c.cofre)}</b>
             </div>
           </div>
         ) : (
-          <p className="text-sm text-gray-500">// preencha o marco zero em ./financas</p>
+          <p className="text-sm text-gray-500">// finanças ainda não começaram</p>
         )}
       </PixelCard>
     </>
@@ -366,10 +379,11 @@ function ArchiveView() {
 /* ---------------- tela ---------------- */
 
 export function StatsScreen() {
+  const app = useApp()
   const [tab, setTab] = useState<StatsTab>('semana')
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/stats" />
+      <ScreenHeader path="~/stats" onBack={() => app.setView('dashboard')} />
       <Segmented
         options={[
           { id: 'semana', label: 'semana' },

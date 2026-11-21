@@ -1,20 +1,38 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Bill } from '../types'
-import { addDays, brl, calcFinance, cycleStartFor, dateKey, daysInMonth, moneyToInput, nextCycleStart, norm, pad, parseKey, parseMoney, shortDate, sum, uid } from '../lib'
-import type { FinanceCalc } from '../lib'
-import { CATEGORIAS_GASTO } from '../data'
-import { BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Field, Help, HpBar, Labeled, MoneyField, PixelCard, ScreenHeader, Segmented, SubTitle, TxtBtn } from '../ui'
+import type { Bill, BillRepeat, Entry, Limit, Purchase, Receivable } from '../types'
+import { addDays, brl, dateKey, moneyToInput, norm, pad, parseKey, parseMoney, sum, uid } from '../lib'
+import {
+  addEntry,
+  adjustBalance,
+  advanceBill,
+  billLabel,
+  canUndoPayment,
+  changeConfig,
+  cycleEnd,
+  cycleLabel,
+  cycleStartFor,
+  payBill,
+  prevCycleStart,
+  receiveMoney,
+  removeEntry,
+  round2,
+  setupFinance,
+} from '../finance'
+import type { FinanceCalc, LimitCalc, PurchaseCalc } from '../finance'
+import { CATEGORIAS_GASTO, defaultFinance } from '../data'
+import { BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Field, HelpBox, Labeled, MoneyField, PixelCard, QBtn, ScreenHeader, Segmented, SubTitle, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
-   ~/financas — saldo · cofre · extrato
+   ~/financas — saldo · cofre · extrato  (regras em ../finance.ts)
+   em conta − cofre − sobras guardadas = saldo livre
    ============================================================ */
 
 /** cadeado pixel-art */
-const Lock = () => (
+const Lock = ({ light }: { light?: boolean }) => (
   <svg viewBox="0 0 8 9" className="inline-block h-4 w-4 shrink-0" shapeRendering="crispEdges" aria-hidden>
-    <path d="M2 0h4v1H2zM1 1h1v3H1zM6 1h1v3H6zM0 4h8v5H0z" fill="#000" />
+    <path d="M2 0h4v1H2zM1 1h1v3H1zM6 1h1v3H6zM0 4h8v5H0z" fill={light ? '#fff' : '#000'} />
     <path d="M3 6h2v2H3z" fill="#FFB0B0" />
   </svg>
 )
@@ -23,20 +41,17 @@ const Row = ({ children, className = '' }: { children: ReactNode; className?: st
   <div className={`flex min-h-[46px] items-center gap-2 border-b border-dashed border-black/40 text-sm last:border-b-0 ${className}`}>{children}</div>
 )
 
-const Box = ({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) => (
-  <button type="button" onClick={onClick} aria-label={label} className={`min-h-[40px] shrink-0 font-bold ${on ? 'bg-verde' : ''}`}>
-    {on ? '[X]' : '[ ]'}
-  </button>
-)
+/** caixa tracejada dos formulários que abrem na própria tela (sem pop-up) */
+const FormBox = ({ children }: { children: ReactNode }) => <div className="my-2 space-y-3 border-2 border-dashed border-black bg-rosa-claro p-3">{children}</div>
 
-/** formulário inline que abre/fecha (sem pop-up) */
+/** [ + algo ] que abre um formulário na própria tela */
 function AddToggle({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false)
   return open ? (
-    <div className="mt-3 space-y-3 border-2 border-dashed border-black bg-rosa-claro p-3">
+    <FormBox>
       {children(() => setOpen(false))}
       <TxtBtn onClick={() => setOpen(false)}>cancelar</TxtBtn>
-    </div>
+    </FormBox>
   ) : (
     <TxtBtn className="mt-2" onClick={() => setOpen(true)}>
       + {label}
@@ -44,321 +59,446 @@ function AddToggle({ label, children }: { label: string; children: (close: () =>
   )
 }
 
-/** dias até o próximo vencimento */
-function daysUntil(day: number, now: Date) {
-  const y = now.getFullYear()
-  const m = now.getMonth()
-  const thisMonth = new Date(y, m, Math.min(day, daysInMonth(y, m)))
-  const today = new Date(y, m, now.getDate())
-  const due = thisMonth >= today ? thisMonth : new Date(y, m + 1, Math.min(day, daysInMonth(y, m + 1)))
-  return Math.round((due.getTime() - today.getTime()) / 86_400_000)
+/** 20/12 (ou 20/12/27 se for de outro ano) */
+function finDate(k: string, today: string) {
+  const [y, m, d] = k.split('-')
+  return y === today.slice(0, 4) ? `${d}/${m}` : `${d}/${m}/${y.slice(2)}`
+}
+/** dias de `from` até `to` (negativo = já passou) */
+const daysFromTo = (from: string, to: string) => Math.round((parseKey(to).getTime() - parseKey(from).getTime()) / 86_400_000)
+/** último dia do mês financeiro (o fim calculado é o dia do próximo pagamento) */
+const lastDay = (endKey: string) => dateKey(addDays(parseKey(endKey), -1))
+const signed = (v: number) => `${v >= 0 ? '+' : '-'}${brl(Math.abs(v))}`
+
+/** barra cheia (sem tracinhos): verde até o limite, salmão quando passa */
+function MoneyMeter({ value, max }: { value: number; max: number }) {
+  const pct = max > 0 ? Math.min(100, (value / max) * 100) : value > 0 ? 100 : 0
+  return (
+    <div className="relative h-3 w-full border-2 border-black bg-white" aria-hidden>
+      <div className={`absolute inset-y-0 left-0 ${value > max + 0.005 ? 'bg-salmao' : 'bg-verde-barra'}`} style={{ width: `${pct}%` }} />
+    </div>
+  )
 }
 
-/* ---------------- marco zero ---------------- */
+/** [X] opção de uma linha (sem riscar o texto, diferente do Check) */
+function OptToggle({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={() => onChange(!on)} aria-pressed={on} className="flex min-h-[36px] items-start gap-2 py-1 text-left text-xs">
+      <span className={`shrink-0 font-bold ${on ? 'bg-verde' : ''}`}>{on ? '[X]' : '[ ]'}</span>
+      <span className="min-w-0 leading-snug">{children}</span>
+    </button>
+  )
+}
 
-function MarcoZero() {
+/** [X] está no negativo (cheque especial) */
+function NegToggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" onClick={() => onChange(!on)} className="flex min-h-[36px] items-center gap-2 text-xs">
+      <span className={`font-bold ${on ? 'bg-salmao' : ''}`}>{on ? '[X]' : '[ ]'}</span> está no negativo
+    </button>
+  )
+}
+
+/** categorias: as que têm limite (cadeado) primeiro, depois as comuns e as que você já usou */
+function CatPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const app = useApp()
-  const f = app.fin
-  const [open, setOpen] = useState(!f.renda)
-  const [renda, setRenda] = useState(moneyToInput(f.renda))
-  const [dia, setDia] = useState(String(f.diaPagamento || 5))
-  const start = f.cycleStart ? parseKey(f.cycleStart) : null
-  const end = start ? addDays(nextCycleStart(start, f.diaPagamento), -1) : null
+  const { limits, entries } = app.fin
+  const limitNames = useMemo(() => limits.map((l) => norm(l.nome)), [limits])
+  const known = useMemo(() => {
+    const s = new Set<string>(limitNames)
+    for (const k of CATEGORIAS_GASTO) s.add(k)
+    for (const e of entries) if (e.kind === 'gasto' && !e.origem) s.add(norm(e.categoria))
+    return [...s].filter(Boolean)
+  }, [limitNames, entries])
+  return (
+    <div>
+      <div className="flex flex-wrap gap-1.5">
+        {known.map((k) => {
+          const on = norm(value) === k
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => onChange(on ? '' : k)}
+              aria-pressed={on}
+              className={`flex min-h-[36px] items-center gap-1 border-2 border-black px-2 text-xs font-bold ${on ? 'bg-black text-verde-neon' : 'bg-white'}`}
+            >
+              {limitNames.includes(k) && <Lock light={on} />}
+              {k}
+            </button>
+          )
+        })}
+      </div>
+      <Field className="mt-2" value={value} onChange={(e) => onChange(e.target.value)} placeholder="ou digite uma categoria nova" />
+    </div>
+  )
+}
 
+/** de onde sai o dinheiro desse gasto: do limite (cofre) ou do saldo livre */
+function SourceHint({ cat, valor, c }: { cat: string; valor: number; c: FinanceCalc }) {
+  const l = c.limits.find((x) => norm(x.limit.nome) === norm(cat))
+  const livre = Math.max(0, c.livre)
+  /** a parte `v` do gasto que não tem limite sai do saldo livre (e, se ele não der, do dinheiro do cofre) */
+  const fromFree = (v: number) => {
+    if (livre <= 0.005) return 'o saldo livre acabou: esse gasto sai do dinheiro separado no cofre.'
+    if (!v) return `sai do saldo livre (tem ${brl(livre)}).`
+    if (v <= livre + 0.005) return `sai do saldo livre: ${brl(livre)} → ${brl(livre - v)}.`
+    return `o saldo livre só tem ${brl(livre)}: os outros ${brl(v - livre)} sairiam do dinheiro separado no cofre.`
+  }
+  let msg: ReactNode
+  if (l && l.released) {
+    msg = (
+      <>
+        a sobra de <b>{l.limit.nome}</b> já foi liberada. {fromFree(valor)}
+      </>
+    )
+  } else if (l) {
+    const left = Math.max(0, l.left)
+    if (left <= 0.005) {
+      msg = (
+        <>
+          o limite <b>{l.limit.nome}</b> já acabou. {fromFree(valor)}
+        </>
+      )
+    } else if (valor <= left + 0.005) {
+      msg = (
+        <>
+          sai do limite <b>{l.limit.nome}</b>, que já estava separado no cofre: restam {valor ? `${brl(left)} → ${brl(left - valor)}` : brl(left)}. o saldo livre não muda.
+        </>
+      )
+    } else {
+      msg = (
+        <>
+          {brl(left)} saem do limite <b>{l.limit.nome}</b>. o resto: {fromFree(valor - left)}
+        </>
+      )
+    }
+  } else {
+    msg = <>{fromFree(valor)}</>
+  }
+  return <p className="border-l-4 border-black bg-rosa-claro px-2 py-1.5 text-[11px] leading-relaxed">{msg}</p>
+}
+
+/** tipos de entrada (opcionais; sem escolher fica "extra") */
+const CATEGORIAS_ENTRADA = ['presente', 'reembolso', 'venda', 'pix', 'extra']
+
+/** explicações que ficam atrás do [ ? ] nos campos de categoria / tipo */
+const HELP_CATEGORIA = 'categoria com cadeado tem limite no cofre: o gasto sai do limite, não do saldo livre. sem categoria, fica em "outros".'
+const HELP_TIPO = 'só pra organizar o extrato (presente, reembolso, venda...). sem escolher, fica como "extra".'
+
+function IncomeCatPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <div className="flex flex-wrap gap-1.5">
+        {CATEGORIAS_ENTRADA.map((k) => {
+          const on = norm(value) === k
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => onChange(on ? '' : k)}
+              aria-pressed={on}
+              className={`min-h-[36px] border-2 border-black px-2 text-xs font-bold ${on ? 'bg-black text-verde-neon' : 'bg-white'}`}
+            >
+              {k}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** pra onde vai o dinheiro que entrou: em conta e saldo livre (primeiro repõe o que tinha passado do livre) */
+function IncomeHint({ valor, c }: { valor: number; c: FinanceCalc }) {
+  const falta = round2(Math.max(0, -c.livre))
+  const novo = round2(c.livre + valor)
+  let msg: string
+  if (!valor) msg = 'entra em conta e vai direto pro saldo livre. aparece no extrato com + verde.'
+  else if (falta <= 0.005) msg = `entra em conta e vai direto pro saldo livre: ${brl(c.livre)} → ${brl(novo)}.`
+  else if (novo <= 0.005) msg = `entra em conta e repõe parte dos ${brl(falta)} que tinham passado do livre (faltam ${brl(-novo)}).`
+  else msg = `entra em conta: primeiro repõe os ${brl(falta)} que tinham passado do livre, e o resto fica livre: R$ 0,00 → ${brl(novo)}.`
+  return <p className="border-l-4 border-black bg-rosa-claro px-2 py-1.5 text-[11px] leading-relaxed">{msg}</p>
+}
+
+/* ---------------- saldo ---------------- */
+
+function EqLine({ label, value, strong, children }: { label: string; value: number; strong?: boolean; children?: ReactNode }) {
+  return (
+    <div className={`flex min-h-[36px] items-center gap-2 ${strong ? 'mt-1 border-t-2 border-black pt-1 font-bold' : ''}`}>
+      <span className="min-w-0 flex-1">{label}</span>
+      {children}
+      <span className="shrink-0 text-right">{brl(value)}</span>
+    </div>
+  )
+}
+
+function SaldoCard({ c, onCofre }: { c: FinanceCalc; onCofre: () => void }) {
+  const [adjusting, setAdjusting] = useState(false)
+  /** o livre nunca fica "devendo": o que passar dele sai das sobras guardadas e, depois, do dinheiro do cofre */
+  const over = round2(Math.max(0, -c.livre))
+  const usouSobras = round2(over - c.falta)
+  return (
+    <section className={`${CARD_FRAME} ${over > 0.005 ? 'bg-salmao' : 'bg-verde'}`}>
+      <WithHelp
+        className="p-4"
+        align="start"
+        help={
+          <>
+            <b>saldo livre</b>: o que dá pra gastar sem mexer no dinheiro das contas, dos limites e das compras do mês.
+            <br />
+            <b>em conta</b>: tudo que tem no banco. esqueceu de lançar algo? toque em [ ajustar ] e deixe igual ao banco.
+            <br />
+            <b>no cofre</b>: a parte do que está em conta que já tem destino até o próximo pagamento. não é um dinheiro a mais: é uma etiqueta em cima do
+            que já está na conta.
+            <br />
+            <b>sobras guardadas</b>: o que sobrou dos meses anteriores. resgate quando quiser.
+            <br />
+            <b>exemplo</b>: caiu o salário de R$ 2.500 e o cofre separa R$ 1.600 (contas + mercado): o livre é R$ 900. gastar no mercado ou pagar uma conta
+            sai do que já estava separado, então o livre continua R$ 900. ele só diminui com gasto fora do cofre (lanche, shopee...) ou com o que passar de
+            um limite.
+          </>
+        }
+      >
+        <p className="text-xs font-bold">saldo livre</p>
+        <p className="mt-1 font-pixel text-5xl leading-none">{brl(Math.max(0, c.livre))}</p>
+        {over > 0.005 && <p className="mt-1 text-xs font-bold">o livre acabou</p>}
+      </WithHelp>
+      <div className="border-t-[3px] border-black bg-white px-4 py-2 text-sm">
+        <EqLine label="em conta" value={c.emConta}>
+          <TxtBtn active={adjusting} onClick={() => setAdjusting((a) => !a)}>
+            ajustar
+          </TxtBtn>
+        </EqLine>
+        {adjusting && <AdjustForm c={c} onDone={() => setAdjusting(false)} />}
+        <EqLine label="− no cofre" value={c.cofre}>
+          <TxtBtn onClick={onCofre}>ver</TxtBtn>
+        </EqLine>
+        {c.guardado > 0.005 && <EqLine label="− sobras guardadas" value={c.guardado} />}
+        <EqLine label="= saldo livre" value={Math.max(0, c.livre)} strong />
+      </div>
+      {c.falta > 0.005 ? (
+        <WithHelp
+          className="border-t-[3px] border-black bg-white p-4 text-xs leading-relaxed"
+          help={
+            <>
+              os gastos fora do cofre passaram do livre{usouSobras > 0.005 ? ' e das sobras' : ''} e já usaram dinheiro que estava separado.{' '}
+              {c.uncovered.size > 0 ? 'as contas sem dinheiro aparecem como "sem saldo" no cofre.' : 'as contas continuam cobertas: falta nos limites e compras do mês.'}
+              <br />
+              já tinha gasto parte de um limite antes de anotar aqui? no cofre, toque no nome do limite e preencha &quot;já gastou&quot;.
+              <br />o saldo do app está diferente do banco? use [ ajustar ].
+            </>
+          }
+        >
+          <p className="font-bold">
+            <span className="bg-red-600 px-1 text-white">[ !! ]</span> faltam {brl(c.falta)} pro cofre
+          </p>
+        </WithHelp>
+      ) : over > 0.005 ? (
+        <WithHelp
+          className="border-t-[3px] border-black bg-white p-4 text-xs leading-relaxed"
+          help="os gastos fora do cofre passaram do livre e estão usando o que sobrou dos meses anteriores. o cofre continua coberto."
+        >
+          <p className="font-bold">
+            <span className="bg-red-600 px-1 text-white">[ !! ]</span> você está usando {brl(over)} das sobras guardadas
+          </p>
+        </WithHelp>
+      ) : null}
+    </section>
+  )
+}
+
+/** "ajustar": digita o saldo do banco e o app lança a diferença */
+function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
+  const app = useApp()
+  const [v, setV] = useState(moneyToInput(Math.abs(c.emConta)))
+  const [neg, setNeg] = useState(c.emConta < 0)
+  const real = parseMoney(v) * (neg ? -1 : 1)
+  const diff = round2(real - c.emConta)
   const save = () => {
-    const r = parseMoney(renda)
-    const d = Math.max(1, Math.min(31, Number(dia) || 1))
-    if (r <= 0) return app.log('[ !! ] informe quanto você recebe')
-    app.saveMarcoZero(r, d)
-    setOpen(false)
-    app.log('[ ok ] marco zero definido')
+    if (!v.trim()) return app.log('[ !! ] digite quanto tem na conta')
+    if (Math.abs(diff) >= 0.01) {
+      app.setFin((f) => adjustBalance(f, real, app.today))
+      app.log(`[ ok ] saldo ajustado: ${signed(diff)}`)
+    } else app.log('[ ok ] o saldo já estava certo')
+    onDone()
+  }
+  return (
+    <FormBox>
+      <Labeled
+        label="quanto tem na conta agora?"
+        help={'olhe no app do banco. o app lança a diferença como "ajuste de saldo". se lembrar do gasto que faltou, prefira registrar ele (fica no extrato certinho).'}
+      >
+        <MoneyField value={v} onChange={setV} onEnter={save} autoFocus />
+      </Labeled>
+      <NegToggle on={neg} onChange={setNeg} />
+      {v.trim() && Math.abs(diff) >= 0.01 && (
+        <p className="text-[11px]">
+          vai entrar um ajuste de <b>{signed(diff)}</b> no extrato.
+        </p>
+      )}
+      <div className="flex gap-2">
+        <BlockBtn tone="neon" size="sm" onClick={save}>
+          [ salvar ]
+        </BlockBtn>
+        <TxtBtn onClick={onDone}>cancelar</TxtBtn>
+      </div>
+    </FormBox>
+  )
+}
+
+function LancarCard({ c }: { c: FinanceCalc }) {
+  const app = useApp()
+  const [kind, setKind] = useState<'gasto' | 'entrada'>('gasto')
+  const [desc, setDesc] = useState('')
+  const [valor, setValor] = useState('')
+  const [cat, setCat] = useState('')
+  /** tipo da entrada (presente, reembolso...). vazio = "extra" */
+  const [catIn, setCatIn] = useState('')
+  const [when, setWhen] = useState<'hoje' | 'outro'>('hoje')
+  const [date, setDate] = useState(app.today)
+  /** o que acabou de ser lançado: fica à mão pra corrigir ou desfazer (some ao lançar outro ou sair da aba) */
+  const [lastId, setLastId] = useState<string | null>(null)
+  const [editingLast, setEditingLast] = useState(false)
+  const last = lastId ? (app.fin.entries.find((e) => e.id === lastId) ?? null) : null
+  const v = parseMoney(valor)
+
+  const add = () => {
+    if (v <= 0) return app.log('[ !! ] informe o valor')
+    if (kind === 'entrada' && !desc.trim()) return app.log('[ !! ] diga de onde veio')
+    const d = when === 'outro' && date ? date : app.today
+    const id = uid()
+    if (kind === 'gasto') {
+      const categoria = norm(cat) || 'outros'
+      app.setFin((f) => addEntry(f, { id, kind: 'gasto', date: d, desc: desc.trim() || categoria, categoria, valor: v }))
+      app.log(`[ ok ] -${brl(v)} em ${categoria}`)
+    } else {
+      const categoria = norm(catIn) || 'extra'
+      app.setFin((f) => addEntry(f, { id, kind: 'entrada', date: d, desc: desc.trim(), categoria, valor: v }))
+      app.log(`[ ok ] +${brl(v)} em conta`)
+    }
+    setLastId(id)
+    setEditingLast(false)
+    setDesc('')
+    setValor('')
+    setWhen('hoje')
   }
 
   return (
-    <PixelCard title="marco zero" action={f.renda > 0 ? <TxtBtn onClick={() => setOpen((o) => !o)}>{open ? 'fechar' : 'editar'}</TxtBtn> : undefined}>
-      {f.renda > 0 && !open && (
-        <div className="space-y-1 text-sm">
-          <p>
-            você recebe <b>{brl(f.renda)}</b> todo dia <b>{pad(f.diaPagamento)}</b>
-          </p>
-          {start && end && (
-            <p className="text-xs text-gray-500">
-              mês financeiro atual: {shortDate(dateKey(start))} até {shortDate(dateKey(end))}
-            </p>
+    <PixelCard title="registrar">
+      <div className="space-y-3">
+        <Segmented
+          flat
+          options={[
+            { id: 'gasto', label: '- gasto' },
+            { id: 'entrada', label: '+ recebi (entrada)' },
+          ]}
+          value={kind}
+          onChange={setKind}
+        />
+        {/* entrada: campos um embaixo do outro, p/ a dica de exemplos caber inteira */}
+        <div className={kind === 'gasto' ? 'grid grid-cols-[1fr_130px] gap-2' : 'space-y-3'}>
+          <Labeled label={kind === 'gasto' ? 'o que foi' : 'de onde veio'}>
+            <Field value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={kind === 'gasto' ? 'ex: pão' : 'ex: pix da tia, reembolso, venda'} />
+          </Labeled>
+          <Labeled label="valor">
+            <MoneyField value={valor} onChange={setValor} onEnter={add} />
+          </Labeled>
+        </div>
+        {kind === 'gasto' ? (
+          <Labeled label="categoria" help={HELP_CATEGORIA}>
+            <CatPicker value={cat} onChange={setCat} />
+          </Labeled>
+        ) : (
+          <Labeled label="tipo (opcional)" help={HELP_TIPO}>
+            <IncomeCatPicker value={catIn} onChange={setCatIn} />
+          </Labeled>
+        )}
+        <Labeled label="quando">
+          <Segmented
+            flat
+            options={[
+              { id: 'hoje', label: 'hoje' },
+              { id: 'outro', label: 'outro dia' },
+            ]}
+            value={when}
+            onChange={setWhen}
+          />
+          {when === 'outro' && (
+            <Field type="date" className="mt-2" value={date} min={app.fin.inicio || undefined} max={app.today} onChange={(e) => setDate(e.target.value)} aria-label="data" />
           )}
-        </div>
-      )}
-      {open && (
-        <div className="space-y-3">
-          <p className="text-xs leading-relaxed text-gray-600">o seu &quot;mês&quot; começa no dia em que o dinheiro cai. é a partir dele que o app conta tudo.</p>
-          <Labeled label="quanto você recebe por mês">
-            <MoneyField value={renda} onChange={setRenda} placeholder="2.500,00" onEnter={save} />
-          </Labeled>
-          <Labeled label="em que dia cai">
-            <Field type="number" min={1} max={31} value={dia} onChange={(e) => setDia(e.target.value)} className="w-24" />
-          </Labeled>
-          <BlockBtn tone="neon" className="w-full" onClick={save}>
-            [ salvar ]
-          </BlockBtn>
-        </div>
-      )}
+        </Labeled>
+        {/* de onde sai / pra onde vai: aparece só depois de digitar o valor */}
+        {v > 0 && (kind === 'gasto' ? <SourceHint cat={cat} valor={v} c={c} /> : <IncomeHint valor={v} c={c} />)}
+        <BlockBtn tone="neon" className="w-full" onClick={add}>
+          {kind === 'gasto' ? '[ registrar gasto ]' : '[ registrar o que recebi ]'}
+        </BlockBtn>
+        {last &&
+          (editingLast ? (
+            <EntryEditor e={last} onDone={() => setEditingLast(false)} />
+          ) : (
+            <div className="border-2 border-black bg-rosa-claro px-2 pb-0.5 pt-1.5 text-xs">
+              <p className="break-words">
+                lançado: <b>{last.desc}</b>{' '}
+                <b className={`whitespace-nowrap ${last.kind === 'entrada' ? 'bg-verde px-0.5' : ''}`}>
+                  {last.kind === 'entrada' ? '+' : '-'}
+                  {brl(last.valor)}
+                </b>
+              </p>
+              <div className="-ml-1.5 flex flex-wrap gap-1">
+                <TxtBtn onClick={() => setEditingLast(true)}>editar</TxtBtn>
+                <TxtBtn
+                  danger
+                  onClick={() => {
+                    app.setFin((f) => removeEntry(f, last.id))
+                    app.log('[ ok ] lançamento desfeito')
+                    setLastId(null)
+                  }}
+                >
+                  desfazer
+                </TxtBtn>
+              </div>
+            </div>
+          ))}
+      </div>
     </PixelCard>
   )
 }
 
-/* ---------------- saldo livre ---------------- */
-
-function SaldoCard({ c }: { c: FinanceCalc }) {
+/** os 5 lançamentos mais recentes, com o mesmo toque-pra-editar do extrato */
+function Ultimos({ onExtrato }: { onExtrato: () => void }) {
   const app = useApp()
-  if (!app.fin.renda) {
-    return (
-      <section className={`${CARD} p-4`}>
-        <p className="text-xs font-bold">saldo livre</p>
-        <p className="font-pixel text-4xl leading-none text-gray-400">R$ --</p>
-        <p className="mt-2 text-xs leading-relaxed text-gray-600">preencha o marco zero acima (quanto e quando você recebe) pra ver o seu saldo.</p>
-      </section>
-    )
-  }
-  const neg = c.livre < 0
+  const list = app.fin.entries.slice(0, 5)
   return (
-    <section className={`${CARD_FRAME} p-4 ${neg ? 'bg-salmao' : 'bg-verde'}`}>
-      <p className="text-xs font-bold">saldo livre · pode gastar sem culpa</p>
-      <p className="font-pixel text-5xl leading-none">{brl(c.livre)}</p>
-      {neg && <p className="mt-1 text-xs font-bold">o cofre está pedindo mais do que você tem</p>}
-      <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-        <span className="border-2 border-black bg-white px-2 py-1.5">
-          em conta
-          <b className="block text-sm">{brl(c.emConta)}</b>
-        </span>
-        <span className="border-2 border-black bg-white px-2 py-1.5">
-          no cofre
-          <b className="block text-sm">{brl(c.preso)}</b>
-        </span>
-      </div>
-      <AddToggle label="entrada extra (freela, pix...)">{(close) => <IncomeForm onDone={close} />}</AddToggle>
-    </section>
+    <PixelCard title="últimos lançamentos" help="lançou errado? toque no lançamento pra mudar valor, descrição, categoria ou data, ou pra apagar. o saldo se corrige na hora.">
+
+      {list.length === 0 && <p className="text-sm text-gray-500">// nada lançado ainda</p>}
+      {list.map((e) => (
+        <EntryRow key={e.id} e={e} showDate />
+      ))}
+      <TxtBtn className="mt-2" onClick={onExtrato}>
+        ver extrato completo
+      </TxtBtn>
+    </PixelCard>
   )
 }
 
-function IncomeForm({ onDone }: { onDone: () => void }) {
-  const app = useApp()
-  const [desc, setDesc] = useState('')
-  const [valor, setValor] = useState('')
-  const add = () => {
-    const v = parseMoney(valor)
-    if (!desc.trim() || v <= 0) return app.log('[ !! ] preencha descrição e valor')
-    app.setFin((f) => ({ ...f, incomes: [{ id: uid(), date: app.today, desc: desc.trim(), valor: v }, ...f.incomes] }))
-    app.log(`[ ok ] +${brl(v)}`)
-    onDone()
-  }
-  return (
-    <>
-      <Labeled label="de onde veio">
-        <Field value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="ex: freela" />
-      </Labeled>
-      <Labeled label="valor">
-        <MoneyField value={valor} onChange={setValor} onEnter={add} />
-      </Labeled>
-      <BlockBtn tone="neon" size="sm" onClick={add}>
-        [ + adicionar ]
-      </BlockBtn>
-    </>
-  )
-}
-
-/* ---------------- o cofre ---------------- */
-
-function BillForm({ onDone }: { onDone: () => void }) {
-  const app = useApp()
-  const [nome, setNome] = useState('')
-  const [valor, setValor] = useState('')
-  const [dia, setDia] = useState('')
-  const [parc, setParc] = useState('')
-  const add = () => {
-    const v = parseMoney(valor)
-    if (!nome.trim() || v <= 0) return app.log('[ !! ] preencha nome e valor')
-    const p = Number(parc)
-    const bill: Bill = { id: uid(), nome: nome.trim(), valor: v, dia: Math.max(1, Math.min(31, Number(dia) || 10)), parcelas: p > 1 ? p : null, parcelaAtual: 1, pago: false }
-    app.setFin((f) => ({ ...f, bills: [...f.bills, bill] }))
-    onDone()
-  }
-  return (
-    <>
-      <Labeled label="conta">
-        <Field value={nome} onChange={(e) => setNome(e.target.value)} placeholder="ex: internet" />
-      </Labeled>
-      <div className="grid grid-cols-[1fr_88px] gap-2">
-        <Labeled label="valor">
-          <MoneyField value={valor} onChange={setValor} />
-        </Labeled>
-        <Labeled label="vence dia">
-          <Field value={dia} onChange={(e) => setDia(e.target.value)} placeholder="10" type="number" min={1} max={31} />
-        </Labeled>
-      </div>
-      <Labeled label="parcelas (opcional)" hint="deixe vazio se é uma conta de todo mês">
-        <Field value={parc} onChange={(e) => setParc(e.target.value)} placeholder="ex: 10" type="number" min={2} className="w-28" />
-      </Labeled>
-      <BlockBtn tone="neon" size="sm" onClick={add}>
-        [ + adicionar conta ]
-      </BlockBtn>
-    </>
-  )
-}
-
-function NameValueForm({ nameLabel, placeholder, button, onAdd, onDone }: {
-  nameLabel: string
-  placeholder: string
-  button: string
-  onAdd: (nome: string, valor: number) => void
-  onDone: () => void
-}) {
-  const app = useApp()
-  const [nome, setNome] = useState('')
-  const [valor, setValor] = useState('')
-  const add = () => {
-    const v = parseMoney(valor)
-    if (!nome.trim() || v <= 0) return app.log('[ !! ] preencha nome e valor')
-    onAdd(nome.trim(), v)
-    onDone()
-  }
-  return (
-    <>
-      <Labeled label={nameLabel}>
-        <Field value={nome} onChange={(e) => setNome(e.target.value)} placeholder={placeholder} />
-      </Labeled>
-      <Labeled label="valor por mês">
-        <MoneyField value={valor} onChange={setValor} onEnter={add} />
-      </Labeled>
-      <BlockBtn tone="neon" size="sm" onClick={add}>
-        {button}
-      </BlockBtn>
-    </>
-  )
-}
-
-function Cofre({ c }: { c: FinanceCalc }) {
-  const app = useApp()
-  const f = app.fin
-  const set = app.setFin
-
-  return (
-    <section className={CARD}>
-      <header className="flex min-h-[48px] items-center justify-between gap-2 border-b-[3px] border-black bg-salmao px-4">
-        <h2 className="flex items-center gap-2 font-pixel text-xl leading-none">
-          <Lock />o cofre
-        </h2>
-        <span className="text-sm font-bold">{brl(c.preso)}</span>
-      </header>
-      <div className="p-4">
-        <Help>
-          o cofre separa o dinheiro que <b>já tem destino</b>. ele sai do saldo livre pra você não gastar sem querer.
-          <br />
-          quando você paga uma conta ou compra um item, marque <b>[X]</b>: o valor sai do cofre e vira gasto. no próximo mês tudo volta a ficar em aberto sozinho.
-        </Help>
-
-        <SubTitle>contas a pagar · {brl(c.billsOpen)} em aberto</SubTitle>
-        <p className="mb-1 text-[11px] text-gray-500">luz, internet, parcelas: tudo que tem dia de vencimento.</p>
-        {f.bills.length === 0 && <p className="py-1 text-xs text-gray-400">// nenhuma conta</p>}
-        {[...f.bills]
-          .sort((a, b) => a.dia - b.dia)
-          .map((b) => {
-            const left = daysUntil(b.dia, app.now)
-            return (
-              <Row key={b.id}>
-                <Box on={b.pago} label={`marcar ${b.nome} como paga`} onClick={() => set((x) => ({ ...x, bills: x.bills.map((y) => (y.id === b.id ? { ...y, pago: !y.pago } : y)) }))} />
-                <span className={`min-w-0 flex-1 ${b.pago ? 'text-gray-400 line-through' : ''}`}>
-                  {b.nome}
-                  <span className="block text-[11px] text-gray-500">
-                    dia {pad(b.dia)}
-                    {b.parcelas ? ` · parcela ${b.parcelaAtual}/${b.parcelas}` : ' · todo mês'}
-                    {!b.pago && left <= 3 && <span className="ml-1 bg-salmao px-1 font-bold text-black">{left === 0 ? 'vence hoje' : `vence em ${left}d`}</span>}
-                  </span>
-                </span>
-                <b>{brl(b.valor)}</b>
-                <ConfirmDelete label="x" onConfirm={() => set((x) => ({ ...x, bills: x.bills.filter((y) => y.id !== b.id) }))} />
-              </Row>
-            )
-          })}
-        <AddToggle label="conta a pagar">{(close) => <BillForm onDone={close} />}</AddToggle>
-
-        <SubTitle>limites por categoria · {brl(c.provOpen)} guardados</SubTitle>
-        <p className="mb-1 text-[11px] text-gray-500">um teto pra gastos que variam. ex: mercado R$ 600 — cada gasto registrado em &quot;mercado&quot; desconta daqui.</p>
-        {f.provisions.length === 0 && <p className="py-1 text-xs text-gray-400">// nenhum limite</p>}
-        {f.provisions.map((p) => {
-          const spent = c.provSpent[norm(p.nome)] ?? 0
-          const over = spent - p.valor
-          return (
-            <div key={p.id} className="border-b border-dashed border-black/40 py-2 text-sm last:border-b-0">
-              <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 font-bold">{p.nome}</span>
-                <span className="text-xs">
-                  {brl(spent)} de {brl(p.valor)}
-                </span>
-                <ConfirmDelete label="x" onConfirm={() => set((x) => ({ ...x, provisions: x.provisions.filter((y) => y.id !== p.id) }))} />
-              </div>
-              <div className="mt-1 flex items-center gap-2">
-                <HpBar value={Math.max(0, p.valor - spent)} max={p.valor} />
-                {over > 0 ? <span className="bg-salmao px-1 text-[11px] font-bold">passou {brl(over)}</span> : <span className="text-[11px] text-gray-500">sobram {brl(p.valor - spent)}</span>}
-              </div>
-            </div>
-          )
-        })}
-        <AddToggle label="limite por categoria">
-          {(close) => (
-            <NameValueForm
-              nameLabel="categoria"
-              placeholder="ex: mercado"
-              button="[ + guardar limite ]"
-              onDone={close}
-              onAdd={(nome, valor) => set((x) => ({ ...x, provisions: [...x.provisions, { id: uid(), nome: norm(nome), valor }] }))}
-            />
-          )}
-        </AddToggle>
-
-        <SubTitle>compras fixas do mês · {brl(c.invTotal)}</SubTitle>
-        <p className="mb-1 text-[11px] text-gray-500">coisas que você compra todo mês com preço parecido (ração, queijo...). o valor fica guardado até você marcar que comprou.</p>
-        {f.inventory.length === 0 && <p className="py-1 text-xs text-gray-400">// nenhuma compra fixa</p>}
-        {f.inventory.map((i) => (
-          <Row key={i.id}>
-            <Box on={i.comprado} label={`marcar ${i.nome} como comprado`} onClick={() => set((x) => ({ ...x, inventory: x.inventory.map((y) => (y.id === i.id ? { ...y, comprado: !y.comprado } : y)) }))} />
-            <span className={`min-w-0 flex-1 ${i.comprado ? 'text-gray-400 line-through' : ''}`}>{i.nome}</span>
-            <b>{brl(i.valor)}</b>
-            <ConfirmDelete label="x" onConfirm={() => set((x) => ({ ...x, inventory: x.inventory.filter((y) => y.id !== i.id) }))} />
-          </Row>
-        ))}
-        <AddToggle label="compra fixa">
-          {(close) => (
-            <NameValueForm
-              nameLabel="o que você compra"
-              placeholder="ex: ração dos gatos"
-              button="[ + adicionar ]"
-              onDone={close}
-              onAdd={(nome, valor) => set((x) => ({ ...x, inventory: [...x.inventory, { id: uid(), nome, valor, comprado: false }] }))}
-            />
-          )}
-        </AddToggle>
-      </div>
-    </section>
-  )
-}
-
-/* ---------------- sugestão de reserva ---------------- */
-
-function Sugestoes() {
+/** gastou com algo no mês passado e não tem limite? sugere criar */
+function Sugestoes({ c }: { c: FinanceCalc }) {
   const app = useApp()
   const f = app.fin
   const list = useMemo(() => {
-    if (!f.cycleStart) return []
-    const prevStart = dateKey(cycleStartFor(addDays(parseKey(f.cycleStart), -1), f.diaPagamento))
-    const prev = calcFinance(f, prevStart, f.cycleStart).expenses
+    const prevStart = prevCycleStart(c.start, f.diaPagamento)
     const byCat = new Map<string, number>()
-    for (const e of prev) byCat.set(norm(e.categoria), (byCat.get(norm(e.categoria)) ?? 0) + e.valor)
-    const reserved = new Set(f.provisions.map((p) => norm(p.nome)))
+    for (const e of f.entries) {
+      if (e.kind === 'gasto' && !e.origem && e.date >= prevStart && e.date < c.start) byCat.set(norm(e.categoria), (byCat.get(norm(e.categoria)) ?? 0) + e.valor)
+    }
+    const have = new Set(f.limits.map((l) => norm(l.nome)))
     return [...byCat.entries()]
-      .filter(([cat, total]) => cat && total > 0 && !reserved.has(cat) && !f.dismissed.includes(cat))
+      .filter(([cat, total]) => cat && total > 0 && !have.has(cat) && !f.dismissed.includes(cat))
       .sort((a, b) => b[1] - a[1])
-      .slice(0, 4)
-  }, [f])
+      .slice(0, 3)
+  }, [f, c.start])
 
   if (!list.length) return null
   return (
@@ -366,18 +506,18 @@ function Sugestoes() {
       {list.map(([cat, total]) => (
         <div key={cat} className="border-b-2 border-dashed border-black py-3 text-sm first:pt-0 last:border-b-0 last:pb-0">
           <p>
-            no mês passado você gastou <b>{brl(total)}</b> com <b>{cat}</b>. quer guardar esse valor no cofre agora?
+            mês passado: <b>{brl(total)}</b> em <b>{cat}</b>. criar um limite desse valor?
           </p>
           <div className="mt-2 flex gap-2">
             <BlockBtn
               tone="neon"
               size="sm"
               onClick={() => {
-                app.setFin((x) => ({ ...x, provisions: [...x.provisions, { id: uid(), nome: cat, valor: Math.ceil(total) }] }))
+                app.setFin((x) => ({ ...x, limits: [...x.limits, { id: uid(), nome: cat, valor: Math.ceil(total) }] }))
                 app.log(`[ ok ] limite de ${brl(Math.ceil(total))} p/ ${cat}`)
               }}
             >
-              [ sim, guardar ]
+              [ criar limite ]
             </BlockBtn>
             <BlockBtn size="sm" onClick={() => app.setFin((x) => ({ ...x, dismissed: [...x.dismissed, cat] }))}>
               [ agora não ]
@@ -389,167 +529,121 @@ function Sugestoes() {
   )
 }
 
-/* ---------------- gastos ---------------- */
+/* ---------------- a receber ---------------- */
 
-function GastoForm() {
+function ReceivableForm({ r, onDone }: { r?: Receivable; onDone: () => void }) {
   const app = useApp()
-  const [desc, setDesc] = useState('')
-  const [valor, setValor] = useState('')
-  const [cat, setCat] = useState('')
-  const known = useMemo(() => {
-    const s = new Set<string>(CATEGORIAS_GASTO)
-    for (const p of app.fin.provisions) s.add(norm(p.nome))
-    for (const e of app.fin.expenses) s.add(norm(e.categoria))
-    return [...s].filter(Boolean)
-  }, [app.fin.provisions, app.fin.expenses])
-
-  const add = () => {
+  const [desc, setDesc] = useState(r?.desc ?? '')
+  const [valor, setValor] = useState(r ? moneyToInput(r.valor) : '')
+  const save = () => {
     const v = parseMoney(valor)
-    if (v <= 0) return app.log('[ !! ] informe o valor')
-    const categoria = norm(cat) || 'outros'
-    app.setFin((f) => ({ ...f, expenses: [{ id: uid(), date: app.today, desc: desc.trim() || categoria, categoria, valor: v }, ...f.expenses] }))
-    setDesc('')
-    setValor('')
-    app.log(`[ ok ] -${brl(v)} em ${categoria}`)
+    if (!desc.trim() || v <= 0) return app.log('[ !! ] preencha descrição e valor')
+    app.setFin((f) => ({
+      ...f,
+      receivables: r ? f.receivables.map((x) => (x.id === r.id ? { ...x, desc: desc.trim(), valor: v } : x)) : [...f.receivables, { id: uid(), desc: desc.trim(), valor: v }],
+    }))
+    onDone()
   }
-
-  return (
-    <PixelCard title="registrar gasto">
-      <div className="space-y-3">
-        <div className="grid grid-cols-[1fr_130px] gap-2">
-          <Labeled label="o que foi">
-            <Field value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="ex: pão" />
-          </Labeled>
-          <Labeled label="valor">
-            <MoneyField value={valor} onChange={setValor} onEnter={add} />
-          </Labeled>
-        </div>
-        <Labeled label="categoria">
-          <div className="flex flex-wrap gap-1.5">
-            {known.map((k) => (
-              <button
-                key={k}
-                type="button"
-                onClick={() => setCat(norm(cat) === k ? '' : k)}
-                aria-pressed={norm(cat) === k}
-                className={`min-h-[36px] border-2 border-black px-2 text-xs font-bold ${norm(cat) === k ? 'bg-black text-verde-neon' : 'bg-white'}`}
-              >
-                {k}
-              </button>
-            ))}
-          </div>
-          <Field className="mt-2" value={cat} onChange={(e) => setCat(e.target.value)} placeholder="ou digite uma categoria nova" />
-        </Labeled>
-        <BlockBtn tone="neon" className="w-full" onClick={add}>
-          [ registrar gasto ]
-        </BlockBtn>
-      </div>
-    </PixelCard>
-  )
-}
-
-function Extrato({ c }: { c: FinanceCalc }) {
-  const app = useApp()
-  const byCat = new Map<string, number>()
-  for (const e of c.expenses) byCat.set(norm(e.categoria), (byCat.get(norm(e.categoria)) ?? 0) + e.valor)
-  const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1])
-  const max = Math.max(1, ...cats.map(([, v]) => v))
-  const total = sum(c.expenses.map((e) => e.valor))
-  const days = [...new Set(c.expenses.map((e) => e.date))].sort((a, b) => b.localeCompare(a))
-
   return (
     <>
-      <PixelCard title="gastos por categoria" action={<b className="text-sm">{brl(total)}</b>}>
-        {cats.length === 0 && <p className="text-sm text-gray-500">// nenhum gasto neste mês</p>}
-        {cats.map(([cat, v]) => (
-          <div key={cat} className="flex min-h-[36px] items-center gap-2 text-sm">
-            <span className="w-24 shrink-0 truncate font-bold">{cat}</span>
-            <HpBar value={v} max={max} />
-            <b className="ml-auto">{brl(v)}</b>
-          </div>
-        ))}
-      </PixelCard>
-
-      <PixelCard title="todos os gastos">
-        {days.length === 0 && <p className="text-sm text-gray-500">// registre gastos na aba saldo</p>}
-        {days.map((d) => (
-          <div key={d}>
-            <SubTitle>{d === app.today ? 'hoje' : shortDate(d)}</SubTitle>
-            {c.expenses
-              .filter((e) => e.date === d)
-              .map((e) => (
-                <Row key={e.id}>
-                  <span className="min-w-0 flex-1 truncate">
-                    {e.desc} <span className="text-[11px] text-gray-500">[{e.categoria}]</span>
-                  </span>
-                  <b>-{brl(e.valor)}</b>
-                  <ConfirmDelete label="x" onConfirm={() => app.setFin((f) => ({ ...f, expenses: f.expenses.filter((x) => x.id !== e.id) }))} />
-                </Row>
-              ))}
-          </div>
-        ))}
-      </PixelCard>
-
-      {c.incomes.length > 0 && (
-        <PixelCard title="entradas extras">
-          {c.incomes.map((i) => (
-            <Row key={i.id}>
-              <span className="w-12 shrink-0 text-[11px] text-gray-500">{shortDate(i.date)}</span>
-              <span className="min-w-0 flex-1 truncate">{i.desc}</span>
-              <b className="bg-verde px-1">+{brl(i.valor)}</b>
-              <ConfirmDelete label="x" onConfirm={() => app.setFin((f) => ({ ...f, incomes: f.incomes.filter((x) => x.id !== i.id) }))} />
-            </Row>
-          ))}
-        </PixelCard>
-      )}
+      <Labeled label="de quem / do quê">
+        <Field value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="ex: freela de manutenção" />
+      </Labeled>
+      <Labeled label="valor">
+        <MoneyField value={valor} onChange={setValor} onEnter={save} />
+      </Labeled>
+      <div className="flex flex-wrap items-center gap-2">
+        <BlockBtn tone="neon" size="sm" onClick={save}>
+          {r ? '[ salvar ]' : '[ + adicionar ]'}
+        </BlockBtn>
+        {r && <TxtBtn onClick={onDone}>cancelar</TxtBtn>}
+        {r && (
+          <span className="ml-auto">
+            <ConfirmDelete onConfirm={() => app.setFin((f) => ({ ...f, receivables: f.receivables.filter((x) => x.id !== r.id) }))} />
+          </span>
+        )}
+      </div>
     </>
   )
 }
 
-/* ---------------- a receber ---------------- */
+function ReceivableRow({ r }: { r: Receivable }) {
+  const app = useApp()
+  const [mode, setMode] = useState<'view' | 'receive' | 'edit'>('view')
+  const [v, setV] = useState('')
+  if (mode === 'edit') {
+    return (
+      <FormBox>
+        <ReceivableForm r={r} onDone={() => setMode('view')} />
+      </FormBox>
+    )
+  }
+  const receive = () => {
+    const valor = parseMoney(v)
+    if (valor <= 0) return app.log('[ !! ] informe o valor recebido')
+    app.setFin((f) => receiveMoney(f, r.id, valor, app.today))
+    app.log(`[ ok ] +${brl(valor)} em conta`)
+  }
+  return (
+    <div className="border-b border-dashed border-black/40 last:border-b-0">
+      <div className="flex min-h-[46px] items-center gap-2 text-sm">
+        <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 truncate text-left text-gray-700">
+          {r.desc}
+        </button>
+        <b className="text-gray-700">{brl(r.valor)}</b>
+        {mode === 'view' && (
+          <TxtBtn
+            onClick={() => {
+              setV(moneyToInput(r.valor))
+              setMode('receive')
+            }}
+          >
+            recebi
+          </TxtBtn>
+        )}
+      </div>
+      {mode === 'receive' && (
+        <FormBox>
+          <Labeled label="quanto recebeu?">
+            <MoneyField value={v} onChange={setV} onEnter={receive} autoFocus />
+          </Labeled>
+          <div className="flex gap-2">
+            <BlockBtn tone="neon" size="sm" onClick={receive}>
+              [ confirmar ]
+            </BlockBtn>
+            <TxtBtn onClick={() => setMode('view')}>cancelar</TxtBtn>
+          </div>
+        </FormBox>
+      )}
+    </div>
+  )
+}
 
 function AReceber({ c }: { c: FinanceCalc }) {
   const app = useApp()
-  const f = app.fin
+  const [help, setHelp] = useState(false)
+  const list = app.fin.receivables
   return (
     <section className={`${CARD_FRAME} bg-gray-50`}>
       <header className="flex min-h-[48px] items-center justify-between gap-2 border-b-[3px] border-black px-4">
-        <h2 className="font-pixel text-xl leading-none">a receber</h2>
+        <div className="flex min-w-0 items-center gap-1">
+          <h2 className="font-pixel text-xl leading-none">a receber</h2>
+          <QBtn open={help} onClick={() => setHelp((h) => !h)} />
+        </div>
         <span className="text-sm font-bold text-gray-600">{brl(c.aReceber)}</span>
       </header>
       <div className="p-4">
-        <p className="mb-1 text-[11px] text-gray-500">dinheiro que ainda vai entrar (freela, alguém te devendo). só conta no saldo quando você marcar &quot;recebi&quot;.</p>
-        {f.receivables.length === 0 && <p className="py-1 text-xs text-gray-400">// nada a receber</p>}
-        {f.receivables.map((r) => (
-          <Row key={r.id}>
-            <span className="min-w-0 flex-1 truncate text-gray-700">{r.desc}</span>
-            <b className="text-gray-700">{brl(r.valor)}</b>
-            <TxtBtn
-              onClick={() => {
-                app.setFin((x) => ({
-                  ...x,
-                  receivables: x.receivables.filter((y) => y.id !== r.id),
-                  incomes: [{ id: uid(), date: app.today, desc: `recebido: ${r.desc}`, valor: r.valor }, ...x.incomes],
-                }))
-                app.log(`[ ok ] +${brl(r.valor)} no saldo livre`)
-              }}
-            >
-              recebi
-            </TxtBtn>
-            <ConfirmDelete label="x" onConfirm={() => app.setFin((x) => ({ ...x, receivables: x.receivables.filter((y) => y.id !== r.id) }))} />
-          </Row>
+        {help && (
+          <HelpBox className="mb-3">
+            dinheiro que ainda vai entrar (freela, alguém te devendo). não conta no saldo até você tocar em [ recebi ]: aí vira uma entrada e vai pro saldo
+            livre.
+          </HelpBox>
+        )}
+        {list.length === 0 && <p className="py-1 text-xs text-gray-400">// nada a receber</p>}
+        {list.map((r) => (
+          <ReceivableRow key={r.id} r={r} />
         ))}
-        <AddToggle label="a receber">
-          {(close) => (
-            <NameValueForm
-              nameLabel="de quem / do quê"
-              placeholder="ex: freela de manutenção"
-              button="[ + adicionar ]"
-              onDone={close}
-              onAdd={(desc, valor) => app.setFin((x) => ({ ...x, receivables: [...x.receivables, { id: uid(), desc, valor }] }))}
-            />
-          )}
-        </AddToggle>
+        <AddToggle label="a receber">{(close) => <ReceivableForm onDone={close} />}</AddToggle>
       </div>
     </section>
   )
@@ -557,30 +651,28 @@ function AReceber({ c }: { c: FinanceCalc }) {
 
 /* ---------------- sobras ---------------- */
 
-function Sobras() {
+function Sobras({ c }: { c: FinanceCalc }) {
   const app = useApp()
   const list = app.fin.leftovers
-  const disponivel = list.filter((l) => !l.resgatado).reduce((a, l) => a + l.valor, 0)
   return (
-    <PixelCard title="sobras dos meses" action={<b className="text-sm">{brl(disponivel)}</b>}>
-      <p className="mb-1 text-[11px] text-gray-500">o saldo livre que sobra quando o mês vira fica guardado aqui. ele não entra sozinho no mês novo: resgate quando precisar.</p>
+    <PixelCard
+      title="sobras guardadas"
+      action={<b className="text-sm">{brl(c.guardado)}</b>}
+      help="no dia do pagamento, o saldo livre que sobrou do mês vem pra cá. o dinheiro continua na conta, mas fica fora do saldo livre do mês novo. [ resgatar ] devolve pro saldo livre."
+    >
       {list.length === 0 && <p className="py-1 text-xs text-gray-400">// nenhuma sobra ainda</p>}
-      {list.map((l) => (
+      {list.slice(0, 12).map((l) => (
         <Row key={l.id}>
           <span className="min-w-0 flex-1">sobra de {l.ciclo}</span>
           <b className={l.resgatado ? 'text-gray-400 line-through' : ''}>{brl(l.valor)}</b>
           {l.resgatado ? (
-            <span className="text-[11px] text-gray-500">resgatado</span>
+            <span className="text-[11px] text-gray-500">resgatada</span>
           ) : (
             <TxtBtn
               active
               onClick={() => {
-                app.setFin((x) => ({
-                  ...x,
-                  leftovers: x.leftovers.map((y) => (y.id === l.id ? { ...y, resgatado: true } : y)),
-                  incomes: [{ id: uid(), date: app.today, desc: `resgate: sobra ${l.ciclo}`, valor: l.valor }, ...x.incomes],
-                }))
-                app.log(`[ ok ] ${brl(l.valor)} resgatado`)
+                app.setFin((x) => ({ ...x, leftovers: x.leftovers.map((y) => (y.id === l.id ? { ...y, resgatado: true } : y)) }))
+                app.log(`[ ok ] ${brl(l.valor)} voltaram pro saldo livre`)
               }}
             >
               resgatar
@@ -592,6 +684,958 @@ function Sobras() {
   )
 }
 
+/* ---------------- o cofre: contas ---------------- */
+
+/** curto, pra caber numa linha (a parcela já aparece no nome: "tênis 2/3") */
+const repeatLabel = (b: Bill) => (b.repete === 'unica' ? 'única' : b.repete === 'mensal' ? 'mensal' : 'parcelada')
+
+function BillForm({ bill, c, onDone }: { bill?: Bill; c: FinanceCalc; onDone: () => void }) {
+  const app = useApp()
+  const [nome, setNome] = useState(bill?.nome ?? '')
+  const [valor, setValor] = useState(bill ? moneyToInput(bill.valor) : '')
+  const [vence, setVence] = useState(bill?.vence ?? '')
+  const [repete, setRepete] = useState<BillRepeat>(bill?.repete ?? 'mensal')
+  const [total, setTotal] = useState(bill?.parcelas ? String(bill.parcelas) : '')
+  const [atual, setAtual] = useState(String(bill?.parcelaAtual ?? 1))
+  const entraEm = vence ? finDate(dateKey(cycleStartFor(parseKey(vence), app.fin.diaPagamento)), app.today) : ''
+
+  const save = () => {
+    const v = parseMoney(valor)
+    if (!nome.trim() || v <= 0) return app.log('[ !! ] preencha nome e valor')
+    if (!vence) return app.log('[ !! ] escolha quando vence')
+    const n = Math.round(Number(total))
+    if (repete === 'parcelada' && !(n >= 2)) return app.log('[ !! ] quantas parcelas no total?')
+    const next: Bill = {
+      id: bill?.id ?? uid(),
+      nome: nome.trim(),
+      valor: v,
+      vence,
+      dia: parseKey(vence).getDate(),
+      repete,
+      parcelas: repete === 'parcelada' ? n : 0,
+      parcelaAtual: repete === 'parcelada' ? Math.min(n, Math.max(1, Math.round(Number(atual)) || 1)) : 1,
+    }
+    app.setFin((f) => ({ ...f, bills: bill ? f.bills.map((x) => (x.id === bill.id ? next : x)) : [...f.bills, next] }))
+    app.log(vence < c.end ? `[ ok ] ${next.nome}: valor separado no cofre` : `[ ok ] lembrete salvo: entra no cofre em ${entraEm}`)
+    onDone()
+  }
+
+  return (
+    <>
+      <Labeled label="conta">
+        <Field value={nome} onChange={(e) => setNome(e.target.value)} placeholder="ex: internet" />
+      </Labeled>
+      <div className="grid grid-cols-2 items-end gap-2">
+        <Labeled label="valor">
+          <MoneyField value={valor} onChange={setValor} />
+        </Labeled>
+        <Labeled label="vence em" help="o próximo vencimento em aberto. a deste mês já foi paga? coloque a data da próxima.">
+          <Field type="date" value={vence} onChange={(e) => setVence(e.target.value)} />
+        </Labeled>
+      </div>
+      <Labeled label="repete?">
+        <Segmented
+          flat
+          options={[
+            { id: 'unica', label: 'uma vez' },
+            { id: 'mensal', label: 'todo mês' },
+            { id: 'parcelada', label: 'parcelado' },
+          ]}
+          value={repete}
+          onChange={setRepete}
+        />
+      </Labeled>
+      {repete === 'parcelada' && (
+        <div className="grid grid-cols-2 gap-2">
+          <Labeled label="esta é a parcela nº">
+            <Field type="number" min={1} value={atual} onChange={(e) => setAtual(e.target.value)} />
+          </Labeled>
+          <Labeled label="de quantas">
+            <Field type="number" min={2} value={total} onChange={(e) => setTotal(e.target.value)} placeholder="ex: 10" />
+          </Labeled>
+        </div>
+      )}
+      {vence && (
+        <p className="border-l-4 border-black bg-white px-2 py-1.5 text-[11px] leading-relaxed">
+          {vence < c.end ? 'entra no cofre agora' : `lembrete: entra no cofre em ${entraEm}`}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <BlockBtn tone="neon" size="sm" onClick={save}>
+          {bill ? '[ salvar ]' : '[ + adicionar conta ]'}
+        </BlockBtn>
+        {bill && <TxtBtn onClick={onDone}>cancelar</TxtBtn>}
+        {bill && (
+          <span className="ml-auto">
+            <ConfirmDelete
+              onConfirm={() => {
+                app.setFin((f) => ({ ...f, bills: f.bills.filter((x) => x.id !== bill.id) }))
+                app.log('[ ok ] conta excluída')
+              }}
+            />
+          </span>
+        )}
+      </div>
+    </>
+  )
+}
+
+function BillRow({ b, c, later }: { b: Bill; c: FinanceCalc; later?: boolean }) {
+  const app = useApp()
+  const [mode, setMode] = useState<'view' | 'pay' | 'edit'>('view')
+  const [v, setV] = useState('')
+  /** já tinha pago antes de anotar no app: só marca, sem lançar gasto */
+  const [antes, setAntes] = useState(false)
+  if (mode === 'edit') {
+    return (
+      <FormBox>
+        <BillForm bill={b} c={c} onDone={() => setMode('view')} />
+      </FormBox>
+    )
+  }
+  const left = daysFromTo(app.today, b.vence)
+  const tag = left < 0 ? `atrasada ${-left}d` : left === 0 ? 'vence hoje' : left <= 3 ? `vence em ${left}d` : null
+  const semSaldo = c.uncovered.has(b.id)
+  const next = advanceBill(b)
+  const pay = () => {
+    if (antes) {
+      app.setFin((f) => payBill(f, b.id, b.valor, app.today, false))
+      app.log(`[ ok ] ${billLabel(b)} marcada como paga (sem lançar gasto)`)
+      setMode('view')
+      return
+    }
+    const valor = parseMoney(v)
+    if (valor <= 0) return app.log('[ !! ] informe quanto pagou')
+    app.setFin((f) => payBill(f, b.id, valor, app.today))
+    app.log(`[ ok ] ${billLabel(b)} paga: -${brl(valor)}`)
+    setMode('view')
+  }
+  return (
+    <div className="border-b border-dashed border-black/40 py-1.5 last:border-b-0">
+      <div className="flex min-h-[44px] items-center gap-2 text-sm">
+        <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 text-left">
+          <span className={`font-bold ${later ? 'text-gray-600' : ''}`}>{billLabel(b)}</span>
+          <span className="block text-[11px] text-gray-500">
+            vence {finDate(b.vence, app.today)} · {repeatLabel(b)}
+            {later && ` · cofre em ${finDate(dateKey(cycleStartFor(parseKey(b.vence), app.fin.diaPagamento)), app.today)}`}
+          </span>
+          {(tag || semSaldo) && (
+            <span className="mt-0.5 flex flex-wrap gap-1 text-[11px] font-bold">
+              {tag && <span className="bg-salmao px-1">{tag}</span>}
+              {semSaldo && <span className="bg-red-600 px-1 text-white">sem saldo</span>}
+            </span>
+          )}
+        </button>
+        <b className="shrink-0">{brl(b.valor)}</b>
+        {mode === 'view' && (
+          <TxtBtn
+            onClick={() => {
+              setV(moneyToInput(b.valor))
+              setAntes(false)
+              setMode('pay')
+            }}
+          >
+            pagar
+          </TxtBtn>
+        )}
+      </div>
+      {mode === 'pay' && (
+        <FormBox>
+          {!antes && (
+            <Labeled label={`quanto pagou de ${billLabel(b)}?`}>
+              <MoneyField value={v} onChange={setV} onEnter={pay} autoFocus />
+            </Labeled>
+          )}
+          <OptToggle on={antes} onChange={setAntes}>
+            já estava paga antes de anotar aqui
+          </OptToggle>
+          {(next || b.repete === 'parcelada') && (
+            <p className="text-[11px] text-gray-600">{next ? `próxima: ${finDate(next.vence, app.today)}` : 'última parcela'}</p>
+          )}
+          <div className="flex gap-2">
+            <BlockBtn tone="neon" size="sm" onClick={pay}>
+              {antes ? '[ marcar como paga ]' : '[ confirmar pagamento ]'}
+            </BlockBtn>
+            <TxtBtn onClick={() => setMode('view')}>cancelar</TxtBtn>
+          </div>
+        </FormBox>
+      )}
+    </div>
+  )
+}
+
+function PaidRow({ e }: { e: Entry }) {
+  const app = useApp()
+  return (
+    <Row>
+      <span className="min-w-0 flex-1 text-gray-600">
+        <span className="line-through">{e.desc}</span>
+        <span className="block text-[11px] text-gray-500">paga em {finDate(e.date, app.today)}</span>
+      </span>
+      <b className="text-gray-600">{brl(e.valor)}</b>
+      {canUndoPayment(app.fin, e) && (
+        <TxtBtn
+          onClick={() => {
+            app.setFin((f) => removeEntry(f, e.id))
+            app.log('[ ok ] pagamento desfeito: a conta voltou pro cofre')
+          }}
+        >
+          desfazer
+        </TxtBtn>
+      )}
+    </Row>
+  )
+}
+
+/* ---------------- o cofre: limites ---------------- */
+
+function LimitForm({ limit, onDone }: { limit?: Limit; onDone: () => void }) {
+  const app = useApp()
+  const [nome, setNome] = useState(limit?.nome ?? '')
+  const [valor, setValor] = useState(limit ? moneyToInput(limit.valor) : '')
+  // gasto deste mês antes de anotar no app (só vale pro mês atual)
+  const [antes, setAntes] = useState(limit?.antes && limit.antes.ciclo === app.fin.cycleStart ? moneyToInput(limit.antes.valor) : '')
+  const save = () => {
+    const v = parseMoney(valor)
+    const n = norm(nome)
+    const a = parseMoney(antes)
+    if (!n || v <= 0) return app.log('[ !! ] preencha categoria e valor')
+    app.setFin((f) => {
+      const jaGasto = a > 0 ? { ciclo: f.cycleStart, valor: a } : undefined
+      if (!limit) return { ...f, limits: [...f.limits, { id: uid(), nome: n, valor: v, antes: jaGasto }] }
+      const old = norm(limit.nome)
+      // renomeou: os gastos deste mês com o nome antigo vão junto
+      const entries =
+        n === old ? f.entries : f.entries.map((e) => (e.kind === 'gasto' && !e.origem && e.date >= f.cycleStart && norm(e.categoria) === old ? { ...e, categoria: n } : e))
+      return { ...f, entries, limits: f.limits.map((x) => (x.id === limit.id ? { ...x, nome: n, valor: v, antes: jaGasto } : x)) }
+    })
+    app.log(limit ? '[ ok ] limite atualizado' : `[ ok ] ${brl(Math.max(0, v - a))} separados p/ ${n}`)
+    onDone()
+  }
+  return (
+    <>
+      <Labeled label="categoria" help="use o mesmo nome que você escolhe ao registrar o gasto: é por ele que o app sabe que o gasto saiu deste limite.">
+        <Field value={nome} onChange={(e) => setNome(e.target.value)} placeholder="ex: mercado" />
+      </Labeled>
+      <Labeled label="quanto por mês">
+        <MoneyField value={valor} onChange={setValor} onEnter={save} />
+      </Labeled>
+      <Labeled
+        label="já gastou algo disso neste mês, antes de anotar aqui? (opcional)"
+        help="ex: começou a usar o app no meio do mês e já tinha ido ao mercado. esse valor só desconta do limite: o saldo em conta já está sem ele. vale só pro mês atual."
+      >
+        <MoneyField value={antes} onChange={setAntes} onEnter={save} label="gasto antes de anotar" />
+      </Labeled>
+      <div className="flex flex-wrap items-center gap-2">
+        <BlockBtn tone="neon" size="sm" onClick={save}>
+          {limit ? '[ salvar ]' : '[ + criar limite ]'}
+        </BlockBtn>
+        {limit && <TxtBtn onClick={onDone}>cancelar</TxtBtn>}
+        {limit && (
+          <span className="ml-auto">
+            <ConfirmDelete
+              onConfirm={() => {
+                app.setFin((f) => ({ ...f, limits: f.limits.filter((x) => x.id !== limit.id) }))
+                app.log('[ ok ] limite excluído')
+              }}
+            />
+          </span>
+        )}
+      </div>
+    </>
+  )
+}
+
+/** gasto rápido direto num limite */
+function QuickSpend({ cat, onDone }: { cat: string; onDone: () => void }) {
+  const app = useApp()
+  const [valor, setValor] = useState('')
+  const [desc, setDesc] = useState('')
+  const add = () => {
+    const v = parseMoney(valor)
+    if (v <= 0) return app.log('[ !! ] informe o valor')
+    app.setFin((f) => addEntry(f, { kind: 'gasto', date: app.today, desc: desc.trim() || cat, categoria: norm(cat), valor: v }))
+    app.log(`[ ok ] -${brl(v)} em ${cat}`)
+    onDone()
+  }
+  return (
+    <FormBox>
+      <div className="grid grid-cols-[1fr_130px] gap-2">
+        <Labeled label="o que foi (opcional)">
+          <Field value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={`ex: ${cat} da semana`} />
+        </Labeled>
+        <Labeled label="valor">
+          <MoneyField value={valor} onChange={setValor} onEnter={add} autoFocus />
+        </Labeled>
+      </div>
+      <div className="flex gap-2">
+        <BlockBtn tone="neon" size="sm" onClick={add}>
+          [ registrar gasto ]
+        </BlockBtn>
+        <TxtBtn onClick={onDone}>cancelar</TxtBtn>
+      </div>
+    </FormBox>
+  )
+}
+
+function LimitRow({ x, c }: { x: LimitCalc; c: FinanceCalc }) {
+  const app = useApp()
+  const [mode, setMode] = useState<'view' | 'gasto' | 'edit'>('view')
+  const { limit: l, spent, antes, left, released } = x
+  if (mode === 'edit') {
+    return (
+      <FormBox>
+        <LimitForm limit={l} onDone={() => setMode('view')} />
+      </FormBox>
+    )
+  }
+  const setReleased = (on: boolean) => {
+    app.setFin((f) => ({ ...f, limits: f.limits.map((y) => (y.id === l.id ? { ...y, liberado: on ? c.start : undefined } : y)) }))
+    app.log(on ? `[ ok ] ${brl(left)} voltaram pro saldo livre` : `[ ok ] ${l.nome} voltou pro cofre`)
+  }
+  return (
+    <div className="border-b border-dashed border-black/40 py-2.5 text-sm last:border-b-0">
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 truncate text-left font-bold">
+          {l.nome}
+        </button>
+        <span className="shrink-0 text-xs">limite {brl(l.valor)}</span>
+      </div>
+      <div className="mt-1.5">
+        <MoneyMeter value={spent} max={l.valor} />
+      </div>
+      <div className="mt-1 flex flex-wrap justify-between gap-x-2 text-[11px]">
+        <span>
+          gastou <b>{brl(spent)}</b>
+          {antes > 0.005 && <span className="text-gray-500"> ({brl(antes)} antes de anotar)</span>}
+        </span>
+        {left < -0.005 ? (
+          <span className="bg-salmao px-1 font-bold">passou {brl(-left)} · saiu do saldo livre</span>
+        ) : released ? (
+          <span className="bg-verde px-1 font-bold">sobra liberada pro saldo livre</span>
+        ) : (
+          <span>
+            sobram <b>{brl(left)}</b>
+          </span>
+        )}
+      </div>
+      {mode === 'gasto' ? (
+        <QuickSpend cat={l.nome} onDone={() => setMode('view')} />
+      ) : (
+        <div className="mt-1 flex flex-wrap gap-1">
+          <TxtBtn onClick={() => setMode('gasto')}>+ gasto</TxtBtn>
+          {!released && left > 0.005 && <TxtBtn onClick={() => setReleased(true)}>liberar sobra</TxtBtn>}
+          {released && <TxtBtn onClick={() => setReleased(false)}>desfazer</TxtBtn>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- o cofre: compras do mês ---------------- */
+
+function PurchaseForm({ p, onDone }: { p?: Purchase; onDone: () => void }) {
+  const app = useApp()
+  const [nome, setNome] = useState(p?.nome ?? '')
+  const [valor, setValor] = useState(p ? moneyToInput(p.valor) : '')
+  const save = () => {
+    const v = parseMoney(valor)
+    if (!nome.trim() || v <= 0) return app.log('[ !! ] preencha nome e valor')
+    app.setFin((f) => ({
+      ...f,
+      purchases: p ? f.purchases.map((x) => (x.id === p.id ? { ...x, nome: nome.trim(), valor: v } : x)) : [...f.purchases, { id: uid(), nome: nome.trim(), valor: v }],
+    }))
+    onDone()
+  }
+  return (
+    <>
+      <Labeled label="o que você compra todo mês">
+        <Field value={nome} onChange={(e) => setNome(e.target.value)} placeholder="ex: ração dos gatos" />
+      </Labeled>
+      <Labeled label="preço previsto">
+        <MoneyField value={valor} onChange={setValor} onEnter={save} />
+      </Labeled>
+      <div className="flex flex-wrap items-center gap-2">
+        <BlockBtn tone="neon" size="sm" onClick={save}>
+          {p ? '[ salvar ]' : '[ + adicionar ]'}
+        </BlockBtn>
+        {p && <TxtBtn onClick={onDone}>cancelar</TxtBtn>}
+        {p && (
+          <span className="ml-auto">
+            <ConfirmDelete onConfirm={() => app.setFin((f) => ({ ...f, purchases: f.purchases.filter((x) => x.id !== p.id) }))} />
+          </span>
+        )}
+      </div>
+    </>
+  )
+}
+
+function PurchaseRow({ x, c }: { x: PurchaseCalc; c: FinanceCalc }) {
+  const app = useApp()
+  const { p, bought, antes } = x
+  const [mode, setMode] = useState<'view' | 'buy' | 'edit'>('view')
+  const [v, setV] = useState('')
+  /** comprou antes de anotar no app: marca sem lançar gasto */
+  const [jaComprado, setJaComprado] = useState(false)
+  if (mode === 'edit') {
+    return (
+      <FormBox>
+        <PurchaseForm p={p} onDone={() => setMode('view')} />
+      </FormBox>
+    )
+  }
+  const setAntes = (ciclo: string | undefined) => app.setFin((f) => ({ ...f, purchases: f.purchases.map((y) => (y.id === p.id ? { ...y, compradoAntes: ciclo } : y)) }))
+  const buy = () => {
+    if (jaComprado) {
+      setAntes(c.start)
+      app.log(`[ ok ] ${p.nome} marcado como comprado (sem lançar gasto)`)
+      setMode('view')
+      return
+    }
+    const valor = parseMoney(v)
+    if (valor <= 0) return app.log('[ !! ] informe quanto custou')
+    app.setFin((f) => addEntry(f, { kind: 'gasto', date: app.today, desc: p.nome, categoria: 'compras do mês', valor, origem: { tipo: 'compra', id: p.id } }))
+    const d = round2(p.valor - valor)
+    app.log(d > 0.005 ? `[ ok ] ${brl(d)} voltaram pro saldo livre` : d < -0.005 ? `[ ok ] ${brl(-d)} a mais saíram do saldo livre` : `[ ok ] ${p.nome} comprado`)
+    setMode('view')
+  }
+  const done = !!bought || antes
+  const diff = bought ? round2(p.valor - bought.valor) : 0
+  return (
+    <div className="border-b border-dashed border-black/40 py-1.5 last:border-b-0">
+      <div className="flex min-h-[44px] items-center gap-2 text-sm">
+        <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 text-left">
+          <span className={done ? 'text-gray-500 line-through' : 'font-bold'}>{p.nome}</span>
+          <span className="block text-[11px] text-gray-500">
+            {bought ? `comprado por ${brl(bought.valor)} (previsto ${brl(p.valor)})` : antes ? 'comprado antes de anotar' : `previsto ${brl(p.valor)}`}
+          </span>
+          {bought && Math.abs(diff) > 0.005 && (
+            <span className={`mt-0.5 inline-block px-1 text-[11px] font-bold ${diff > 0 ? 'bg-verde' : 'bg-salmao'}`}>
+              {diff > 0 ? `${brl(diff)} voltaram pro saldo livre` : `${brl(-diff)} a mais saíram do saldo livre`}
+            </span>
+          )}
+        </button>
+        {done ? (
+          <TxtBtn
+            onClick={() => {
+              if (bought) app.setFin((f) => removeEntry(f, bought.id))
+              else setAntes(undefined)
+              app.log(`[ ok ] ${p.nome} voltou pro cofre`)
+            }}
+          >
+            desfazer
+          </TxtBtn>
+        ) : (
+          mode === 'view' && (
+            <TxtBtn
+              onClick={() => {
+                setV(moneyToInput(p.valor))
+                setJaComprado(false)
+                setMode('buy')
+              }}
+            >
+              comprei
+            </TxtBtn>
+          )
+        )}
+      </div>
+      {mode === 'buy' && !done && (
+        <FormBox>
+          {!jaComprado && (
+            <Labeled label={`quanto custou ${p.nome}?`}>
+              <MoneyField value={v} onChange={setV} onEnter={buy} autoFocus />
+            </Labeled>
+          )}
+          <OptToggle on={jaComprado} onChange={setJaComprado}>
+            comprei antes de anotar aqui
+          </OptToggle>
+          <div className="flex gap-2">
+            <BlockBtn tone="neon" size="sm" onClick={buy}>
+              {jaComprado ? '[ marcar como comprado ]' : '[ confirmar ]'}
+            </BlockBtn>
+            <TxtBtn onClick={() => setMode('view')}>cancelar</TxtBtn>
+          </div>
+        </FormBox>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- o cofre ---------------- */
+
+/** o dinheiro em conta cobre o cofre? */
+function CoverStatus({ c }: { c: FinanceCalc }) {
+  const ok = c.falta <= 0.005
+  const status = (
+    <>
+      <p className="font-bold">{ok ? '[ ok ] o cofre está coberto' : `[ !! ] faltam ${brl(c.falta)} pro cofre`}</p>
+      <p className="mt-0.5">
+        em conta {brl(c.emConta)} · cofre {brl(c.cofre)}
+      </p>
+    </>
+  )
+  return (
+    <div className={`mb-3 border-2 border-black p-2.5 text-xs ${ok ? 'bg-verde' : 'bg-salmao'}`}>
+      {ok ? (
+        status
+      ) : (
+        <WithHelp
+          align="start"
+          help={
+            <>
+              {c.uncovered.size > 0
+                ? 'as contas que ficaram sem dinheiro aparecem como "sem saldo" (as que vencem primeiro têm prioridade).'
+                : 'as contas estão cobertas (elas têm prioridade): o que falta é dos limites e compras do mês.'}
+              <br />
+              já tinha gasto parte de um limite antes de anotar aqui? toque no nome dele e preencha &quot;já gastou&quot;.
+            </>
+          }
+        >
+          {status}
+        </WithHelp>
+      )}
+    </div>
+  )
+}
+
+function Cofre({ c }: { c: FinanceCalc }) {
+  const app = useApp()
+  const [help, setHelp] = useState(false)
+  const fim = finDate(lastDay(c.end), app.today)
+  const prox = finDate(c.end, app.today)
+  const pago = sum(c.paid.map((e) => e.valor))
+  return (
+    <section className={CARD}>
+      <header className="flex min-h-[48px] items-center justify-between gap-2 border-b-[3px] border-black bg-salmao px-4">
+        <div className="flex min-w-0 items-center gap-1">
+          <h2 className="flex items-center gap-2 font-pixel text-xl leading-none">
+            <Lock />o cofre
+          </h2>
+          <QBtn open={help} onClick={() => setHelp((h) => !h)} />
+        </div>
+        <span className="text-sm font-bold">{brl(c.cofre)}</span>
+      </header>
+      <div className="p-4">
+        {help && (
+          <HelpBox className="mb-3">
+            o cofre separa o dinheiro que <b>já tem destino até o próximo pagamento</b> ({prox}). ele continua na sua conta: o app só tira ele do saldo livre
+            pra você não gastar sem querer.
+            <br />
+            tem três partes: <b>contas</b>, <b>limites por categoria</b> e <b>compras do mês</b>. o [ ? ] de cada uma explica como ela funciona.
+            <br />
+            <b>começou no meio do mês?</b> o que já saiu da conta antes de anotar aqui não pode contar de novo: ao pagar ou comprar, marque &quot;já estava
+            paga / comprei antes de anotar&quot;, e no limite preencha &quot;já gastou&quot;.
+          </HelpBox>
+        )}
+        <CoverStatus c={c} />
+
+        <SubTitle
+          help={
+            <>
+              contas que vencem antes do próximo pagamento ({prox}): o dinheiro delas fica separado. toque no nome pra editar.
+              <br />
+              pagou? [ pagar ] vira um gasto em &quot;contas&quot; e, se ela repete, pula pro mês seguinte. já estava paga antes de anotar aqui? no [ pagar ],
+              marque &quot;já estava paga&quot;: só tira do cofre, sem lançar gasto.
+            </>
+          }
+        >
+          contas até {fim} · {brl(c.billsDueTotal)}
+        </SubTitle>
+        {c.billsDue.length === 0 && <p className="py-1 text-xs text-gray-400">// nenhuma conta até {fim}</p>}
+        {c.billsDue.map((b) => (
+          <BillRow key={b.id} b={b} c={c} />
+        ))}
+        <AddToggle label="conta a pagar">{(close) => <BillForm c={c} onDone={close} />}</AddToggle>
+
+        {c.paid.length > 0 && (
+          <>
+            <SubTitle>pagas neste mês · {brl(pago)}</SubTitle>
+            {c.paid.map((e) => (
+              <PaidRow key={e.id} e={e} />
+            ))}
+          </>
+        )}
+
+        {c.billsLater.length > 0 && (
+          <>
+            <SubTitle help="só lembrete por enquanto: cada uma entra no cofre sozinha no dia do pagamento que vem antes do vencimento dela (está escrito embaixo do nome).">
+              próximas · depois de {fim}
+            </SubTitle>
+            {c.billsLater.map((b) => (
+              <BillRow key={b.id} b={b} c={c} later />
+            ))}
+          </>
+        )}
+
+        <SubTitle
+          help={
+            <>
+              um teto por mês pra cada categoria. o que ainda não foi gasto fica separado no cofre. todo gasto registrado com essa categoria sai daqui, não do
+              saldo livre; o que passar do teto sai do livre.
+              <br />
+              gastou menos? [ liberar sobra ] devolve o resto pro saldo livre (no dia do pagamento isso acontece sozinho).
+              <br />
+              já tinha gasto parte antes de anotar aqui? toque no nome do limite e preencha &quot;já gastou&quot;: desconta só do limite, sem mexer no em conta.
+            </>
+          }
+        >
+          limites · {brl(c.limitsReserved)}
+        </SubTitle>
+        {c.limits.length === 0 && <p className="py-1 text-xs text-gray-400">// nenhum limite</p>}
+        {c.limits.map((x) => (
+          <LimitRow key={x.limit.id} x={x} c={c} />
+        ))}
+        <AddToggle label="limite por categoria">{(close) => <LimitForm onDone={close} />}</AddToggle>
+
+        <SubTitle help="coisas que você compra 1x por mês (ração, remédio...). o preço previsto fica separado até você tocar em [ comprei ] e dizer quanto custou: se foi mais barato, a diferença volta pro saldo livre. comprou antes de anotar aqui? marque isso no [ comprei ]: só tira do cofre, sem lançar gasto.">
+          compras do mês · {brl(c.purchasesReserved)}
+        </SubTitle>
+        {c.purchases.length === 0 && <p className="py-1 text-xs text-gray-400">// nenhuma compra do mês</p>}
+        {c.purchases.map((x) => (
+          <PurchaseRow key={x.p.id} x={x} c={c} />
+        ))}
+        <AddToggle label="compra do mês">{(close) => <PurchaseForm onDone={close} />}</AddToggle>
+      </div>
+    </section>
+  )
+}
+
+/* ---------------- extrato ---------------- */
+
+function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
+  const app = useApp()
+  const [desc, setDesc] = useState(e.desc)
+  const [valor, setValor] = useState(moneyToInput(e.valor))
+  const [cat, setCat] = useState(e.categoria)
+  const [date, setDate] = useState(e.date)
+  /** categoria escolhida à mão só nos lançamentos comuns (conta paga, compra do mês, salário e ajuste têm a deles) */
+  const free = !e.origem
+  const catVazia = e.kind === 'gasto' ? 'outros' : 'extra'
+  const save = () => {
+    const v = parseMoney(valor)
+    if (v <= 0) return app.log('[ !! ] informe o valor')
+    if (!date) return app.log('[ !! ] escolha a data')
+    app.setFin((f) => ({
+      ...f,
+      entries: f.entries.map((x) => (x.id === e.id ? { ...x, desc: desc.trim() || x.desc, valor: v, date, categoria: free ? norm(cat) || catVazia : x.categoria } : x)),
+    }))
+    app.log('[ ok ] lançamento atualizado')
+    onDone()
+  }
+  const del = () => {
+    const undo = canUndoPayment(app.fin, e)
+    app.setFin((f) => removeEntry(f, e.id))
+    app.log(undo ? '[ ok ] apagado: a conta voltou pro cofre' : e.origem?.tipo === 'compra' ? '[ ok ] apagado: a compra voltou pro cofre' : '[ ok ] lançamento apagado')
+  }
+  const note =
+    e.origem?.tipo === 'conta'
+      ? 'pagamento de conta: apagar desfaz o pagamento (a conta volta pro cofre).'
+      : e.origem?.tipo === 'compra'
+        ? 'compra do mês: apagar desmarca o "comprei".'
+        : e.origem?.tipo === 'ajuste'
+          ? 'ajuste de saldo: mexe direto no "em conta".'
+          : e.origem?.tipo === 'salario'
+            ? 'salário automático: se caiu outro valor ou em outro dia, edite aqui; se não caiu, apague.'
+            : null
+  return (
+    <FormBox>
+      {note ? (
+        <WithHelp help={note}>
+          <p className="text-xs font-bold">editar {e.kind === 'gasto' ? 'gasto' : 'entrada'}</p>
+        </WithHelp>
+      ) : (
+        <p className="text-xs font-bold">editar {e.kind === 'gasto' ? 'gasto' : 'entrada'}</p>
+      )}
+      <div className="grid grid-cols-[1fr_130px] gap-2">
+        <Labeled label="descrição">
+          <Field value={desc} onChange={(ev) => setDesc(ev.target.value)} />
+        </Labeled>
+        <Labeled label="valor">
+          <MoneyField value={valor} onChange={setValor} onEnter={save} />
+        </Labeled>
+      </div>
+      {free && e.kind === 'gasto' && (
+        <Labeled label="categoria" help={HELP_CATEGORIA}>
+          <CatPicker value={cat} onChange={setCat} />
+        </Labeled>
+      )}
+      {free && e.kind === 'entrada' && (
+        <Labeled label="tipo (opcional)" help={HELP_TIPO}>
+          <IncomeCatPicker value={cat} onChange={setCat} />
+        </Labeled>
+      )}
+      <Labeled label="data">
+        <Field type="date" value={date} max={app.today} onChange={(ev) => setDate(ev.target.value)} className="w-44" />
+      </Labeled>
+      <div className="flex flex-wrap items-center gap-2">
+        <BlockBtn tone="neon" size="sm" onClick={save}>
+          [ salvar ]
+        </BlockBtn>
+        <TxtBtn onClick={onDone}>cancelar</TxtBtn>
+        <span className="ml-auto">
+          <ConfirmDelete label="apagar" onConfirm={del} />
+        </span>
+      </div>
+    </FormBox>
+  )
+}
+
+/** linha de lançamento: tocar abre a edição ali mesmo (valor, descrição, categoria, data ou apagar) */
+function EntryRow({ e, showDate }: { e: Entry; showDate?: boolean }) {
+  const app = useApp()
+  const [edit, setEdit] = useState(false)
+  if (edit) return <EntryEditor e={e} onDone={() => setEdit(false)} />
+  const plus = e.kind === 'entrada'
+  return (
+    <button
+      type="button"
+      onClick={() => setEdit(true)}
+      aria-label={`editar ${e.desc}`}
+      className="flex min-h-[46px] w-full items-center gap-2 border-b border-dashed border-black/40 py-1 text-left text-sm last:border-b-0 active:bg-rosa-claro"
+    >
+      {showDate && <span className="w-10 shrink-0 text-[11px] text-gray-500">{e.date === app.today ? 'hoje' : finDate(e.date, app.today)}</span>}
+      <span className="min-w-0 flex-1 truncate">
+        {e.desc} <span className="text-[11px] text-gray-500">[{e.categoria}]</span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end leading-tight">
+        <b className={plus ? 'bg-verde px-1' : ''}>
+          {plus ? '+' : '-'}
+          {brl(e.valor)}
+        </b>
+        <span className="text-[10px] font-bold text-gray-500">[ editar ]</span>
+      </span>
+    </button>
+  )
+}
+
+function Extrato({ c }: { c: FinanceCalc }) {
+  const app = useApp()
+  const f = app.fin
+  /** 0 = este mês, 1 = o anterior... */
+  const [back, setBack] = useState(0)
+  const start = useMemo(() => {
+    let s = c.start
+    for (let i = 0; i < back; i++) s = prevCycleStart(s, f.diaPagamento)
+    return s
+  }, [back, c.start, f.diaPagamento])
+  const end = cycleEnd(start, f.diaPagamento)
+  const first = useMemo(() => f.entries.reduce((m, e) => (e.date < m ? e.date : m), f.inicio || c.start), [f.entries, f.inicio, c.start])
+  /** saldo no fim de cada dia, como no app do banco: soma de tudo que entrou e saiu até aquele dia */
+  const saldoDia = useMemo(() => {
+    const porDia = new Map<string, number>()
+    for (const e of f.entries) porDia.set(e.date, (porDia.get(e.date) ?? 0) + (e.kind === 'entrada' ? e.valor : -e.valor))
+    const out = new Map<string, number>()
+    let acc = 0
+    for (const d of [...porDia.keys()].sort()) {
+      acc += porDia.get(d) ?? 0
+      out.set(d, round2(acc))
+    }
+    return out
+  }, [f.entries])
+
+  const list = f.entries.filter((e) => e.date >= start && e.date < end).sort((a, b) => b.date.localeCompare(a.date))
+  const real = list.filter((e) => e.origem?.tipo !== 'ajuste')
+  const entrou = round2(sum(real.filter((e) => e.kind === 'entrada').map((e) => e.valor)))
+  const saiu = round2(sum(real.filter((e) => e.kind === 'gasto').map((e) => e.valor)))
+  const byCat = new Map<string, number>()
+  for (const e of real) if (e.kind === 'gasto') byCat.set(norm(e.categoria), (byCat.get(norm(e.categoria)) ?? 0) + e.valor)
+  const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1])
+  const days = [...new Set(list.map((e) => e.date))]
+
+  return (
+    <>
+      <div className={`${CARD} flex items-center gap-1 p-1.5`}>
+        <TxtBtn disabled={start <= first} onClick={() => setBack((b) => b + 1)} title="mês anterior">
+          {'<'}
+        </TxtBtn>
+        <div className="min-w-0 flex-1 text-center">
+          <p className="font-pixel text-xl leading-none">{back === 0 ? 'este mês' : cycleLabel(start)}</p>
+          <p className="text-[11px] text-gray-500">
+            {finDate(start, app.today)} a {finDate(lastDay(end), app.today)}
+          </p>
+        </div>
+        <TxtBtn disabled={back === 0} onClick={() => setBack((b) => Math.max(0, b - 1))} title="mês seguinte">
+          {'>'}
+        </TxtBtn>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div className={`${CARD_FRAME} bg-verde p-2.5`}>
+          entrou
+          <p className="text-base font-bold">+{brl(entrou)}</p>
+        </div>
+        <div className={`${CARD} p-2.5`}>
+          saiu
+          <p className="text-base font-bold">-{brl(saiu)}</p>
+        </div>
+      </div>
+
+      <PixelCard title="gastos por categoria" action={<b className="text-sm">{brl(saiu)}</b>}>
+        {cats.length === 0 && <p className="text-sm text-gray-500">// nenhum gasto neste mês</p>}
+        {cats.map(([cat, v]) => (
+          <div key={cat} className="py-1.5 text-sm">
+            <div className="flex items-baseline gap-2">
+              <span className="min-w-0 flex-1 truncate font-bold">{cat}</span>
+              <span className="text-[11px] text-gray-500">{saiu > 0 ? Math.round((v / saiu) * 100) : 0}% dos gastos</span>
+              <b>{brl(v)}</b>
+            </div>
+            <div className="mt-1">
+              <MoneyMeter value={v} max={saiu} />
+            </div>
+          </div>
+        ))}
+      </PixelCard>
+
+      <PixelCard
+        title="lançamentos"
+        help="toque num lançamento pra editar ou apagar. ao lado de cada dia aparece o saldo em conta no fim daquele dia, como no app do banco."
+      >
+        {days.length === 0 && <p className="text-sm text-gray-500">// nada lançado neste mês</p>}
+        {days.map((d) => (
+          <div key={d} className="pt-3">
+            <SubTitle>
+              <span className="flex items-baseline justify-between gap-2">
+                <span>{d === app.today ? 'hoje' : finDate(d, app.today)}</span>
+                <span className="font-normal text-gray-600">saldo {brl(saldoDia.get(d) ?? 0)}</span>
+              </span>
+            </SubTitle>
+            {list
+              .filter((e) => e.date === d)
+              .map((e) => (
+                <EntryRow key={e.id} e={e} />
+              ))}
+          </div>
+        ))}
+      </PixelCard>
+    </>
+  )
+}
+
+/* ---------------- configuração ---------------- */
+
+function Setup() {
+  const app = useApp()
+  const [saldo, setSaldo] = useState('')
+  const [neg, setNeg] = useState(false)
+  const [dia, setDia] = useState(String(app.fin.diaPagamento || 5))
+  const [renda, setRenda] = useState(moneyToInput(app.fin.renda))
+  const start = () => {
+    const d = Math.round(Number(dia))
+    if (!(d >= 1 && d <= 31)) return app.log('[ !! ] o dia do pagamento vai de 1 a 31')
+    if (!saldo.trim()) return app.log('[ !! ] diga quanto tem na conta (pode ser 0)')
+    app.setFin((f) => setupFinance(f, { saldo: parseMoney(saldo) * (neg ? -1 : 1), dia: d, renda: parseMoney(renda), today: app.today }))
+    app.log('[ ok ] finanças prontas')
+  }
+  return (
+    <PixelCard
+      title="começar"
+      help={
+        <>
+          3 respostas e pronto. o seu &quot;mês&quot; começa no dia em que o dinheiro cai.
+          <br />
+          <b>em conta</b>: o que você tem de verdade, igual ao app do banco. <b>cofre</b>: a parte que já tem destino até o próximo pagamento (contas,
+          limites por categoria, compras do mês). <b>saldo livre</b>: o resto, o que dá pra gastar.
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <Labeled label="1. quanto tem na conta agora?" help="olhe no app do banco. dá pra ajustar depois a qualquer momento.">
+          <MoneyField value={saldo} onChange={setSaldo} />
+        </Labeled>
+        <NegToggle on={neg} onChange={setNeg} />
+        <Labeled label="2. em que dia o dinheiro cai?">
+          <Field type="number" min={1} max={31} value={dia} onChange={(e) => setDia(e.target.value)} className="w-24" />
+        </Labeled>
+        <Labeled
+          label="3. quanto você recebe por mês? (opcional)"
+          help="entra sozinho todo mês nesse dia e banca o cofre do mês. se vier diferente, é só editar no extrato. deixe vazio se a renda varia."
+        >
+          <MoneyField value={renda} onChange={setRenda} placeholder="2.500,00" onEnter={start} />
+        </Labeled>
+        <BlockBtn tone="neon" className="w-full" onClick={start}>
+          [ começar ]
+        </BlockBtn>
+      </div>
+    </PixelCard>
+  )
+}
+
+function MesConfig({ c }: { c: FinanceCalc }) {
+  const app = useApp()
+  const f = app.fin
+  const [open, setOpen] = useState(false)
+  const [dia, setDia] = useState(String(f.diaPagamento))
+  const [renda, setRenda] = useState(moneyToInput(f.renda))
+  const ate = daysFromTo(app.today, c.end)
+  const save = () => {
+    const d = Math.round(Number(dia))
+    if (!(d >= 1 && d <= 31)) return app.log('[ !! ] o dia do pagamento vai de 1 a 31')
+    app.setFin((x) => changeConfig(x, d, parseMoney(renda), app.today))
+    app.log('[ ok ] mês financeiro atualizado')
+    setOpen(false)
+  }
+  return (
+    <PixelCard
+      title="mês financeiro"
+      help={
+        <>
+          o mês financeiro vai de um dia de pagamento ao outro. no dia do pagamento, o salário entra sozinho no extrato, o que sobrou do saldo livre vai pras
+          sobras guardadas e os limites e compras do mês recomeçam.
+          <br />
+          se o salário vier diferente (ou não vier), edite ou apague ele no extrato.
+        </>
+      }
+      action={
+        <TxtBtn
+          active={open}
+          onClick={() => {
+            setDia(String(f.diaPagamento))
+            setRenda(moneyToInput(f.renda))
+            setOpen((o) => !o)
+          }}
+        >
+          {open ? 'fechar' : 'editar'}
+        </TxtBtn>
+      }
+    >
+      {!open ? (
+        <div className="space-y-1 text-sm">
+          <p>
+            de <b>{finDate(c.start, app.today)}</b> a <b>{finDate(lastDay(c.end), app.today)}</b> · próximo pagamento em{' '}
+            <b>
+              {ate} {ate === 1 ? 'dia' : 'dias'}
+            </b>
+          </p>
+          <p className="text-xs text-gray-600">
+            {f.renda > 0 ? `salário: ${brl(f.renda)} todo dia ${pad(f.diaPagamento)}` : 'sem salário fixo: registre as entradas quando chegarem.'}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <Labeled label="dia do pagamento">
+            <Field type="number" min={1} max={31} value={dia} onChange={(e) => setDia(e.target.value)} className="w-24" />
+          </Labeled>
+          <Labeled label="salário por mês (opcional)" help="o saldo não muda aqui. pra corrigir o saldo, use [ ajustar ] lá em cima.">
+            <MoneyField value={renda} onChange={setRenda} onEnter={save} />
+          </Labeled>
+          <BlockBtn tone="neon" size="sm" onClick={save}>
+            [ salvar ]
+          </BlockBtn>
+          <div className="space-y-1 border-t-2 border-dashed border-black pt-3">
+            <ConfirmDelete
+              label="apagar tudo das finanças"
+              onConfirm={() => {
+                app.setFin(() => defaultFinance())
+                app.log('[ ok ] finanças zeradas')
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </PixelCard>
+  )
+}
+
 /* ---------------- tela ---------------- */
 
 type FinTab = 'saldo' | 'cofre' | 'extrato'
@@ -599,11 +1643,18 @@ type FinTab = 'saldo' | 'cofre' | 'extrato'
 export function FinanceScreen() {
   const app = useApp()
   const [tab, setTab] = useState<FinTab>('saldo')
-  const c = useMemo(() => calcFinance(app.fin, app.fin.cycleStart || '0000-00-00', ''), [app.fin])
-  const configured = app.fin.renda > 0
+  const c = app.finCalc
+  if (!c) {
+    return (
+      <div className="space-y-4">
+        <ScreenHeader path="~/financas" onBack={() => app.setView('dashboard')} />
+        <Setup />
+      </div>
+    )
+  }
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/financas" />
+      <ScreenHeader path="~/financas" onBack={() => app.setView('dashboard')} />
       <Segmented
         options={[
           { id: 'saldo', label: 'saldo' },
@@ -615,13 +1666,13 @@ export function FinanceScreen() {
       />
       {tab === 'saldo' && (
         <>
-          {!configured && <MarcoZero />}
-          <SaldoCard c={c} />
-          <GastoForm />
-          <Sugestoes />
+          <SaldoCard c={c} onCofre={() => setTab('cofre')} />
+          <LancarCard c={c} />
+          <Ultimos onExtrato={() => setTab('extrato')} />
+          <Sugestoes c={c} />
           <AReceber c={c} />
-          <Sobras />
-          {configured && <MarcoZero />}
+          <Sobras c={c} />
+          <MesConfig c={c} />
         </>
       )}
       {tab === 'cofre' && <Cofre c={c} />}

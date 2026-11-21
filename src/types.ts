@@ -133,45 +133,64 @@ export interface Profile {
 
 /* ---------------- finanças ---------------- */
 
-/** Conta a pagar (fica presa no cofre até ser paga) */
+/** como uma conta se repete */
+export type BillRepeat = 'unica' | 'mensal' | 'parcelada'
+
+/**
+ * Conta a pagar. Entra no cofre quando vence ANTES do próximo pagamento;
+ * se vence depois, fica só como lembrete e entra no cofre quando o mês dela começar.
+ */
 export interface Bill {
   id: string
   nome: string
   valor: number
-  dia: number // dia do vencimento
-  parcelas: number | null // total de parcelas (null = recorrente sem fim)
+  /** próximo vencimento em aberto (YYYY-MM-DD) */
+  vence: string
+  /** dia do mês preferido (31 continua 31 depois de um fevereiro) */
+  dia: number
+  repete: BillRepeat
+  /** só p/ parcelada: total de parcelas e a parcela que vence em `vence` */
+  parcelas: number
   parcelaAtual: number
-  pago: boolean
 }
 
-/** Provisão / despesa fixa reservada: gastos com a mesma categoria consomem o teto */
-export interface Provision {
+/** Limite por categoria (mercado R$ 600): o que ainda não foi gasto fica no cofre */
+export interface Limit {
   id: string
-  nome: string // = categoria
-  valor: number
+  nome: string // = categoria dos gastos
+  valor: number // teto por mês
+  /** mês (cycleStart) em que a sobra foi liberada pro saldo livre */
+  liberado?: string
+  /** gasto neste mês ANTES de anotar no app (já está descontado do saldo, só conta no limite) */
+  antes?: { ciclo: string; valor: number }
 }
 
-/** Radar de reposição (inventário básico): custo mensal previsto */
-export interface InventoryItem {
+/** Compra do mês (ração, remédio...): o preço previsto fica no cofre até você comprar */
+export interface Purchase {
   id: string
   nome: string
-  valor: number
-  comprado: boolean
+  valor: number // preço previsto
+  /** mês (cycleStart) em que foi comprada antes de anotar no app (sem lançar gasto) */
+  compradoAntes?: string
 }
 
-export interface Expense {
+/** de onde veio um lançamento automático (p/ editar e desfazer com segurança) */
+export type EntryOrigin =
+  | { tipo: 'conta'; bill: Bill } // pagamento de conta: guarda a conta como estava, p/ desfazer
+  | { tipo: 'compra'; id: string } // compra do mês
+  | { tipo: 'ajuste' } // ajuste de saldo / saldo inicial
+  | { tipo: 'receber' } // veio de "a receber"
+  | { tipo: 'salario' } // salário que entrou sozinho no dia do pagamento
+
+/** Lançamento do extrato: tudo que entrou ou saiu da conta */
+export interface Entry {
   id: string
-  date: string
+  kind: 'gasto' | 'entrada'
+  date: string // YYYY-MM-DD
   desc: string
   categoria: string
-  valor: number
-}
-
-export interface Income {
-  id: string
-  date: string
-  desc: string
-  valor: number
+  valor: number // sempre positivo
+  origem?: EntryOrigin
 }
 
 export interface Receivable {
@@ -180,7 +199,7 @@ export interface Receivable {
   valor: number
 }
 
-/** Arquivo de sobras: o saldo livre que sobrou num ciclo fechado */
+/** Sobra de um mês fechado: fica guardada (fora do saldo livre) até ser resgatada */
 export interface Leftover {
   id: string
   ciclo: string
@@ -189,18 +208,22 @@ export interface Leftover {
 }
 
 export interface FinanceState {
+  v: 2
+  /** salário por mês: entra sozinho no dia do pagamento (0 = renda variável) */
   renda: number
   diaPagamento: number
-  /** início do ciclo atual (YYYY-MM-DD); '' = marco zero ainda não definido */
+  /** início do mês financeiro atual (YYYY-MM-DD); '' = ainda não começou */
   cycleStart: string
+  /** dia em que o saldo foi informado pela 1ª vez (gastos de antes já estão nele) */
+  inicio: string
   bills: Bill[]
-  provisions: Provision[]
-  inventory: InventoryItem[]
-  expenses: Expense[]
-  incomes: Income[]
+  limits: Limit[]
+  purchases: Purchase[]
+  /** lançamentos, o mais novo primeiro. saldo em conta = soma de todos */
+  entries: Entry[]
   receivables: Receivable[]
   leftovers: Leftover[]
-  /** categorias cuja sugestão foi recusada neste ciclo */
+  /** categorias cuja sugestão de limite foi recusada neste mês */
   dismissed: string[]
 }
 

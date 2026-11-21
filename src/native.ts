@@ -1,0 +1,32 @@
+/* ============================================================
+   Só no app Android (APK, via Capacitor). No navegador / PWA nada daqui roda:
+   cada função confere isNativeApp() antes de usar os plugins.
+   ============================================================ */
+import { App as CapApp } from '@capacitor/app'
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
+
+/** está rodando dentro do APK? (o Capacitor deixa esse objeto na janela) */
+export function isNativeApp() {
+  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+  return Boolean(cap?.isNativePlatform?.())
+}
+
+/** botão "voltar" do Android: chama `handler` em vez de fechar o app. devolve a função que desliga */
+export function onBackButton(handler: () => void): () => void {
+  if (!isNativeApp()) return () => {}
+  const sub = CapApp.addListener('backButton', handler)
+  return () => {
+    void sub.then((h) => h.remove())
+  }
+}
+
+export function exitApp() {
+  if (isNativeApp()) void CapApp.exitApp()
+}
+
+/** salva um arquivo de texto e abre o "compartilhar" do Android (Drive, WhatsApp, e-mail, arquivos...) */
+export async function shareTextFile(fileName: string, text: string) {
+  const { uri } = await Filesystem.writeFile({ path: fileName, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 })
+  await Share.share({ title: fileName, files: [uri], dialogTitle: 'salvar backup' })
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DayItem, RoutineItem } from '../types'
 import { addDays, dateKey, itemsForDate, MESES, pad, parseKey, shortDate, weekDates } from '../lib'
-import { DIAS, SEMANA, daysLabel } from '../data'
+import { DIAS, SEMANA } from '../data'
 import { BlockBtn, CARD, DaysView, PixelCard, ScreenHeader, Segmented, TxtBtn } from '../ui'
 import { useApp } from '../store'
 import { AddItemForm, ItemEditor, ItemRow } from './agenda'
@@ -20,7 +20,7 @@ export function CronScreen() {
   const [sel, setSel] = useState(app.today)
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/cron" />
+      <ScreenHeader path="~/cron" onBack={() => app.setView('dashboard')} />
       <Segmented
         options={[
           { id: 'dia', label: 'ver o dia' },
@@ -120,8 +120,8 @@ function DayView({ sel, setSel }: { sel: string; setSel: (k: string) => void }) 
           </span>
         }
         bodyClass=""
+        help="toque num horário vazio pra adicionar algo naquela hora. toque num item pra editar ou excluir."
       >
-        <p className="border-b-2 border-dashed border-black/25 px-4 py-2 text-[11px] text-gray-600">toque num horário vazio para adicionar · toque num item para editar</p>
         <button type="button" onClick={() => setNight((v) => !v)} className="w-full border-b-2 border-dashed border-black/25 py-2 text-xs font-bold text-gray-500">
           [ {night ? '- esconder' : '+ mostrar'} madrugada 00h–05h ]
         </button>
@@ -168,7 +168,7 @@ function DayView({ sel, setSel }: { sel: string; setSel: (k: string) => void }) 
 
       {untimed.length > 0 && (
         <p className="text-center text-xs">
-          + {untimed.length} tarefa(s) sem horário no to-do <TxtBtn onClick={() => app.setView('dashboard')}>ir p/ ~/</TxtBtn>
+          + {untimed.length} {untimed.length === 1 ? 'tarefa' : 'tarefas'} sem horário <TxtBtn onClick={() => app.setView('dashboard')}>ver no ~/</TxtBtn>
         </p>
       )}
     </>
@@ -182,7 +182,7 @@ function FixedItem({ r }: { r: RoutineItem }) {
   const [editing, setEditing] = useState(false)
   if (editing) {
     return (
-      <div className={`${CARD} p-4`}>
+      <div className="-mx-4 border-b border-dashed border-black/25 bg-rosa-claro px-4 py-3 last:border-b-0">
         <ItemEditor
           routine={r}
           onDone={() => setEditing(false)}
@@ -195,13 +195,16 @@ function FixedItem({ r }: { r: RoutineItem }) {
     )
   }
   return (
-    <button type="button" onClick={() => setEditing(true)} className={`${CARD} flex w-full items-center gap-3 p-3 text-left active:translate-x-[2px] active:translate-y-[2px]`}>
+    <button
+      type="button"
+      onClick={() => setEditing(true)}
+      className="flex w-full items-center gap-3 border-b border-dashed border-black/25 py-2.5 text-left last:border-b-0 active:bg-rosa-claro"
+    >
       <span className="w-[62px] shrink-0 font-pixel text-2xl leading-none">{r.time}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-bold">{r.title || '(sem nome)'}</span>
-        <span className="mt-1.5 flex flex-wrap items-center gap-2">
+        <span className="mt-1.5 block">
           <DaysView days={r.days} />
-          <span className="text-[11px] text-gray-500">{daysLabel(r.days)}</span>
         </span>
       </span>
       <span className="shrink-0 text-xs font-bold">[ editar ]</span>
@@ -217,12 +220,6 @@ function FixedEditor() {
 
   return (
     <>
-      <div className={`${CARD} p-4 text-sm leading-relaxed`}>
-        <p>
-          <b>cronograma fixo</b> é a sua semana padrão: o que você faz sempre nos mesmos dias e horários.
-        </p>
-        <p className="mt-1 text-xs text-gray-600">cada item entra sozinho no to-do do dia certo (com a etiqueta [fixo]) e aparece em &quot;ver o dia&quot;.</p>
-      </div>
       {adding ? (
         <AddItemForm date={app.today} fixedDefault lockFixed onDone={() => setAdding(false)} />
       ) : (
@@ -230,10 +227,21 @@ function FixedEditor() {
           [ + item fixo ]
         </BlockBtn>
       )}
-      {sorted.length === 0 && <p className="text-center text-sm">// nenhum item fixo ainda</p>}
-      {sorted.map((r) => (
-        <FixedItem key={r.id} r={r} />
-      ))}
+      <PixelCard
+        title="sua semana padrão"
+        bodyClass="px-4 py-1"
+        help={
+          <>
+            o que você faz sempre nos mesmos dias e horários. cada item entra sozinho no to-do do dia certo (com a etiqueta [fixo]) e aparece em &quot;ver o
+            dia&quot;. toque num item pra editar.
+          </>
+        }
+      >
+        {sorted.length === 0 && <p className="py-3 text-sm text-gray-500">// nenhum item fixo ainda</p>}
+        {sorted.map((r) => (
+          <FixedItem key={r.id} r={r} />
+        ))}
+      </PixelCard>
       <PixelCard title="itens por dia" bodyClass="grid grid-cols-7 gap-1 p-3">
         {perDay.map(({ day, n }) => (
           <div key={day} className="flex flex-col items-center border-2 border-black py-1.5">

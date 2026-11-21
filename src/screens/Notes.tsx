@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import type { Note, NoteTheme, Sticker } from '../types'
 import { uid } from '../lib'
 import { NOTE_THEMES, STICKER_PACK } from '../data'
 import { processSticker } from '../device'
-import { BlockBtn, CARD, ConfirmDelete, ScreenHeader, Segmented, TxtBtn } from '../ui'
+import { BlockBtn, CARD, ConfirmDelete, ScreenHeader, Segmented, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
@@ -105,38 +105,29 @@ const plainPreview = (html: string) =>
 
 /* ---------------- lista ---------------- */
 
+/** card da lista: só título + começo do texto no papel da nota (os adesivos ficam só dentro da nota) */
 function NoteCard({ n }: { n: Note }) {
   const app = useApp()
   const look = themeLook(n.theme)
   const preview = plainPreview(n.html)
-  const stickers = n.stickers ?? []
   return (
-    <div className={`${CARD} flex flex-col`}>
-      <button
-        type="button"
-        onClick={() => app.openNote(n.id)}
-        className={`relative h-36 overflow-hidden text-left text-xs leading-snug ${look.patterned ? `p-2 ${look.frame?.className ?? ''}` : ''}`}
-        style={look.patterned ? look.frame?.style : undefined}
+    // arquivar / apagar ficam dentro da nota: a lista mostra só o papel
+    <button
+      type="button"
+      onClick={() => app.openNote(n.id)}
+      className={`${CARD} block h-40 w-full overflow-hidden text-left text-xs leading-snug active:translate-x-[2px] active:translate-y-[2px] ${
+        look.patterned ? `p-2 ${look.frame?.className ?? ''}` : ''
+      }`}
+      style={look.patterned ? look.frame?.style : undefined}
+    >
+      <span
+        className={`block h-full overflow-hidden p-2.5 ${look.patterned ? 'glass-text border-2 border-black bg-white/55' : look.paper.className}`}
+        style={look.patterned ? undefined : look.paper.style}
       >
-        <span className={`block h-full overflow-hidden p-2 ${look.patterned ? 'glass-text border-2 border-black bg-white/55' : look.paper.className}`} style={look.patterned ? undefined : look.paper.style}>
-          <b className="mb-1 block truncate text-sm">{n.title || 'sem título'}</b>
-          {preview || <span className="text-gray-400">(vazia)</span>}
-        </span>
-        {stickers.slice(0, 3).map((s, i) => (
-          <img
-            key={s.id}
-            src={s.src}
-            alt=""
-            className={`absolute bottom-1.5 h-9 w-9 object-contain ${s.pixel ? 'pixelated' : ''}`}
-            style={{ right: 6 + i * 24, transform: `rotate(${s.rot}deg)` }}
-          />
-        ))}
-      </button>
-      <div className="flex flex-wrap items-center justify-between gap-1 border-t-[3px] border-black px-1 py-0.5">
-        <TxtBtn onClick={() => app.archiveNote(n.id, !n.archived)}>{n.archived ? 'desarquivar' : 'arquivar'}</TxtBtn>
-        <ConfirmDelete onConfirm={() => app.deleteNote(n.id)} label="x" />
-      </div>
-    </div>
+        <b className="mb-1 block truncate text-sm">{n.title || 'sem título'}</b>
+        {preview || <span className="text-gray-400">(vazia)</span>}
+      </span>
+    </button>
   )
 }
 
@@ -152,6 +143,7 @@ export function NotesArchive() {
     <div className="space-y-4">
       <ScreenHeader
         path="~/notas"
+        onBack={() => app.setView('dashboard')}
         right={
           <TxtBtn active onClick={() => app.newNote()}>
             + nova
@@ -167,7 +159,7 @@ export function NotesArchive() {
         onChange={setTab}
       />
       {list.length === 0 && (
-        <p className="py-6 text-center text-sm">{tab === 'ativas' ? '// nenhuma nota. toque em [ + nova ]' : '// nada arquivado. use [ arquivar ] pra tirar uma nota da lista sem apagar.'}</p>
+        <p className="py-6 text-center text-sm">{tab === 'ativas' ? '// nenhuma nota' : '// nada arquivado'}</p>
       )}
       <div className="grid grid-cols-2 gap-4">
         {list.map((n) => (
@@ -182,6 +174,32 @@ export function NotesArchive() {
 
 type Gesture = 'move' | 'resize' | 'rotate'
 
+/** área interna do papel, onde os adesivos ficam (px) */
+type Area = { w: number; h: number }
+
+const clamp = (v: number, min: number, max: number) => (max < min ? (min + max) / 2 : Math.min(max, Math.max(min, v)))
+
+/**
+ * Encaixa o adesivo dentro do papel, contando a rotação: nenhum canto sai da borda da nota.
+ * x/y = canto de cima à esquerda do adesivo sem girar, w = largura, ratio = altura/largura da imagem.
+ * Se não couber, o adesivo encolhe; o centro fica o mais perto possível de onde ele estava.
+ */
+function fitSticker(s: Pick<Sticker, 'x' | 'y' | 'w' | 'rot'>, ratio: number, area: Area | null): Pick<Sticker, 'x' | 'y' | 'w'> {
+  if (!area || area.w <= 0 || area.h <= 0) return { x: s.x, y: s.y, w: s.w }
+  const rad = (s.rot * Math.PI) / 180
+  const cos = Math.abs(Math.cos(rad))
+  const sin = Math.abs(Math.sin(rad))
+  // girado, o adesivo ocupa (w·cos + h·sin) de largura e (w·sin + h·cos) de altura
+  const maxW = Math.min(area.w / (cos + ratio * sin), area.h / (sin + ratio * cos))
+  const w = Math.max(24, Math.min(s.w, Math.floor(maxW)))
+  const h = w * ratio
+  const bw = w * cos + h * sin
+  const bh = w * sin + h * cos
+  const cx = clamp(s.x + s.w / 2, bw / 2, area.w - bw / 2)
+  const cy = clamp(s.y + (s.w * ratio) / 2, bh / 2, area.h - bh / 2)
+  return { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w }
+}
+
 export function NoteEditor({ note }: { note: Note }) {
   const app = useApp()
   const editorRef = useRef<HTMLDivElement | null>(null)
@@ -193,8 +211,25 @@ export function NoteEditor({ note }: { note: Note }) {
   const [busy, setBusy] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
   const [dragging, setDragging] = useState<Sticker[] | null>(null)
+  /** tamanho do papel agora (muda com o texto, a tela e o aparelho) */
+  const [area, setArea] = useState<Area | null>(null)
+  /** altura/largura de cada adesivo, medida quando a imagem carrega */
+  const [ratios, setRatios] = useState<Record<string, number>>({})
   const look = themeLook(note.theme)
   const stickers = dragging ?? note.stickers ?? []
+  const ratioOf = (s: Sticker) => ratios[s.id] ?? 1
+
+  // acompanha o tamanho do papel: os adesivos são sempre desenhados dentro dele (até os salvos num aparelho com tela maior)
+  useEffect(() => {
+    const el = paperRef.current
+    if (!el) return
+    const measure = () => setArea((a) => (a && a.w === el.clientWidth && a.h === el.clientHeight ? a : { w: el.clientWidth, h: el.clientHeight }))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   // o HTML entra quando o nó do editor nasce (a estrutura é a mesma em todos os temas, então ele não é recriado)
   const setEditor = (el: HTMLDivElement | null) => {
@@ -238,8 +273,10 @@ export function NoteEditor({ note }: { note: Note }) {
     const w = 96
     const width = paper?.clientWidth ?? 300
     const top = paper?.getBoundingClientRect().top ?? 0
-    const y = Math.max(12, Math.round(window.innerHeight * 0.3 - top))
-    const s: Sticker = { id: uid(), src, x: Math.round((width - w) / 2 + (Math.random() * 40 - 20)), y, w, rot: Math.round(Math.random() * 16 - 8), pixel }
+    // aparece perto do meio da tela, um pouco torto, e sempre dentro do papel
+    const raw = { x: Math.round((width - w) / 2 + (Math.random() * 40 - 20)), y: Math.round(window.innerHeight * 0.3 - top), w, rot: Math.round(Math.random() * 16 - 8) }
+    const box = paper ? { w: paper.clientWidth, h: paper.clientHeight } : null
+    const s: Sticker = { id: uid(), src, pixel, ...raw, ...fitSticker(raw, 1, box) }
     saveStickers([...(note.stickers ?? []), s])
     setSel(s.id)
     setPanel(false)
@@ -263,28 +300,35 @@ export function NoteEditor({ note }: { note: Note }) {
     setSel(null)
   }
 
-  /** arrastar / redimensionar / girar com o dedo ou mouse; só salva ao soltar */
+  /** arrastar / redimensionar / girar com o dedo ou mouse; o adesivo não sai do papel; só salva ao soltar */
   const startGesture = (e: ReactPointerEvent<HTMLElement>, s: Sticker, mode: Gesture) => {
     e.preventDefault()
     e.stopPropagation()
     setSel(s.id)
     const paper = paperRef.current
     if (!paper) return
-    const pr = paper.getBoundingClientRect()
-    const box = (e.currentTarget.closest('[data-sticker]') as HTMLElement | null)?.getBoundingClientRect()
-    const cx = box ? box.left + box.width / 2 : e.clientX
-    const cy = box ? box.top + box.height / 2 : e.clientY
-    const start = { px: e.clientX, py: e.clientY, x: s.x, y: s.y, w: s.w }
-    let current = note.stickers ?? []
+    const box: Area = { w: paper.clientWidth, h: paper.clientHeight }
+    const el = e.currentTarget.closest('[data-sticker]') as HTMLElement | null
+    const ratio = ratios[s.id] ?? (el && el.offsetWidth > 0 ? el.offsetHeight / el.offsetWidth : 1)
+    const r = el?.getBoundingClientRect()
+    const cx = r ? r.left + r.width / 2 : e.clientX
+    const cy = r ? r.top + r.height / 2 : e.clientY
+    // parte de onde o adesivo aparece na tela (já encaixado no papel)
+    const base: Sticker = { ...s, ...fitSticker(s, ratio, box) }
+    const start = { px: e.clientX, py: e.clientY }
+    let current = (note.stickers ?? []).map((x) => (x.id === s.id ? base : x))
+    /** cada movimento recalcula a partir do começo do gesto e encaixa no papel */
     const apply = (patch: Partial<Sticker>) => {
-      current = current.map((x) => (x.id === s.id ? { ...x, ...patch } : x))
+      const next = { ...base, ...patch }
+      const fitted: Sticker = { ...next, ...fitSticker(next, ratio, box) }
+      current = current.map((x) => (x.id === s.id ? fitted : x))
       setDragging(current)
     }
     const move = (ev: PointerEvent) => {
       const dx = ev.clientX - start.px
       const dy = ev.clientY - start.py
-      if (mode === 'move') apply({ x: Math.round(Math.min(pr.width - 24, Math.max(24 - start.w, start.x + dx))), y: Math.round(Math.max(-12, start.y + dy)) })
-      else if (mode === 'resize') apply({ w: Math.round(Math.max(40, Math.min(pr.width, start.w + (dx + dy) / 2))) })
+      if (mode === 'move') apply({ x: Math.round(base.x + dx), y: Math.round(base.y + dy) })
+      else if (mode === 'resize') apply({ w: Math.round(Math.max(40, base.w + (dx + dy) / 2)) })
       else apply({ rot: Math.round((Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI + 90) })
     }
     const up = () => {
@@ -299,22 +343,30 @@ export function NoteEditor({ note }: { note: Note }) {
     window.addEventListener('pointercancel', up)
   }
 
-  const paperMinH = stickers.length ? Math.max(...stickers.map((s) => s.y + s.w * 1.3 + 24)) : undefined
-
   return (
     <div className="flex flex-col gap-4">
       <ScreenHeader
         path={`~/notas/${note.title || 'sem_titulo'}.txt`}
         onBack={() => app.setView('notas')}
         right={
-          <TxtBtn
-            onClick={() => {
-              app.archiveNote(note.id, !note.archived)
-              app.setView('notas')
-            }}
-          >
-            {note.archived ? 'desarquivar' : 'arquivar'}
-          </TxtBtn>
+          <span className="flex items-center">
+            <TxtBtn
+              onClick={() => {
+                app.archiveNote(note.id, !note.archived)
+                app.setView('notas')
+              }}
+            >
+              {note.archived ? 'desarquivar' : 'arquivar'}
+            </TxtBtn>
+            <ConfirmDelete
+              label="apagar"
+              onConfirm={() => {
+                app.deleteNote(note.id)
+                app.setView('notas')
+                app.log('[ ok ] nota apagada')
+              }}
+            />
+          </span>
         }
       />
       <div className={`${CARD} flex min-h-[65vh] flex-col`}>
@@ -349,7 +401,12 @@ export function NoteEditor({ note }: { note: Note }) {
 
         {panel && (
           <div className="border-b-[3px] border-black bg-rosa-claro p-3">
-            <p className="mb-2 text-xs font-bold">adesivos prontos</p>
+            <WithHelp
+              className="mb-2"
+              help="png com fundo transparente vira adesivo. no papel: arraste pra mover · quadradinho verde muda o tamanho · ↻ gira · x tira."
+            >
+              <p className="text-xs font-bold">adesivos prontos</p>
+            </WithHelp>
             <div className="grid grid-cols-8 gap-1">
               {STICKER_PACK.map((p) => (
                 <button key={p.id} type="button" onClick={() => addSticker(p.src, true)} className="aspect-square border-2 border-black bg-white p-0.5 active:bg-verde" title={p.id}>
@@ -361,9 +418,7 @@ export function NoteEditor({ note }: { note: Note }) {
               <BlockBtn size="sm" tone="neon" disabled={busy} onClick={() => fileRef.current?.click()}>
                 {busy ? '[ processando... ]' : '[ subir imagem do celular ]'}
               </BlockBtn>
-              <span className="text-[11px] text-gray-600">png com fundo transparente vira adesivo</span>
             </div>
-            <p className="mt-2 text-[11px] leading-snug text-gray-600">no papel: arraste pra mover · quadradinho verde muda o tamanho · ↻ gira · x tira</p>
           </div>
         )}
         <input
@@ -392,7 +447,7 @@ export function NoteEditor({ note }: { note: Note }) {
               if (!(e.target as HTMLElement).closest('[data-sticker]')) setSel(null)
             }}
             className={`relative flex-1 ${look.patterned ? 'border-2 border-black shadow-[3px_3px_0px_0px_#000000]' : ''} ${look.paper.className}`}
-            style={{ ...look.paper.style, minHeight: paperMinH }}
+            style={look.paper.style}
           >
             <div
               ref={setEditor}
@@ -416,15 +471,26 @@ export function NoteEditor({ note }: { note: Note }) {
             />
             {stickers.map((s) => {
               const on = sel === s.id
+              // sempre desenhado dentro do papel (vale também pra adesivo salvo num aparelho de tela maior)
+              const f = fitSticker(s, ratioOf(s), area)
               return (
                 <div
                   key={s.id}
                   data-sticker
                   className="sticker absolute"
-                  style={{ left: s.x, top: s.y, width: s.w, transform: `rotate(${s.rot}deg)`, zIndex: on ? 30 : 20 }}
+                  style={{ left: f.x, top: f.y, width: f.w, transform: `rotate(${s.rot}deg)`, zIndex: on ? 30 : 20 }}
                   onPointerDown={(e) => startGesture(e, s, 'move')}
                 >
-                  <img src={s.src} alt="adesivo" draggable={false} className={`block w-full ${s.pixel ? 'pixelated' : ''}`} />
+                  <img
+                    src={s.src}
+                    alt="adesivo"
+                    draggable={false}
+                    className={`block w-full ${s.pixel ? 'pixelated' : ''}`}
+                    onLoad={(e) => {
+                      const im = e.currentTarget
+                      if (im.naturalWidth > 0) setRatios((rs) => (rs[s.id] ? rs : { ...rs, [s.id]: im.naturalHeight / im.naturalWidth }))
+                    }}
+                  />
                   {on && (
                     <>
                       <span className="pointer-events-none absolute -inset-1.5 border-2 border-dashed border-black" />

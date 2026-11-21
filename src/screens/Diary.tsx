@@ -115,25 +115,30 @@ function LastFmConnect({ onDone, canCancel }: { onDone: () => void; canCancel: b
   }
 
   return (
-    <PixelCard title="conectar last.fm" action={canCancel ? <TxtBtn onClick={onDone}>fechar</TxtBtn> : undefined}>
-      <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed">
-        <li>
-          entre no last.fm e abra{' '}
-          <a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer" className="font-bold underline">
-            last.fm/api/account/create
-          </a>{' '}
-          (o nome da aplicação pode ser qualquer um)
-        </li>
-        <li>
-          copie a <b>API key</b>. o &quot;shared secret&quot; não precisa.
-        </li>
-        <li>cole aqui com o seu usuário e toque em conectar.</li>
-      </ol>
+    <PixelCard
+      title="conectar last.fm"
+      action={canCancel ? <TxtBtn onClick={onDone}>fechar</TxtBtn> : undefined}
+      help={
+        <ol className="list-decimal space-y-1.5 pl-5">
+          <li>
+            entre no last.fm e abra{' '}
+            <a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer" className="font-bold underline">
+              last.fm/api/account/create
+            </a>{' '}
+            (o nome da aplicação pode ser qualquer um)
+          </li>
+          <li>
+            copie a <b>API key</b>. o &quot;shared secret&quot; não precisa.
+          </li>
+          <li>cole aqui com o seu usuário e toque em conectar. a chave fica salva só neste aparelho.</li>
+        </ol>
+      }
+    >
       <div className="space-y-3">
         <Labeled label="seu usuário do last.fm">
           <Field value={u} onChange={(e) => setU(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="ex: jennyfer" />
         </Labeled>
-        <Labeled label="api key" hint="fica salva só neste aparelho">
+        <Labeled label="api key">
           <Field value={k} onChange={(e) => setK(e.target.value)} type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
         </Labeled>
         {err && <p className="border-2 border-black bg-salmao p-2 text-xs font-bold">{err}</p>}
@@ -195,7 +200,16 @@ function LastFmCard() {
     }
   }, [configured, editing, user, key])
 
-  if (!configured || editing) return <LastFmConnect onDone={() => setEditing(false)} canCancel={configured} />
+  // sem last.fm: só uma linha com [ conectar ] (o formulário abre ao tocar)
+  if (!configured && !editing) {
+    return (
+      <div className={`${CARD} flex min-h-[48px] items-center justify-between gap-2 px-4`}>
+        <h2 className="font-pixel text-xl leading-none">last.fm</h2>
+        <TxtBtn onClick={() => setEditing(true)}>conectar</TxtBtn>
+      </div>
+    )
+  }
+  if (!configured || editing) return <LastFmConnect onDone={() => setEditing(false)} canCancel />
 
   const playing = data?.tracks.find((t) => t.playing) ?? null
   const shown = playing ?? data?.tracks[0] ?? null
@@ -349,7 +363,7 @@ export function DiaryScreen() {
 
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/diario" right={<TxtBtn onClick={() => app.setView('stats')}>progresso</TxtBtn>} />
+      <ScreenHeader path="~/diario" onBack={() => app.setView('dashboard')} right={<TxtBtn onClick={() => app.setView('stats')}>progresso</TxtBtn>} />
 
       {active ? (
         <PixelCard
@@ -360,9 +374,10 @@ export function DiaryScreen() {
             </TxtBtn>
           }
           bodyClass="p-4 space-y-4"
+          help="salva sozinho enquanto você escreve. o humor é opcional: toque de novo no mesmo pra tirar. tags que se repetem 3x ou mais no mês viram sugestão de hábito."
         >
           <div>
-            <p className="mb-1 text-xs font-bold">humor (opcional · toque de novo pra tirar)</p>
+            <p className="mb-1 text-xs font-bold">humor (opcional)</p>
             <div className="flex justify-around">
               {MOODS.map((m) => (
                 <span key={m.id} className={`border-2 ${active.mood === m.id ? 'border-black bg-verde' : 'border-transparent'}`}>
@@ -372,10 +387,9 @@ export function DiaryScreen() {
             </div>
           </div>
           <AutoTextarea value={active.text} onChange={(v) => patch(active.id, { text: v })} placeholder=">_ o que aconteceu hoje?" />
-          <Labeled label="o que você fez hoje? (tags)" hint="ex: cozinhar, desenhar. tags que se repetem viram sugestão de hábito.">
+          <Labeled label="o que você fez hoje? (tags)">
             <TagInput tags={active.tags} onChange={(tags) => patch(active.id, { tags })} />
           </Labeled>
-          <p className="text-[11px] text-gray-500">// salva sozinho enquanto você escreve</p>
         </PixelCard>
       ) : (
         <PixelCard title="nova entrada">

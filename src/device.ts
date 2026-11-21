@@ -1,4 +1,5 @@
-import { todayKey } from './lib'
+import { STAMP_PREFIX, todayKey } from './lib'
+import { isNativeApp, shareTextFile } from './native'
 
 /* ============================================================
    Recursos do aparelho: foto de perfil e backup dos dados
@@ -79,8 +80,8 @@ export async function processSticker(file: File): Promise<string> {
 
 const PREFIX = 'jos2:'
 
-/** baixa um .json com todos os dados do app */
-export function exportBackup() {
+/** baixa um .json com todos os dados do app (no APK: abre o "compartilhar" do Android pra salvar onde quiser) */
+export async function exportBackup() {
   const data: Record<string, unknown> = {}
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i)
@@ -91,12 +92,13 @@ export function exportBackup() {
       /* chave corrompida: ignora */
     }
   }
-  const blob = new Blob([JSON.stringify({ app: 'jennyfer.os', version: 2, exportedAt: new Date().toISOString(), data }, null, 2)], {
-    type: 'application/json',
-  })
+  const text = JSON.stringify({ app: 'jennyfer.os', version: 2, exportedAt: new Date().toISOString(), data }, null, 2)
+  const name = `jennyfer-os-backup-${todayKey()}.json`
+  if (isNativeApp()) return shareTextFile(name, text)
+  const blob = new Blob([text], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `jennyfer-os-backup-${todayKey()}.json`
+  a.download = name
   document.body.appendChild(a)
   a.click()
   a.remove()
@@ -107,6 +109,12 @@ export function exportBackup() {
 export async function importBackup(file: File) {
   const json = JSON.parse(await file.text()) as { app?: string; data?: Record<string, unknown> }
   if (json.app !== 'jennyfer.os' || !json.data) throw new Error('esse arquivo não é um backup do jennyfer.os')
-  for (const [k, v] of Object.entries(json.data)) if (k.startsWith(PREFIX)) localStorage.setItem(k, JSON.stringify(v))
+  // carimbo = agora: o que veio do backup conta como a versão mais nova (com a nuvem ligada, sobe e substitui a de lá)
+  const now = String(Date.now())
+  for (const [k, v] of Object.entries(json.data)) {
+    if (!k.startsWith(PREFIX)) continue
+    localStorage.setItem(k, JSON.stringify(v))
+    localStorage.setItem(STAMP_PREFIX + k.slice(PREFIX.length), now)
+  }
   location.reload()
 }

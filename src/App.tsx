@@ -5,6 +5,8 @@ import { pad } from './lib'
 import { XP_PER_LEVEL } from './data'
 import { CARD, Cursor } from './ui'
 import { AppContext, useApp, useAppStore } from './store'
+import { cloudSignedIn, initialSync, startCloud, useCloudStatus } from './cloud'
+import { exitApp, onBackButton } from './native'
 import { Dashboard } from './screens/Dashboard'
 import { CronScreen } from './screens/Cron'
 import { ProfileScreen } from './screens/Profile'
@@ -20,6 +22,7 @@ import { FinanceScreen } from './screens/Finance'
    - store.ts: estado global único (useAppStore) compartilhado por contexto
    - roteamento por `view` (sem react-router), telas em tela cheia
    - persistência local (localStorage) — pronto para PWA/Capacitor
+   - nuvem opcional (cloud.ts / Supabase): cópia sincronizada entre aparelhos
    ===================================================================== */
 
 const BOOT_LINES = ['montando cofre', 'carregando to-do', 'lendo hábitos', 'sincronizando diário']
@@ -130,8 +133,65 @@ function TabBar() {
   )
 }
 
+/** avisos da nuvem na linha de log da barra de status (sem pop-ups) */
+function useCloudLog(log: (msg: string) => void) {
+  const st = useCloudStatus()
+  const logRef = useRef(log)
+  logRef.current = log
+  // começa em 'ok': um erro que já aconteceu ao abrir (antes da tela montar) também aparece
+  const prev = useRef<string>('ok')
+  useEffect(() => {
+    if (st.state === prev.current) return
+    if ((st.state === 'error' || st.state === 'out') && st.message) logRef.current(`[ !! ] nuvem: ${st.message}`)
+    else if (st.state === 'choose') logRef.current('[ !! ] nuvem: escolha os dados em ~/perfil')
+    prev.current = st.state
+  }, [st.state, st.message])
+  // chegou alteração feita noutro aparelho
+  useEffect(() => {
+    const onRemote = () => logRef.current('[ ok ] nuvem: dados atualizados')
+    window.addEventListener('jos-remote-apply', onRemote)
+    return () => window.removeEventListener('jos-remote-apply', onRemote)
+  }, [])
+}
+
+/** abrindo com a nuvem ligada: tela rosa enquanto baixa (máx. 3s); o texto só aparece se demorar */
+function CloudLoading() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 350)
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <div className="flex h-[100dvh] w-full items-center justify-center bg-rosa p-6 font-mono text-black">
+      {slow && (
+        <div className={`${CARD} w-full max-w-xs p-4`} role="status">
+          <p className="text-sm font-bold">jennyfer.os</p>
+          <p className="mt-3 text-[11px]">
+            <span className="bg-verde px-1 font-bold">[ .. ]</span> buscando seus dados na nuvem <Cursor />
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Shell() {
   const app = useApp()
+  useCloudLog(app.log)
+  // APK: o "voltar" do Android volta uma tela (nota -> lista de notas, resto -> ~/); no ~/ fecha o app
+  const viewRef = useRef(app.view)
+  viewRef.current = app.view
+  const { setView } = app
+  useEffect(
+    () =>
+      onBackButton(() => {
+        const v = viewRef.current
+        if (v === 'nota_editor') setView('notas')
+        else if (v !== 'dashboard') setView('dashboard')
+        else exitApp()
+      }),
+    [setView],
+  )
   const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 })
@@ -187,11 +247,28 @@ function Shell() {
   )
 }
 
-export default function App() {
+function StoreRoot() {
   const store = useAppStore()
   return (
     <AppContext.Provider value={store}>
       <Shell />
     </AppContext.Provider>
   )
+}
+
+export default function App() {
+  // com a nuvem ligada, baixa o que mudou noutro aparelho ANTES de montar a store
+  // (espera no máx. 3s; sem internet abre direto com os dados do aparelho)
+  const [ready, setReady] = useState(() => !cloudSignedIn())
+  useEffect(() => {
+    startCloud()
+    let alive = true
+    initialSync().finally(() => {
+      if (alive) setReady(true)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+  return ready ? <StoreRoot /> : <CloudLoading />
 }
