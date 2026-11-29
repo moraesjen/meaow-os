@@ -3,9 +3,9 @@ import { exportBackup, importBackup, processPhoto } from '../device'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
-import { BlockBtn, Field, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, Tag, TxtBtn } from '../ui'
+import { BlockBtn, Coracao, Coracoes, Field, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
-import { TEMAS } from '../data'
+import { TEMAS, temaDe } from '../data'
 
 /* ============================================================
    ~/perfil — foto (do aparelho), nome, nuvem e backup dos dados
@@ -97,7 +97,7 @@ export function ProfileScreen() {
       </PixelCard>
 
       <PixelCard title="nome" bodyClass="flex gap-2 p-4">
-        <Field value={name} onChange={(e) => setName(e.target.value)} maxLength={24} aria-label="seu nome" />
+        <Field value={name} onChange={(e) => setName(e.target.value)} maxLength={24} aria-label="seu nome" placeholder="seu nome ou apelido" />
         <BlockBtn
           tone="neon"
           size="sm"
@@ -110,22 +110,33 @@ export function ProfileScreen() {
         </BlockBtn>
       </PixelCard>
 
-      <PixelCard title="tema" help="muda as cores do app todo, sempre em tons pastel. vale na hora e vai junto pra nuvem, se ela estiver ligada. os humores e o ícone continuam iguais.">
+      <PixelCard title="tema" help="muda as cores do app todo. cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). vale na hora e vai junto pra nuvem, se ela estiver ligada. os humores e o ícone continuam iguais.">
         <div className="grid grid-cols-3 gap-2">
           {TEMAS.map((t) => {
-            const on = (app.settings.tema ?? 'rosa') === t.id
+            const on = temaDe(app.settings.tema).id === t.id
             return (
               <button
                 key={t.id}
                 type="button"
                 aria-pressed={on}
                 onClick={() => app.setSettings((s) => ({ ...s, tema: t.id }))}
-                className={`moldura flex flex-col items-stretch gap-1.5 p-1.5 text-xs font-bold ${on ? 'bg-destaque' : 'bg-white active:bg-claro'}`}
+                className={`flex flex-col items-stretch gap-1 p-1 text-xs font-bold ${on ? 'cantos bg-forte text-white' : 'active:bg-claro'}`}
               >
-                {/* prévia: o fundo do tema com o destaque e a cor forte por cima */}
-                <span className="flex h-9 gap-1 p-1.5" style={{ background: t.fundo }}>
-                  <span className="flex-1" style={{ background: t.destaque }} />
-                  <span className="w-3" style={{ background: t.forte }} />
+                {/* prévia: uma janelinha com as cores do próprio tema (o data-tema troca as cores só aqui dentro) */}
+                <span data-tema={t.id} className="block bg-fundo p-1.5">
+                  <span className="block moldura bg-janela shadow-[2px_2px_0_0_var(--color-sombra)]">
+                    <span className="flex items-center border-b-2 border-linha bg-faixa px-1 py-1">
+                      <Coracoes tamanho="h-[6px] w-[7px]" />
+                    </span>
+                    <span className="flex items-center gap-1 px-1 py-1.5">
+                      <span className="h-2 flex-1 border border-linha bg-white">
+                        <span className="block h-full w-3/5 bg-barra" />
+                      </span>
+                      <span className="flex h-4 w-5 items-center justify-center moldura bg-destaque">
+                        <Coracao className="h-[6px] w-[7px]" />
+                      </span>
+                    </span>
+                  </span>
                 </span>
                 <span>{on ? `[${t.label}]` : t.label}</span>
               </button>

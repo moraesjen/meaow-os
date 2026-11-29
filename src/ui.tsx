@@ -6,11 +6,32 @@ import { formatMoneyInput } from './lib'
 
 /* ============================================================
    Design system 8-bit: pixel cards, botões de texto, campos
+   cada card é uma janelinha de OS antigo: barra de título com três coraçõezinhos
    ============================================================ */
 
-/** moldura do pixel card (sem fundo): borda rosa com cantos de pixel + sombra suave. use sozinha quando o card tiver cor de destaque */
+/** moldura do pixel card (sem fundo): borda com cantos de pixel + sombra suave. use sozinha quando o card tiver cor de destaque */
 export const CARD_FRAME = 'moldura shadow-[3px_3px_0_0_var(--color-sombra)]'
-export const CARD = `bg-white ${CARD_FRAME}`
+export const CARD = `bg-janela ${CARD_FRAME}`
+
+/** coração pixel 7x6 (sem contorno, como os da barra de título das janelinhas) */
+const CORACAO_D = 'M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'
+export const Coracao = ({ className = 'h-[9px] w-[10.5px]', cor = 'fill-forte' }: { className?: string; cor?: string }) => (
+  <svg viewBox="0 0 7 6" className={`shrink-0 ${className}`} shapeRendering="crispEdges" aria-hidden>
+    <path d={CORACAO_D} className={cor} />
+  </svg>
+)
+
+/**
+ * os três coraçõezinhos da barra de título (forte, contraste e branco).
+ * meio: troca o do meio quando a barra já é da cor de contraste · ultimo: troca o branco quando o fundo é quase branco
+ */
+export const Coracoes = ({ meio = 'fill-destaque', ultimo = 'fill-white', className = '', tamanho }: { meio?: string; ultimo?: string; className?: string; tamanho?: string }) => (
+  <span className={`flex shrink-0 items-center gap-[3px] ${className}`} aria-hidden>
+    <Coracao className={tamanho} cor="fill-forte" />
+    <Coracao className={tamanho} cor={meio} />
+    <Coracao className={tamanho} cor={ultimo} />
+  </span>
+)
 
 export function PixelCard({ title, action, help, children, className = '', bodyClass = 'p-4', headerClass = '', style }: {
   title?: ReactNode
@@ -24,13 +45,18 @@ export function PixelCard({ title, action, help, children, className = '', bodyC
   style?: CSSProperties
 }) {
   const [helpOpen, setHelpOpen] = useState(false)
+  // barra de título na cor de faixa do tema; um headerClass com cor própria (ex: bg-destaque) fica no lugar dela
+  const corPropria = /(^|\s)bg-/.test(headerClass)
   return (
     <section className={`${CARD} ${className}`} style={style}>
       {title != null && (
-        <header className={`flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha px-4 py-1 ${headerClass}`}>
-          <div className="flex min-w-0 items-center gap-1">
-            <h2 className="flex min-w-0 items-center gap-2 whitespace-nowrap font-pixel text-xl leading-none lowercase">{title}</h2>
-            {help != null && <QBtn open={helpOpen} onClick={() => setHelpOpen((o) => !o)} />}
+        <header className={`flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha px-3 py-1 ${corPropria ? '' : 'bg-faixa'} ${headerClass}`}>
+          <div className="flex min-w-0 items-center gap-2">
+            <Coracoes meio={corPropria ? 'fill-white' : 'fill-destaque'} />
+            <div className="flex min-w-0 items-center gap-1">
+              <h2 className="flex min-w-0 items-center gap-2 whitespace-nowrap font-pixel text-xl leading-none lowercase">{title}</h2>
+              {help != null && <QBtn open={helpOpen} onClick={() => setHelpOpen((o) => !o)} />}
+            </div>
           </div>
           {action && <div className="shrink-0">{action}</div>}
         </header>
@@ -239,7 +265,8 @@ export function ScreenHeader({ path, onBack, right }: { path: string; onBack?: (
             <Cursor />
           </h1>
         </div>
-        {right && <div className="shrink-0">{right}</div>}
+        {/* sem botão à direita, ficam os coraçõezinhos de janela (o branco vira a cor da faixa, senão some no fundo claro) */}
+        {right ? <div className="shrink-0">{right}</div> : <Coracoes ultimo="fill-faixa" className="mr-1" />}
       </div>
     </div>
   )
@@ -474,5 +501,64 @@ export function SubTitle({ children, help }: { children: ReactNode; help?: React
       </div>
       {open && <HelpBox className="mt-1.5">{help}</HelpBox>}
     </div>
+  )
+}
+
+/* ---------------- ícones pixel-art (16x16) ----------------
+   cada letra do desenho é uma cor do tema, então o ícone troca de cor junto com o tema:
+   o = contorno (tinta) · w = branco · a = faixa · l = linha · f = forte · d = destaque · b = barra · . = vazio */
+const COR_ICONE: Record<string, string> = { o: 'fill-tinta', w: 'fill-white', a: 'fill-faixa', l: 'fill-linha', f: 'fill-forte', d: 'fill-destaque', b: 'fill-barra' }
+
+export const ICONES = {
+  gato: ['.oo.........oo.', '.odo.......odo.', '.oddo.....oddo.', '.oaaaoooooaaao.', '.oaaaaaaaaaaao.', 'oaaaaaaaaaaaaao', 'oaaaoaaaaaoaaao', 'oaaaoaaaaaoaaao', 'oallaaaoaaallao', 'oaaaaaoaoaaaaao', '.oaaaaaaaaaaao.', '..oaaaaaaaaao..', '...ooooooooo...'],
+  calendario: ['...o......o...', 'oooooooooooooo', 'oaaaaaaaaaaaao', 'oaaaaaaaaaaaao', 'oooooooooooooo', 'owwwwwwwwwwwwo', 'owwwffwffwwwwo', 'owwfffffffwwwo', 'owwfffffffwwwo', 'owwwfffffwwwwo', 'owwwwfffwwwwwo', 'owwwwwfwwwwwwo', 'owwwwwwwwwwwwo', 'oooooooooooooo'],
+  envelope: ['ooooooooooooo', 'olwwwwwwwwwlo', 'owlwwwwwwwlwo', 'owwlwwwwwlwwo', 'owwwffwffwwwo', 'owwwfffffwwwo', 'owwwwfffwwwwo', 'owwwwwfwwwwwo', 'owwwwwwwwwwwo', 'ooooooooooooo'],
+  notas: ['oooooooo...', 'owwwwwwoo..', 'owwwwwwoao.', 'owwwwwwoooo', 'owwwwwwwwwo', 'owlllllllwo', 'owwwwwwwwwo', 'owlllllwwwo', 'owwwwwwwwwo', 'owlllwfwfwo', 'owwwwwfffwo', 'owwwwwwfwwo', 'owwwwwwwwwo', 'ooooooooooo'],
+  grafico: ['...........oooo.', '...........obbo.', '......oooo.obbo.', '......oddo.obbo.', '......oddo.obbo.', '.oooo.oddo.obbo.', '.offo.oddo.obbo.', '.offo.oddo.obbo.', '.offo.oddo.obbo.', '.offo.oddo.obbo.', 'oooooooooooooooo'],
+  porquinho: ['.........oo....', '...oooooooo....', '..oaaoooaaao...', 'ooaaaaaaaaoao..', 'ooaaaaaaaaaaooo', '.oaaaaaaaaaallo', '.oaaaaaaaaaaooo', '..oaaaaaaaao...', '...oooooooo....', '...oo...oo.....'],
+  estrela: ['......o......', '.....obo.....', '.....obo.....', '....obbbo....', 'ooooobbbooooo', 'obwbbbbbbbbbo', '.obbbbbbbbbo.', '..obbbbbbbo..', '...obbbbbo...', '...obbobbo...', '..obbo.obbo..', '..ooo...ooo..'],
+  cesta: ['.....oooo.....', '....o....o....', '...o......o...', '..o........o..', 'oooooooooooooo', 'offffffffffffo', '.oaaaaaaaaaao.', '.oalaalaalaao.', '.oaaaaaaaaaao.', '..olaalaalao..', '..oaaaaaaaao..', '...oooooooo...'],
+  patinha: ['...oo...oo...', '..offo.offo..', '..offo.offo..', '...oo...oo...', '.oo.......oo.', 'offo.....offo', 'offo.ooo.offo', '.oo.offfo.oo.', '...offfffo...', '..offfffffo..', '..offfffffo..', '...ooooooo...'],
+  computador: ['oooooooooooooo', 'owwwwwwwwwwwwo', 'owaaaaaaaaaawo', 'owaaffaffaaawo', 'owaafffffaaawo', 'owaaafffaaaawo', 'owaaaafaaaaawo', 'owaaaaaaaaaawo', 'owwwwwwwwwwdwo', 'oooooooooooooo', '.....oooo.....', '...oowwwwoo...', '..oooooooooo..'],
+} satisfies Record<string, string[]>
+export type IconeId = keyof typeof ICONES
+
+/** desenho -> um caminho por cor (pixels vizinhos da mesma cor viram um retângulo só), centralizado no quadro 16x16 */
+const caminhosIcone = new Map<IconeId, [string, string][]>()
+function desenhoIcone(id: IconeId) {
+  const pronto = caminhosIcone.get(id)
+  if (pronto) return pronto
+  const rows: string[] = ICONES[id]
+  const ox = Math.floor((16 - Math.max(...rows.map((r) => r.length))) / 2)
+  const oy = Math.floor((16 - rows.length) / 2)
+  const porCor = new Map<string, string>()
+  rows.forEach((row, y) => {
+    let x = 0
+    while (x < row.length) {
+      const ch = row[x]
+      let fim = x
+      while (fim < row.length && row[fim] === ch) fim++
+      if (ch !== '.') porCor.set(ch, (porCor.get(ch) ?? '') + `M${x + ox} ${y + oy}h${fim - x}v1h${x - fim}z`)
+      x = fim
+    }
+  })
+  const out = [...porCor.entries()]
+  caminhosIcone.set(id, out)
+  return out
+}
+
+/** cores de preenchimento claro: no ícone de uma cor só elas ficam vazadas, então sobra o desenho de linha */
+const PREENCHIMENTO_CLARO = new Set(['w', 'a'])
+
+/** ícone pixel-art nas cores do tema. mono: só o traço, na cor do texto (ex.: branco na aba escolhida) */
+export function Icone({ id, className = 'h-12 w-12', mono }: { id: IconeId; className?: string; mono?: boolean }) {
+  return (
+    <svg viewBox="0 0 16 16" className={`shrink-0 ${className}`} shapeRendering="crispEdges" aria-hidden>
+      {desenhoIcone(id)
+        .filter(([ch]) => !mono || !PREENCHIMENTO_CLARO.has(ch))
+        .map(([ch, d]) => (
+          <path key={ch} d={d} className={mono ? 'fill-current' : COR_ICONE[ch]} />
+        ))}
+    </svg>
   )
 }

@@ -17,18 +17,25 @@ export const TAG_THRESHOLD = 3
 export const BARRA = 'var(--color-barra)'
 export const SALMAO = 'var(--color-salmao)'
 
-/* ---------------- temas de cor (todos pastel). as cores de verdade ficam no src/index.css;
-   aqui só o nome e 3 cores pra prévia no seletor (fundo também pinta a barra do celular) ---------------- */
+/* ---------------- temas de cor. as cores de verdade ficam no src/index.css (o seletor mostra uma janelinha
+   de cada tema usando o próprio css); aqui só o nome e o fundo, que também pinta a barra do celular ---------------- */
 
-export const TEMAS: { id: TemaId; label: string; fundo: string; destaque: string; forte: string }[] = [
-  { id: 'rosa', label: 'rosa', fundo: '#FFD1DC', destaque: '#FFB8CE', forte: '#C94477' },
-  { id: 'lavanda', label: 'lavanda', fundo: '#E4DBFA', destaque: '#CDBDF5', forte: '#6F4FBE' },
-  { id: 'menta', label: 'menta', fundo: '#CDEFE0', destaque: '#A6E2C8', forte: '#277A5C' },
-  { id: 'pessego', label: 'pêssego', fundo: '#FFDCC8', destaque: '#FFC2A3', forte: '#B0532C' },
-  { id: 'ceu', label: 'céu', fundo: '#D2E6FA', destaque: '#B2D3F4', forte: '#2C69AA' },
-  { id: 'baunilha', label: 'baunilha', fundo: '#FAEFC2', destaque: '#F4E197', forte: '#846812' },
+// uma paleta de referência da usuária pra cada tema, na ordem das cores: rosas, roxos, azul, vermelho e marrom
+export const TEMAS: { id: TemaId; label: string; fundo: string }[] = [
+  { id: 'rosa', label: 'rosa', fundo: '#FFE4F5' },
+  { id: 'amora', label: 'amora', fundo: '#F8DCE6' },
+  { id: 'framboesa', label: 'framboesa', fundo: '#F2DCEF' },
+  { id: 'uva', label: 'uva', fundo: '#EBE4FD' },
+  { id: 'mirtilo', label: 'mirtilo', fundo: '#E2E5FB' },
+  { id: 'morango', label: 'morango', fundo: '#FFF8D6' },
+  { id: 'chocolate', label: 'chocolate', fundo: '#FCE9C4' },
 ]
-export const temaDe = (id?: TemaId) => TEMAS.find((t) => t.id === id) ?? TEMAS[0]
+/** temas que existiam antes e o parecido de agora (quem tinha escolhido um deles não volta pro rosa) */
+const TEMAS_ANTIGOS: Record<string, TemaId> = { lavanda: 'uva', menta: 'morango', pessego: 'chocolate', ceu: 'mirtilo', baunilha: 'chocolate' }
+export const temaDe = (id?: string) => {
+  const atual = id && id in TEMAS_ANTIGOS ? TEMAS_ANTIGOS[id] : id
+  return TEMAS.find((t) => t.id === atual) ?? TEMAS[0]
+}
 
 /* ---------------- humores (carinhas rosa em pixel art, geradas por scripts/gen-assets.ps1) ---------------- */
 
@@ -76,8 +83,11 @@ export const NOTE_THEMES: { id: NoteTheme; label: string }[] = [
   { id: 'pessego', label: 'pêssego' },
 ]
 
-/** adesivos pixel-art prontos (public/stickers) */
-export const STICKER_PACK = ['coracao', 'estrela', 'laco', 'gatinho', 'flor', 'brilho', 'nuvem', 'morango'].map((id) => ({ id, src: `/stickers/${id}.png` }))
+/** adesivos pixel-art prontos (public/stickers, gerados por scripts/gen-assets.ps1); os do fim são no estilo OS antigo */
+export const STICKER_PACK = [
+  'coracao', 'estrela', 'laco', 'gatinho', 'flor', 'brilho', 'nuvem', 'morango',
+  'cartinha', 'balao', 'janela', 'cursor', 'disquete', 'pasta', 'cd', 'gameboy', 'bolo', 'ursinho',
+].map((id) => ({ id, src: `/stickers/${id}.png` }))
 
 /* ---------------- finanças ---------------- */
 
@@ -85,7 +95,8 @@ export const CATEGORIAS_GASTO = ['mercado', 'padaria', 'lanches', 'shopee', 'tra
 
 /* ---------------- dados iniciais ---------------- */
 
-export const defaultProfile = (): Profile => ({ name: 'jennyfer', photo: null, photoPixel: null, pixel: false })
+// começa sem nome: o ~/ diz "olá, você" até a pessoa escrever o dela em ~/perfil
+export const defaultProfile = (): Profile => ({ name: '', photo: null, photoPixel: null, pixel: false })
 
 // o app começa vazio: tudo é criado por você
 export const defaultRoutine = (): RoutineItem[] => []

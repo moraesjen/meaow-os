@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import type { View } from './types'
 import { pad } from './lib'
 import { temaDe, XP_PER_LEVEL } from './data'
-import { CARD, Cursor } from './ui'
+import { CARD, Coracoes, Cursor, Icone } from './ui'
+import type { IconeId } from './ui'
 import { AppContext, useApp, useAppStore } from './store'
 import { cloudSignedIn, initialSync, startCloud, useCloudStatus } from './cloud'
 import { exitApp, onBackButton, setStatusBarColor } from './native'
@@ -15,6 +16,8 @@ import { DiaryScreen } from './screens/Diary'
 import { StatsScreen } from './screens/Stats'
 import { NoteEditor, NotesArchive } from './screens/Notes'
 import { FinanceScreen } from './screens/Finance'
+import { DespensaScreen } from './screens/Despensa'
+import { PetsScreen } from './screens/Pets'
 
 /* =====================================================================
    meaow — gestão pessoal 8-bit (React + Tailwind, mobile-first)
@@ -49,10 +52,13 @@ function BootScreen({ onDone }: { onDone: () => void }) {
       className="fixed inset-0 z-[100] flex items-center justify-center bg-fundo p-6 font-mono text-tinta"
       aria-label="pular inicialização"
     >
-      <div className={`${CARD} w-full max-w-xs p-4 text-left`}>
-        <p className="text-sm font-bold">
-          meaow <span className="text-[11px] text-tinta-suave">v2.0</span>
+      <div className={`${CARD} w-full max-w-xs text-left`}>
+        {/* janelinha de OS antigo ligando */}
+        <p className="flex items-center gap-2 border-b-2 border-linha bg-faixa px-3 py-2 font-pixel text-lg leading-none">
+          <Coracoes />
+          meaow os <span className="font-mono text-[11px] text-tinta-suave">v2.0</span>
         </p>
+        <div className="px-4 pb-4">
         <div className="mt-3 min-h-[88px] space-y-1 text-[11px]">
           {BOOT_LINES.slice(0, n).map((l) => (
             <p key={l}>
@@ -66,6 +72,7 @@ function BootScreen({ onDone }: { onDone: () => void }) {
         <p className="mt-2 text-[11px] text-tinta-suave">
           toque para pular <Cursor />
         </p>
+        </div>
       </div>
     </button>
   )
@@ -162,22 +169,22 @@ function useKeyboardOpen() {
   return open
 }
 
-const TABS: { v: View; label: string; match: View[] }[] = [
-  { v: 'dashboard', label: '~/', match: ['dashboard', 'perfil', 'habitos'] },
-  { v: 'cron', label: './cron', match: ['cron'] },
-  { v: 'diario', label: './diario', match: ['diario'] },
-  { v: 'notas', label: './notas', match: ['notas', 'nota_editor'] },
-  { v: 'stats', label: './stats', match: ['stats'] },
-  { v: 'financas', label: './financas', match: ['financas'] },
+const TABS: { v: View; label: string; icone: IconeId; match: View[] }[] = [
+  { v: 'dashboard', label: '~/', icone: 'gato', match: ['dashboard', 'perfil', 'habitos', 'despensa', 'pets'] },
+  { v: 'cron', label: './cron', icone: 'calendario', match: ['cron'] },
+  { v: 'diario', label: './diario', icone: 'envelope', match: ['diario'] },
+  { v: 'notas', label: './notas', icone: 'notas', match: ['notas', 'nota_editor'] },
+  { v: 'stats', label: './stats', icone: 'grafico', match: ['stats'] },
+  { v: 'financas', label: './financas', icone: 'porquinho', match: ['financas'] },
 ]
 
-/** bottom tab bar: só texto estilo caminho de diretório, sem emojis. some enquanto o teclado está aberto */
+/** barra de abas embaixo, como a barra de tarefas de um OS antigo: ícone pixel + caminho. some enquanto o teclado está aberto */
 function TabBar({ hidden }: { hidden: boolean }) {
   const app = useApp()
   if (hidden) return null
   return (
     <nav
-      className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-2 border-linha bg-white pb-[env(safe-area-inset-bottom)]"
+      className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-2 border-linha bg-janela pb-[env(safe-area-inset-bottom)]"
       style={{ boxShadow: '0 -3px 0 0 var(--color-sombra)' }}
     >
       <div className="flex items-stretch justify-between gap-0.5 px-1 py-1">
@@ -189,8 +196,10 @@ function TabBar({ hidden }: { hidden: boolean }) {
               type="button"
               onClick={() => app.setView(t.v)}
               aria-current={on ? 'page' : undefined}
-              className={`min-h-[48px] flex-auto whitespace-nowrap px-1 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'active:bg-destaque'}`}
+              className={`flex min-h-[52px] flex-auto flex-col items-center justify-center gap-0.5 whitespace-nowrap px-1 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'active:bg-destaque'}`}
             >
+              {/* na aba escolhida o ícone fica branco, por cima da cor forte */}
+              <Icone id={t.icone} mono={on} className="h-5 w-5" />
               {on ? `[${t.label}]` : t.label}
             </button>
           )
@@ -300,6 +309,12 @@ function Shell() {
       break
     case 'financas':
       screen = <FinanceScreen />
+      break
+    case 'despensa':
+      screen = <DespensaScreen />
+      break
+    case 'pets':
+      screen = <PetsScreen />
       break
     default:
       screen = <Dashboard />

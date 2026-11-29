@@ -414,7 +414,8 @@ export function NoteEditor({ note }: { note: Note }) {
             >
               <p className="text-xs font-bold">adesivos prontos</p>
             </WithHelp>
-            <div className="grid grid-cols-8 gap-1">
+            {/* 6 por linha: 18 adesivos fecham 3 linhas e cada um fica grande o bastante pro dedo */}
+            <div className="grid grid-cols-6 gap-1.5">
               {STICKER_PACK.map((p) => (
                 <button key={p.id} type="button" onClick={() => addSticker(p.src, true)} className="aspect-square moldura bg-white p-0.5 active:bg-destaque" title={p.id}>
                   <img src={p.src} alt={p.id} className="pixelated h-full w-full" draggable={false} />

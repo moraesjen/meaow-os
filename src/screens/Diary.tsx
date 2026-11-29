@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DiaryEntry } from '../types'
 import { norm, pad } from '../lib'
 import { MOODS } from '../data'
-import { Badge, BlockBtn, CARD, ConfirmDelete, Emoticon, Field, Labeled, PixelCard, ScreenHeader, TxtBtn } from '../ui'
+import { Badge, BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Coracoes, Emoticon, Field, Labeled, PixelCard, ScreenHeader, TxtBtn } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
@@ -136,7 +136,7 @@ function LastFmConnect({ onDone, canCancel }: { onDone: () => void; canCancel: b
     >
       <div className="space-y-3">
         <Labeled label="seu usuário do last.fm">
-          <Field value={u} onChange={(e) => setU(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="ex: jennyfer" />
+          <Field value={u} onChange={(e) => setU(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="seu usuário do last.fm" />
         </Labeled>
         <Labeled label="api key">
           <Field value={k} onChange={(e) => setK(e.target.value)} type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
@@ -200,11 +200,14 @@ function LastFmCard() {
     }
   }, [configured, editing, user, key])
 
-  // sem last.fm: só uma linha com [ conectar ] (o formulário abre ao tocar)
+  // sem last.fm: só uma linha com [ conectar ] (o formulário abre ao tocar). é só a barra de título da janelinha
   if (!configured && !editing) {
     return (
-      <div className={`${CARD} flex min-h-[48px] items-center justify-between gap-2 px-4`}>
-        <h2 className="font-pixel text-xl leading-none">last.fm</h2>
+      <div className={`${CARD_FRAME} flex min-h-[48px] items-center justify-between gap-2 bg-faixa px-3`}>
+        <div className="flex items-center gap-2">
+          <Coracoes />
+          <h2 className="font-pixel text-xl leading-none">last.fm</h2>
+        </div>
         <TxtBtn onClick={() => setEditing(true)}>conectar</TxtBtn>
       </div>
     )

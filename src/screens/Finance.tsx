@@ -28,7 +28,7 @@ import {
 } from '../finance'
 import type { FinanceCalc, LimitCalc, PurchaseCalc, SalaryPlan } from '../finance'
 import { CATEGORIAS_GASTO, defaultFinance } from '../data'
-import { BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Field, HelpBox, Labeled, MoneyField, PixelCard, QBtn, ScreenHeader, Segmented, SubTitle, TxtBtn, WithHelp } from '../ui'
+import { BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Coracoes, Field, HelpBox, Labeled, MoneyField, PixelCard, QBtn, ScreenHeader, Segmented, SubTitle, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
@@ -910,8 +910,9 @@ function AReceber({ c }: { c: FinanceCalc }) {
   const list = app.fin.receivables
   return (
     <section className={`${CARD_FRAME} bg-claro`}>
-      <header className="flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha px-4">
+      <header className="flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha bg-faixa px-3">
         <div className="flex min-w-0 items-center gap-1">
+          <Coracoes className="mr-1" />
           <h2 className="font-pixel text-xl leading-none">a receber</h2>
           <QBtn open={help} onClick={() => setHelp((h) => !h)} />
         </div>
