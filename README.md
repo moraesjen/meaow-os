@@ -1,4 +1,4 @@
-# jennyfer.os
+# meaow.os
 
 App de gestão pessoal 8-bit — React + Tailwind v4 + Vite, mobile-first (PWA / Capacitor).
 
@@ -89,7 +89,7 @@ Ou crie um `.env` (veja `.env.example`) com `VITE_LASTFM_USER` e `VITE_LASTFM_AP
 
 ```bash
 npm i @capacitor/core @capacitor/cli @capacitor/android
-npx cap init jennyfer.os com.jennyfer.os --web-dir dist
+npx cap init meaow.os com.meaow.os --web-dir dist
 npm run build && npx cap add android && npx cap sync
 ```
 
