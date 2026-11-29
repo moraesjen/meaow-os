@@ -1,4 +1,4 @@
--- jennyfer.os: banco da nuvem (Supabase)
+-- meaow: banco da nuvem (Supabase)
 -- Como usar: no painel do projeto, abra SQL Editor > New query, cole este arquivo inteiro e toque em Run.
 -- Pode rodar de novo sem problema (não apaga dados).
 

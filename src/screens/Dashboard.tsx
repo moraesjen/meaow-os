@@ -134,7 +134,7 @@ export function Dashboard() {
           <WithHelp help="toque num humor pra abrir um log novo no diário, já com ele.">
             <p className="text-xs font-bold">como você está?</p>
           </WithHelp>
-          <div className="flex justify-around">
+          <div className="mt-3 flex justify-around">
             {MOODS.map((m) => (
               <Emoticon key={m.id} id={m.id} label={m.label} onClick={() => app.startLog(m.id)} />
             ))}

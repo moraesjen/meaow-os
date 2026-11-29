@@ -424,7 +424,11 @@ function SaldoCard({ c, onCofre }: { c: FinanceCalc; onCofre: () => void }) {
         }
       >
         <p className="text-xs font-bold">saldo livre</p>
-        <p className="mt-1 font-pixel text-5xl leading-none">{brl(Math.max(0, c.livre))}</p>
+        {/* número em fonte mono (a pixel deixava vírgula e ponto difíceis de ler) */}
+        <p className="mt-2 flex items-baseline gap-1.5 font-bold leading-none">
+          <span className="text-lg">R$</span>
+          <span className="text-4xl tracking-tight">{brl(Math.max(0, c.livre)).replace(/^R\$\s*/, '')}</span>
+        </p>
         {over > 0.005 && <p className="mt-1 text-xs font-bold">o livre acabou</p>}
       </WithHelp>
       <div className="border-t-[3px] border-black bg-white px-4 py-2 text-sm">

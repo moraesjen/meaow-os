@@ -355,11 +355,10 @@ export function QBtn({ open, onClick, className = '' }: { open: boolean; onClick
       aria-expanded={open}
       aria-label={open ? 'esconder explicação' : 'como funciona'}
       title="como funciona"
-      className={`min-h-9 shrink-0 whitespace-nowrap px-1 font-mono text-xs font-bold normal-case transition-colors active:translate-y-px ${
-        open ? 'bg-verde' : 'hover:bg-black hover:text-white'
-      } ${className}`}
+      className={`group flex min-h-9 shrink-0 items-center whitespace-nowrap font-mono text-xs font-bold normal-case active:translate-y-px ${className}`}
     >
-      [ ? ]
+      {/* o destaque fica só em volta do [ ? ] (não encosta nas linhas de cima/baixo); a área de toque continua alta */}
+      <span className={`px-1 leading-5 transition-colors ${open ? 'bg-verde' : 'group-hover:bg-black group-hover:text-white'}`}>[ ? ]</span>
     </button>
   )
 }
