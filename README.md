@@ -2,7 +2,7 @@
 
 App de gestão pessoal em pixel art fofo — React + Tailwind v4 + Vite, mobile-first (PWA / Capacitor).
 
-Visual: tudo em tons de rosa (cores em `src/index.css`), texto ameixa em vez de preto, cards e botões com borda rosa fina de cantos de pixel (`moldura`) e sombra rosa suave. Os humores são carinhas rosa em pixel art: feliz, raiva, triste, calma e entediada.
+Visual: tons pastel, texto escuro do próprio tema em vez de preto, cards e botões com borda fina de cantos de pixel (`moldura`) e sombra suave. Em `~/perfil → tema` dá pra escolher a paleta: rosa (padrão), lavanda, menta, pêssego, céu ou baunilha. As cores ficam em `src/index.css` com nome de papel (fundo, destaque, forte, tinta...), e cada tema troca só os valores. Os humores são carinhas em pixel art: alegria, raiva, tristeza, calma e tédio.
 
 ## Rodar
 

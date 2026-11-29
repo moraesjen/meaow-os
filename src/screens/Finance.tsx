@@ -39,8 +39,8 @@ import { useApp } from '../store'
 /** cadeado pixel-art */
 const Lock = ({ light }: { light?: boolean }) => (
   <svg viewBox="0 0 8 9" className="inline-block h-4 w-4 shrink-0" shapeRendering="crispEdges" aria-hidden>
-    <path d="M2 0h4v1H2zM1 1h1v3H1zM6 1h1v3H6zM0 4h8v5H0z" fill={light ? '#fff' : '#55303F'} />
-    <path d="M3 6h2v2H3z" fill="#FFB0B0" />
+    <path d="M2 0h4v1H2zM1 1h1v3H1zM6 1h1v3H6zM0 4h8v5H0z" className={light ? 'fill-white' : 'fill-tinta'} />
+    <path d="M3 6h2v2H3z" className="fill-salmao" />
   </svg>
 )
 
@@ -49,7 +49,7 @@ const Row = ({ children, className = '' }: { children: ReactNode; className?: st
 )
 
 /** caixa tracejada dos formulários que abrem na própria tela (sem pop-up) */
-const FormBox = ({ children }: { children: ReactNode }) => <div className="my-2 space-y-3 border-2 border-dashed border-linha bg-rosa-claro p-3">{children}</div>
+const FormBox = ({ children }: { children: ReactNode }) => <div className="my-2 space-y-3 border-2 border-dashed border-linha bg-claro p-3">{children}</div>
 
 /** [ + algo ] que abre um formulário na própria tela */
 function AddToggle({ label, children }: { label: string; children: (close: () => void) => ReactNode }) {
@@ -82,7 +82,7 @@ function MoneyMeter({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : value > 0 ? 100 : 0
   return (
     <div className="relative h-3 w-full moldura bg-white" aria-hidden>
-      <div className={`absolute inset-y-0 left-0 ${value > max + 0.005 ? 'bg-salmao' : 'bg-chiclete-forte'}`} style={{ width: `${pct}%` }} />
+      <div className={`absolute inset-y-0 left-0 ${value > max + 0.005 ? 'bg-salmao' : 'bg-barra'}`} style={{ width: `${pct}%` }} />
     </div>
   )
 }
@@ -91,7 +91,7 @@ function MoneyMeter({ value, max }: { value: number; max: number }) {
 function OptToggle({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
     <button type="button" onClick={() => onChange(!on)} aria-pressed={on} className="flex min-h-[36px] items-start gap-2 py-1 text-left text-xs">
-      <span className={`shrink-0 font-bold ${on ? 'bg-chiclete' : ''}`}>{on ? '[X]' : '[ ]'}</span>
+      <span className={`shrink-0 font-bold ${on ? 'bg-destaque' : ''}`}>{on ? '[X]' : '[ ]'}</span>
       <span className="min-w-0 leading-snug">{children}</span>
     </button>
   )
@@ -128,7 +128,7 @@ function CatPicker({ value, onChange }: { value: string; onChange: (v: string) =
               type="button"
               onClick={() => onChange(on ? '' : k)}
               aria-pressed={on}
-              className={`flex min-h-[36px] items-center gap-1 moldura px-2 text-xs font-bold ${on ? 'bg-framboesa text-white' : 'bg-white'}`}
+              className={`flex min-h-[36px] items-center gap-1 moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : 'bg-white'}`}
             >
               {limitNames.includes(k) && <Lock light={on} />}
               {k}
@@ -183,7 +183,7 @@ function SourceHint({ cat, valor, c }: { cat: string; valor: number; c: FinanceC
   } else {
     msg = <>{fromFree(valor)}</>
   }
-  return <p className="border-l-4 border-linha bg-rosa-claro px-2 py-1.5 text-[11px] leading-relaxed">{msg}</p>
+  return <p className="border-l-4 border-linha bg-claro px-2 py-1.5 text-[11px] leading-relaxed">{msg}</p>
 }
 
 /** tipos de entrada (opcionais; sem escolher fica "extra"). "salário" tem regra própria (ver receiveSalary) */
@@ -204,7 +204,7 @@ function salaryPlanText(plan: SalaryPlan, diaPagamento: number, today: string) {
 }
 
 const PlanHint = ({ children }: { children: ReactNode }) => (
-  <p className="border-l-4 border-linha bg-rosa-claro px-2 py-1.5 text-[11px] leading-relaxed">{children}</p>
+  <p className="border-l-4 border-linha bg-claro px-2 py-1.5 text-[11px] leading-relaxed">{children}</p>
 )
 
 /** "o salário caiu": valor + dia. abre o mês novo (antes do dia), corrige o do mês ou só lança */
@@ -255,7 +255,7 @@ function IncomeCatPicker({ value, onChange }: { value: string; onChange: (v: str
               type="button"
               onClick={() => onChange(on ? '' : k)}
               aria-pressed={on}
-              className={`min-h-[36px] moldura px-2 text-xs font-bold ${on ? 'bg-framboesa text-white' : 'bg-white'}`}
+              className={`min-h-[36px] moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : 'bg-white'}`}
             >
               {k}
             </button>
@@ -275,7 +275,7 @@ function IncomeHint({ valor, c }: { valor: number; c: FinanceCalc }) {
   else if (falta <= 0.005) msg = `entra em conta e vai direto pro saldo livre: ${brl(c.livre)} → ${brl(novo)}.`
   else if (novo <= 0.005) msg = `entra em conta e repõe parte dos ${brl(falta)} que tinham passado do livre (faltam ${brl(-novo)}).`
   else msg = `entra em conta: primeiro repõe os ${brl(falta)} que tinham passado do livre, e o resto fica livre: R$ 0,00 → ${brl(novo)}.`
-  return <p className="border-l-4 border-linha bg-rosa-claro px-2 py-1.5 text-[11px] leading-relaxed">{msg}</p>
+  return <p className="border-l-4 border-linha bg-claro px-2 py-1.5 text-[11px] leading-relaxed">{msg}</p>
 }
 
 /* ---------------- virada do mês ---------------- */
@@ -300,7 +300,7 @@ function ViradaCard() {
   }
   return (
     <section className={CARD}>
-      <header className="flex min-h-[44px] items-center justify-between gap-2 border-b-2 border-linha bg-chiclete px-4">
+      <header className="flex min-h-[44px] items-center justify-between gap-2 border-b-2 border-linha bg-destaque px-4">
         <h2 className="font-pixel text-xl leading-none">mês novo</h2>
         <span className="text-xs font-bold">desde {finDate(v.em, app.today)}</span>
       </header>
@@ -402,7 +402,7 @@ function SaldoCard({ c, onCofre }: { c: FinanceCalc; onCofre: () => void }) {
   const diasPag = daysFromTo(app.today, c.end)
   const janelaSalario = app.fin.renda > 0 && app.today >= salaryWindowStart(c.end) && app.today < c.end
   return (
-    <section className={`${CARD_FRAME} ${over > 0.005 ? 'bg-salmao' : 'bg-chiclete'}`}>
+    <section className={`${CARD_FRAME} ${over > 0.005 ? 'bg-salmao' : 'bg-destaque'}`}>
       <WithHelp
         className="p-4"
         align="start"
@@ -700,10 +700,10 @@ function LancarCard({ c }: { c: FinanceCalc }) {
           (editingLast ? (
             <EntryEditor e={last} onDone={() => setEditingLast(false)} />
           ) : (
-            <div className="moldura bg-rosa-claro px-2 pb-0.5 pt-1.5 text-xs">
+            <div className="moldura bg-claro px-2 pb-0.5 pt-1.5 text-xs">
               <p className="break-words">
                 lançado: <b>{last.desc}</b>{' '}
-                <b className={`whitespace-nowrap ${last.kind === 'entrada' ? 'bg-chiclete px-0.5' : ''}`}>
+                <b className={`whitespace-nowrap ${last.kind === 'entrada' ? 'bg-destaque px-0.5' : ''}`}>
                   {last.kind === 'entrada' ? '+' : '-'}
                   {brl(last.valor)}
                 </b>
@@ -734,7 +734,7 @@ function Ultimos({ onExtrato }: { onExtrato: () => void }) {
   return (
     <PixelCard title="últimos lançamentos" help="lançou errado? toque no lançamento pra mudar valor, descrição, categoria ou data, ou pra apagar. o saldo se corrige na hora.">
 
-      {list.length === 0 && <p className="text-sm text-ameixa-suave">// nada lançado ainda</p>}
+      {list.length === 0 && <p className="text-sm text-tinta-suave">// nada lançado ainda</p>}
       {list.map((e) => (
         <EntryRow key={e.id} e={e} showDate />
       ))}
@@ -764,7 +764,7 @@ function Sugestoes({ c }: { c: FinanceCalc }) {
 
   if (!list.length) return null
   return (
-    <PixelCard title="sugestão de limite" headerClass="bg-chiclete">
+    <PixelCard title="sugestão de limite" headerClass="bg-destaque">
       {list.map(([cat, total]) => (
         <div key={cat} className="border-b-2 border-dashed border-linha py-3 text-sm first:pt-0 last:border-b-0 last:pb-0">
           <p>
@@ -865,11 +865,11 @@ function ReceivableRow({ r }: { r: Receivable }) {
   return (
     <div className="border-b border-dashed border-linha/40 last:border-b-0">
       <div className="flex min-h-[46px] items-center gap-2 text-sm">
-        <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 py-1 text-left text-ameixa">
+        <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 py-1 text-left text-tinta">
           <span className="block truncate">{r.desc}</span>
-          {r.salario && <span className="mt-0.5 inline-block bg-chiclete px-1 text-[11px] font-bold text-ameixa">salário que ainda não caiu</span>}
+          {r.salario && <span className="mt-0.5 inline-block bg-destaque px-1 text-[11px] font-bold text-tinta">salário que ainda não caiu</span>}
         </button>
-        <b className="text-ameixa">{brl(r.valor)}</b>
+        <b className="text-tinta">{brl(r.valor)}</b>
         {mode === 'view' && (
           <TxtBtn
             onClick={() => {
@@ -909,13 +909,13 @@ function AReceber({ c }: { c: FinanceCalc }) {
   const [help, setHelp] = useState(false)
   const list = app.fin.receivables
   return (
-    <section className={`${CARD_FRAME} bg-rosa-claro`}>
+    <section className={`${CARD_FRAME} bg-claro`}>
       <header className="flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha px-4">
         <div className="flex min-w-0 items-center gap-1">
           <h2 className="font-pixel text-xl leading-none">a receber</h2>
           <QBtn open={help} onClick={() => setHelp((h) => !h)} />
         </div>
-        <span className="text-sm font-bold text-ameixa-suave">{brl(c.aReceber)}</span>
+        <span className="text-sm font-bold text-tinta-suave">{brl(c.aReceber)}</span>
       </header>
       <div className="p-4">
         {help && (
@@ -924,7 +924,7 @@ function AReceber({ c }: { c: FinanceCalc }) {
             entrada e vai pro saldo livre. recebeu só uma parte? o resto pode continuar aqui.
           </HelpBox>
         )}
-        {list.length === 0 && <p className="py-1 text-xs text-ameixa-clara">// nada a receber</p>}
+        {list.length === 0 && <p className="py-1 text-xs text-tinta-clara">// nada a receber</p>}
         {list.map((r) => (
           <ReceivableRow key={r.id} r={r} />
         ))}
@@ -989,7 +989,7 @@ function LeftoverRow({ l }: { l: Leftover }) {
       >
         {label}
       </button>
-      <b className={l.resgatado ? 'text-ameixa-clara line-through' : ''}>{brl(l.valor)}</b>
+      <b className={l.resgatado ? 'text-tinta-clara line-through' : ''}>{brl(l.valor)}</b>
       {l.resgatado ? (
         <TxtBtn
           onClick={() => {
@@ -1025,7 +1025,7 @@ function Sobras({ c }: { c: FinanceCalc }) {
       action={<b className="text-sm">{brl(c.guardado)}</b>}
       help="no dia do pagamento, o saldo livre que sobrou do mês vem pra cá. o dinheiro continua na conta, mas fica fora do saldo livre do mês novo. [ resgatar ] devolve pro saldo livre. toque numa sobra pra mudar o valor ou apagar."
     >
-      {list.length === 0 && <p className="py-1 text-xs text-ameixa-clara">// nenhuma sobra ainda</p>}
+      {list.length === 0 && <p className="py-1 text-xs text-tinta-clara">// nenhuma sobra ainda</p>}
       {shown.map((l) => (
         <LeftoverRow key={l.id} l={l} />
       ))}
@@ -1157,8 +1157,8 @@ function BillRow({ b, c, later }: { b: Bill; c: FinanceCalc; later?: boolean }) 
     <div className="border-b border-dashed border-linha/40 py-1.5 last:border-b-0">
       <div className="flex min-h-[44px] items-center gap-2 text-sm">
         <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 text-left">
-          <span className={`font-bold ${later ? 'text-ameixa-suave' : ''}`}>{billLabel(b)}</span>
-          <span className="block text-[11px] text-ameixa-suave">
+          <span className={`font-bold ${later ? 'text-tinta-suave' : ''}`}>{billLabel(b)}</span>
+          <span className="block text-[11px] text-tinta-suave">
             vence {finDate(b.vence, app.today)} · {repeatLabel(b)}
             {later && ` · cofre em ${finDate(dateKey(cycleStartFor(parseKey(b.vence), app.fin.diaPagamento)), app.today)}`}
           </span>
@@ -1193,7 +1193,7 @@ function BillRow({ b, c, later }: { b: Bill; c: FinanceCalc; later?: boolean }) 
             já estava paga antes de anotar aqui
           </OptToggle>
           {(next || b.repete === 'parcelada') && (
-            <p className="text-[11px] text-ameixa-suave">{next ? `próxima: ${finDate(next.vence, app.today)}` : 'última parcela'}</p>
+            <p className="text-[11px] text-tinta-suave">{next ? `próxima: ${finDate(next.vence, app.today)}` : 'última parcela'}</p>
           )}
           <div className="flex gap-2">
             <BlockBtn tone="neon" size="sm" onClick={pay}>
@@ -1211,11 +1211,11 @@ function PaidRow({ e }: { e: Entry }) {
   const app = useApp()
   return (
     <Row>
-      <span className="min-w-0 flex-1 text-ameixa-suave">
+      <span className="min-w-0 flex-1 text-tinta-suave">
         <span className="line-through">{e.desc}</span>
-        <span className="block text-[11px] text-ameixa-suave">paga em {finDate(e.date, app.today)}</span>
+        <span className="block text-[11px] text-tinta-suave">paga em {finDate(e.date, app.today)}</span>
       </span>
-      <b className="text-ameixa-suave">{brl(e.valor)}</b>
+      <b className="text-tinta-suave">{brl(e.valor)}</b>
       {canUndoPayment(app.fin, e) && (
         <TxtBtn onClick={() => app.commitFin(removeEntry(app.fin, e.id), '[ ok ] pagamento desfeito: a conta voltou pro cofre')}>desfazer</TxtBtn>
       )}
@@ -1340,12 +1340,12 @@ function LimitRow({ x, c }: { x: LimitCalc; c: FinanceCalc }) {
       <div className="mt-1 flex flex-wrap justify-between gap-x-2 text-[11px]">
         <span>
           gastou <b>{brl(spent)}</b>
-          {antes > 0.005 && <span className="text-ameixa-suave"> ({brl(antes)} antes de anotar)</span>}
+          {antes > 0.005 && <span className="text-tinta-suave"> ({brl(antes)} antes de anotar)</span>}
         </span>
         {left < -0.005 ? (
           <span className="bg-salmao px-1 font-bold">passou {brl(-left)} · saiu do saldo livre</span>
         ) : released ? (
-          <span className="bg-chiclete px-1 font-bold">sobra liberada pro saldo livre</span>
+          <span className="bg-destaque px-1 font-bold">sobra liberada pro saldo livre</span>
         ) : (
           <span>
             sobram <b>{brl(left)}</b>
@@ -1441,12 +1441,12 @@ function PurchaseRow({ x, c }: { x: PurchaseCalc; c: FinanceCalc }) {
     <div className="border-b border-dashed border-linha/40 py-1.5 last:border-b-0">
       <div className="flex min-h-[44px] items-center gap-2 text-sm">
         <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 text-left">
-          <span className={done ? 'text-ameixa-suave line-through' : 'font-bold'}>{p.nome}</span>
-          <span className="block text-[11px] text-ameixa-suave">
+          <span className={done ? 'text-tinta-suave line-through' : 'font-bold'}>{p.nome}</span>
+          <span className="block text-[11px] text-tinta-suave">
             {bought ? `comprado por ${brl(bought.valor)} (previsto ${brl(p.valor)})` : antes ? 'comprado antes de anotar' : `previsto ${brl(p.valor)}`}
           </span>
           {bought && Math.abs(diff) > 0.005 && (
-            <span className={`mt-0.5 inline-block px-1 text-[11px] font-bold ${diff > 0 ? 'bg-chiclete' : 'bg-salmao'}`}>
+            <span className={`mt-0.5 inline-block px-1 text-[11px] font-bold ${diff > 0 ? 'bg-destaque' : 'bg-salmao'}`}>
               {diff > 0 ? `${brl(diff)} voltaram pro saldo livre` : `${brl(-diff)} a mais saíram do saldo livre`}
             </span>
           )}
@@ -1513,7 +1513,7 @@ function CoverStatus({ c }: { c: FinanceCalc }) {
     </>
   )
   return (
-    <div className={`mb-3 moldura p-2.5 text-xs ${ok ? 'bg-chiclete' : 'bg-salmao'}`}>
+    <div className={`mb-3 moldura p-2.5 text-xs ${ok ? 'bg-destaque' : 'bg-salmao'}`}>
       {ok ? (
         status
       ) : (
@@ -1579,7 +1579,7 @@ function Cofre({ c }: { c: FinanceCalc }) {
         >
           contas até {fim} · {brl(c.billsDueTotal)}
         </SubTitle>
-        {c.billsDue.length === 0 && <p className="py-1 text-xs text-ameixa-clara">// nenhuma conta até {fim}</p>}
+        {c.billsDue.length === 0 && <p className="py-1 text-xs text-tinta-clara">// nenhuma conta até {fim}</p>}
         {c.billsDue.map((b) => (
           <BillRow key={b.id} b={b} c={c} />
         ))}
@@ -1619,7 +1619,7 @@ function Cofre({ c }: { c: FinanceCalc }) {
         >
           limites · {brl(c.limitsReserved)}
         </SubTitle>
-        {c.limits.length === 0 && <p className="py-1 text-xs text-ameixa-clara">// nenhum limite</p>}
+        {c.limits.length === 0 && <p className="py-1 text-xs text-tinta-clara">// nenhum limite</p>}
         {c.limits.map((x) => (
           <LimitRow key={x.limit.id} x={x} c={c} />
         ))}
@@ -1628,7 +1628,7 @@ function Cofre({ c }: { c: FinanceCalc }) {
         <SubTitle help="coisas que você compra 1x por mês (ração, remédio...). o preço previsto fica separado até você tocar em [ comprei ] e dizer quanto custou: se foi mais barato, a diferença volta pro saldo livre. comprou antes de anotar aqui? marque isso no [ comprei ]: só tira do cofre, sem lançar gasto.">
           compras do mês · {brl(c.purchasesReserved)}
         </SubTitle>
-        {c.purchases.length === 0 && <p className="py-1 text-xs text-ameixa-clara">// nenhuma compra do mês</p>}
+        {c.purchases.length === 0 && <p className="py-1 text-xs text-tinta-clara">// nenhuma compra do mês</p>}
         {c.purchases.map((x) => (
           <PurchaseRow key={x.p.id} x={x} c={c} />
         ))}
@@ -1756,18 +1756,18 @@ function EntryRow({ e, showDate }: { e: Entry; showDate?: boolean }) {
       type="button"
       onClick={() => setEdit(true)}
       aria-label={`editar ${e.desc}`}
-      className="flex min-h-[46px] w-full items-center gap-2 border-b border-dashed border-linha/40 py-1 text-left text-sm last:border-b-0 active:bg-rosa-claro"
+      className="flex min-h-[46px] w-full items-center gap-2 border-b border-dashed border-linha/40 py-1 text-left text-sm last:border-b-0 active:bg-claro"
     >
-      {showDate && <span className="w-10 shrink-0 text-[11px] text-ameixa-suave">{e.date === app.today ? 'hoje' : finDate(e.date, app.today)}</span>}
+      {showDate && <span className="w-10 shrink-0 text-[11px] text-tinta-suave">{e.date === app.today ? 'hoje' : finDate(e.date, app.today)}</span>}
       <span className="min-w-0 flex-1 truncate">
-        {e.desc} <span className="text-[11px] text-ameixa-suave">[{e.categoria}]</span>
+        {e.desc} <span className="text-[11px] text-tinta-suave">[{e.categoria}]</span>
       </span>
       <span className="flex shrink-0 flex-col items-end leading-tight">
-        <b className={plus ? 'bg-chiclete px-1' : ''}>
+        <b className={plus ? 'bg-destaque px-1' : ''}>
           {plus ? '+' : '-'}
           {brl(e.valor)}
         </b>
-        <span className="text-[10px] font-bold text-ameixa-suave">[ editar ]</span>
+        <span className="text-[10px] font-bold text-tinta-suave">[ editar ]</span>
       </span>
     </button>
   )
@@ -1816,7 +1816,7 @@ function Extrato({ c }: { c: FinanceCalc }) {
         </TxtBtn>
         <div className="min-w-0 flex-1 text-center">
           <p className="font-pixel text-xl leading-none">{back === 0 ? 'este mês' : cycleLabel(start)}</p>
-          <p className="text-[11px] text-ameixa-suave">
+          <p className="text-[11px] text-tinta-suave">
             {finDate(start, app.today)} a {finDate(lastDay(end), app.today)}
           </p>
         </div>
@@ -1826,7 +1826,7 @@ function Extrato({ c }: { c: FinanceCalc }) {
       </div>
 
       <div className="grid grid-cols-2 gap-2 text-xs">
-        <div className={`${CARD_FRAME} bg-chiclete p-2.5`}>
+        <div className={`${CARD_FRAME} bg-destaque p-2.5`}>
           entrou
           <p className="text-base font-bold">+{brl(entrou)}</p>
         </div>
@@ -1837,12 +1837,12 @@ function Extrato({ c }: { c: FinanceCalc }) {
       </div>
 
       <PixelCard title="gastos por categoria" action={<b className="text-sm">{brl(saiu)}</b>}>
-        {cats.length === 0 && <p className="text-sm text-ameixa-suave">// nenhum gasto neste mês</p>}
+        {cats.length === 0 && <p className="text-sm text-tinta-suave">// nenhum gasto neste mês</p>}
         {cats.map(([cat, v]) => (
           <div key={cat} className="py-1.5 text-sm">
             <div className="flex items-baseline gap-2">
               <span className="min-w-0 flex-1 truncate font-bold">{cat}</span>
-              <span className="text-[11px] text-ameixa-suave">{saiu > 0 ? Math.round((v / saiu) * 100) : 0}% dos gastos</span>
+              <span className="text-[11px] text-tinta-suave">{saiu > 0 ? Math.round((v / saiu) * 100) : 0}% dos gastos</span>
               <b>{brl(v)}</b>
             </div>
             <div className="mt-1">
@@ -1856,13 +1856,13 @@ function Extrato({ c }: { c: FinanceCalc }) {
         title="lançamentos"
         help="toque num lançamento pra editar ou apagar. ao lado de cada dia aparece o saldo em conta no fim daquele dia, como no app do banco."
       >
-        {days.length === 0 && <p className="text-sm text-ameixa-suave">// nada lançado neste mês</p>}
+        {days.length === 0 && <p className="text-sm text-tinta-suave">// nada lançado neste mês</p>}
         {days.map((d) => (
           <div key={d} className="pt-3">
             <SubTitle>
               <span className="flex items-baseline justify-between gap-2">
                 <span>{d === app.today ? 'hoje' : finDate(d, app.today)}</span>
-                <span className="font-normal text-ameixa-suave">saldo {brl(saldoDia.get(d) ?? 0)}</span>
+                <span className="font-normal text-tinta-suave">saldo {brl(saldoDia.get(d) ?? 0)}</span>
               </span>
             </SubTitle>
             {list
@@ -1953,15 +1953,15 @@ function SalaryLine({ c }: { c: FinanceCalc }) {
   const naoCaiu = (e: Entry) =>
     app.commitFin(e.origem?.tipo === 'salario' && e.origem.item ? removeEntry(f, e.id) : salaryNotYet(f, e.id), NOT_YET_MSG)
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-ameixa-suave">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-tinta-suave">
       <span>
         {sal ? (
           <>
-            salário deste mês: <b className="text-ameixa">{brl(sal.valor)}</b> em {finDate(sal.date, app.today)}
+            salário deste mês: <b className="text-tinta">{brl(sal.valor)}</b> em {finDate(sal.date, app.today)}
           </>
         ) : pendente ? (
           <>
-            salário deste mês: <b className="text-ameixa">ainda não caiu</b> (está em a receber)
+            salário deste mês: <b className="text-tinta">ainda não caiu</b> (está em a receber)
           </>
         ) : f.renda > 0 ? (
           `salário: ${brl(f.renda)} todo dia ${pad(f.diaPagamento)}`

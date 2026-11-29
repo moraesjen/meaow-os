@@ -8,7 +8,11 @@
     <link rel="icon" type="image/png" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <title>meaow</title>
-    <style>html, body { background: #FFD1DC; margin: 0; }</style>
+    <script>
+      // tema de cor escolhido (fica nas configurações do app): aplica antes de desenhar a tela, sem piscar outra cor
+      try { var tema = JSON.parse(localStorage.getItem('jos2:settings') || '{}').tema; if (tema) document.documentElement.dataset.tema = tema } catch (e) {}
+    </script>
+    <style>html, body { background: var(--color-fundo, #FFD1DC); margin: 0; }</style>
   </head>
   <body>
     <div id="root"></div>

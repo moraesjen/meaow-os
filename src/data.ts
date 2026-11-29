@@ -1,4 +1,4 @@
-import type { DiaryEntry, FinanceState, Habit, MoodId, Note, NoteTheme, Profile, RoutineItem, Task } from './types'
+import type { DiaryEntry, FinanceState, Habit, MoodId, Note, NoteTheme, Profile, RoutineItem, Task, TemaId } from './types'
 
 /* ============================================================
    Constantes, regras de gamificação e dados iniciais (mock)
@@ -13,20 +13,35 @@ export const PENDENTE_HORA = 20
 /** quantas vezes uma tag do diário precisa aparecer no mês p/ virar sugestão de hábito */
 export const TAG_THRESHOLD = 3
 
-/** rosa das barras de progresso */
-export const BARRA = '#FF8AB0'
-export const SALMAO = '#FFB0B0'
+/** cor das barras de progresso e de atenção (seguem o tema) */
+export const BARRA = 'var(--color-barra)'
+export const SALMAO = 'var(--color-salmao)'
+
+/* ---------------- temas de cor (todos pastel). as cores de verdade ficam no src/index.css;
+   aqui só o nome e 3 cores pra prévia no seletor (fundo também pinta a barra do celular) ---------------- */
+
+export const TEMAS: { id: TemaId; label: string; fundo: string; destaque: string; forte: string }[] = [
+  { id: 'rosa', label: 'rosa', fundo: '#FFD1DC', destaque: '#FFB8CE', forte: '#C94477' },
+  { id: 'lavanda', label: 'lavanda', fundo: '#E4DBFA', destaque: '#CDBDF5', forte: '#6F4FBE' },
+  { id: 'menta', label: 'menta', fundo: '#CDEFE0', destaque: '#A6E2C8', forte: '#277A5C' },
+  { id: 'pessego', label: 'pêssego', fundo: '#FFDCC8', destaque: '#FFC2A3', forte: '#B0532C' },
+  { id: 'ceu', label: 'céu', fundo: '#D2E6FA', destaque: '#B2D3F4', forte: '#2C69AA' },
+  { id: 'baunilha', label: 'baunilha', fundo: '#FAEFC2', destaque: '#F4E197', forte: '#846812' },
+]
+export const temaDe = (id?: TemaId) => TEMAS.find((t) => t.id === id) ?? TEMAS[0]
 
 /* ---------------- humores (carinhas rosa em pixel art, geradas por scripts/gen-assets.ps1) ---------------- */
 
 export const MOODS: { id: MoodId; label: string; src: string }[] = [
-  { id: 'feliz', label: 'feliz', src: '/humor-feliz.png' },
+  { id: 'feliz', label: 'alegria', src: '/humor-feliz.png' },
   { id: 'raiva', label: 'raiva', src: '/humor-raiva.png' },
-  { id: 'triste', label: 'triste', src: '/humor-triste.png' },
+  { id: 'triste', label: 'tristeza', src: '/humor-triste.png' },
   { id: 'calma', label: 'calma', src: '/humor-calma.png' },
-  { id: 'entediada', label: 'entediada', src: '/humor-entediada.png' },
+  { id: 'entediada', label: 'tédio', src: '/humor-entediada.png' },
 ]
+// os ids ficam como estavam (o diário guarda eles); o que aparece na tela é o label
 export const moodSrc = (id: MoodId) => MOODS.find((m) => m.id === id)?.src ?? MOODS[0].src
+export const moodLabel = (id: MoodId) => MOODS.find((m) => m.id === id)?.label ?? id
 
 /* ---------------- dias da semana ---------------- */
 

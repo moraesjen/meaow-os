@@ -22,7 +22,7 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
 
   if (item.skipped) {
     return (
-      <div className="flex min-h-[44px] items-center gap-2 text-sm text-ameixa-clara">
+      <div className="flex min-h-[44px] items-center gap-2 text-sm text-tinta-clara">
         <span className="shrink-0 font-bold">[-]</span>
         <span className="min-w-0 flex-1 truncate line-through">{item.title}</span>
         <Tag>pulado</Tag>
@@ -32,7 +32,7 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
   }
 
   return (
-    <div className={`border-b border-dashed border-linha/25 last:border-b-0 ${mode !== 'idle' ? '-mx-2 bg-rosa-claro px-2' : ''}`}>
+    <div className={`border-b border-dashed border-linha/25 last:border-b-0 ${mode !== 'idle' ? '-mx-2 bg-claro px-2' : ''}`}>
       <div className="flex min-h-[42px] items-center gap-2">
         <button
           type="button"
@@ -40,7 +40,7 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
           // item fixo só no dia dele; tarefa de outro dia dá pra concluir adiantado
           disabled={future && item.kind === 'rotina'}
           aria-label={item.done ? `desmarcar ${item.title}` : `concluir ${item.title}`}
-          className={`min-h-[38px] shrink-0 px-0.5 text-sm font-bold disabled:opacity-30 ${item.done ? 'bg-chiclete' : ''}`}
+          className={`min-h-[38px] shrink-0 px-0.5 text-sm font-bold disabled:opacity-30 ${item.done ? 'bg-destaque' : ''}`}
         >
           {item.done ? '[X]' : '[ ]'}
         </button>
@@ -51,7 +51,7 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
           className="flex min-h-[38px] min-w-0 flex-1 items-center gap-2 text-left text-sm"
         >
           {item.time && <b className="shrink-0 font-pixel text-lg leading-none">{item.time}</b>}
-          <span className={`min-w-0 flex-1 truncate ${item.done ? 'text-ameixa-clara line-through' : ''}`}>{item.title}</span>
+          <span className={`min-w-0 flex-1 truncate ${item.done ? 'text-tinta-clara line-through' : ''}`}>{item.title}</span>
           {item.kind === 'rotina' && <Tag>fixo</Tag>}
           {item.overdue && task?.date && <Tag tone="salmao">desde {shortDate(task.date)}</Tag>}
         </button>
@@ -219,7 +219,7 @@ export function AddItemForm({ date, defaultTime = '', fixedDefault = false, lock
   }
 
   return (
-    <div className="space-y-3 border-2 border-dashed border-linha bg-rosa-claro p-3">
+    <div className="space-y-3 border-2 border-dashed border-linha bg-claro p-3">
       <Labeled label="o que">
         <Field autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="ex: academia" onKeyDown={(e) => e.key === 'Enter' && add()} />
       </Labeled>

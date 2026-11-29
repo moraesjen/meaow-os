@@ -5,6 +5,7 @@ import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
 import { BlockBtn, Field, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
+import { TEMAS } from '../data'
 
 /* ============================================================
    ~/perfil — foto (do aparelho), nome, nuvem e backup dos dados
@@ -107,6 +108,30 @@ export function ProfileScreen() {
         >
           [ salvar ]
         </BlockBtn>
+      </PixelCard>
+
+      <PixelCard title="tema" help="muda as cores do app todo, sempre em tons pastel. vale na hora e vai junto pra nuvem, se ela estiver ligada. os humores e o ícone continuam iguais.">
+        <div className="grid grid-cols-3 gap-2">
+          {TEMAS.map((t) => {
+            const on = (app.settings.tema ?? 'rosa') === t.id
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => app.setSettings((s) => ({ ...s, tema: t.id }))}
+                className={`moldura flex flex-col items-stretch gap-1.5 p-1.5 text-xs font-bold ${on ? 'bg-destaque' : 'bg-white active:bg-claro'}`}
+              >
+                {/* prévia: o fundo do tema com o destaque e a cor forte por cima */}
+                <span className="flex h-9 gap-1 p-1.5" style={{ background: t.fundo }}>
+                  <span className="flex-1" style={{ background: t.destaque }} />
+                  <span className="w-3" style={{ background: t.forte }} />
+                </span>
+                <span>{on ? `[${t.label}]` : t.label}</span>
+              </button>
+            )
+          })}
+        </div>
       </PixelCard>
 
       <CloudCard />
@@ -397,7 +422,7 @@ function CloudCard() {
               </div>
             </div>
           ) : (
-            <p className={`text-xs leading-snug ${st.state === 'error' ? 'font-bold text-perigo' : 'text-ameixa'}`} role="status">
+            <p className={`text-xs leading-snug ${st.state === 'error' ? 'font-bold text-perigo' : 'text-tinta'}`} role="status">
               {line}
             </p>
           )}
@@ -421,7 +446,7 @@ function CloudCard() {
         </>
       )}
 
-      {note && <p className="border-2 border-dashed border-linha bg-rosa-claro p-2 text-xs leading-relaxed">{note}</p>}
+      {note && <p className="border-2 border-dashed border-linha bg-claro p-2 text-xs leading-relaxed">{note}</p>}
       {err && (
         <p className="moldura bg-salmao p-2 text-xs font-bold" role="alert">
           [ !! ] {err}

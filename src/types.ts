@@ -256,9 +256,14 @@ export interface Meta {
   since?: string
 }
 
+/** temas de cor do app (todos pastel); o padrão é o rosa */
+export type TemaId = 'rosa' | 'lavanda' | 'menta' | 'pessego' | 'ceu' | 'baunilha'
+
 export interface Settings {
   /** modo teste: desliga a trava de 1 marcação por dia nos hábitos */
   testMode: boolean
   lastfmUser: string
   lastfmKey: string
+  /** tema de cor escolhido em ~/perfil (sem nada = rosa) */
+  tema?: TemaId
 }
