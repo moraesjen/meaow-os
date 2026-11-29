@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { Bill, BillRepeat, Entry, Limit, Purchase, Receivable } from '../types'
+import type { Bill, BillRepeat, Entry, Leftover, Limit, Purchase, Receivable } from '../types'
 import { addDays, brl, dateKey, moneyToInput, norm, pad, parseKey, parseMoney, sum, uid } from '../lib'
 import {
   addEntry,
@@ -12,14 +12,21 @@ import {
   cycleEnd,
   cycleLabel,
   cycleStartFor,
+  defaultNextPayday,
+  dueOnOrAfter,
+  nextPaydayOptions,
   payBill,
   prevCycleStart,
   receiveMoney,
+  receiveSalary,
   removeEntry,
   round2,
+  salaryNotYet,
+  salaryPlan,
+  salaryWindowStart,
   setupFinance,
 } from '../finance'
-import type { FinanceCalc, LimitCalc, PurchaseCalc } from '../finance'
+import type { FinanceCalc, LimitCalc, PurchaseCalc, SalaryPlan } from '../finance'
 import { CATEGORIAS_GASTO, defaultFinance } from '../data'
 import { BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Field, HelpBox, Labeled, MoneyField, PixelCard, QBtn, ScreenHeader, Segmented, SubTitle, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
@@ -179,12 +186,62 @@ function SourceHint({ cat, valor, c }: { cat: string; valor: number; c: FinanceC
   return <p className="border-l-4 border-black bg-rosa-claro px-2 py-1.5 text-[11px] leading-relaxed">{msg}</p>
 }
 
-/** tipos de entrada (opcionais; sem escolher fica "extra") */
-const CATEGORIAS_ENTRADA = ['presente', 'reembolso', 'venda', 'pix', 'extra']
+/** tipos de entrada (opcionais; sem escolher fica "extra"). "salário" tem regra própria (ver receiveSalary) */
+const CATEGORIAS_ENTRADA = ['salário', 'presente', 'reembolso', 'venda', 'pix', 'extra']
 
 /** explicações que ficam atrás do [ ? ] nos campos de categoria / tipo */
 const HELP_CATEGORIA = 'categoria com cadeado tem limite no cofre: o gasto sai do limite, não do saldo livre. sem categoria, fica em "outros".'
-const HELP_TIPO = 'só pra organizar o extrato (presente, reembolso, venda...). sem escolher, fica como "extra".'
+const HELP_TIPO =
+  'salário: se cair antes do dia do pagamento, o mês novo começa no dia em que caiu (e no dia não entra outro); se o salário do mês já estiver lançado, ele é corrigido em vez de duplicar. os outros tipos são só pra organizar o extrato; sem escolher, fica como "extra".'
+
+/** o que vai acontecer ao lançar o salário (mostrado antes de salvar) */
+function salaryPlanText(plan: SalaryPlan, diaPagamento: number, today: string) {
+  if (plan.modo === 'abre')
+    return `caiu antes do dia ${pad(diaPagamento)}: o mês novo começa nesse dia. o que sobrou vai pras sobras guardadas, o cofre do mês novo passa a valer e no dia ${pad(diaPagamento)} não entra outro salário.`
+  if (plan.modo === 'corrige')
+    return `o salário deste mês já está lançado (${brl(plan.entry.valor)} em ${finDate(plan.entry.date, today)}): ele vai ser corrigido pra esse valor e data, sem duplicar.`
+  return 'entra em conta como o salário deste mês e vai pro saldo livre.'
+}
+
+const PlanHint = ({ children }: { children: ReactNode }) => (
+  <p className="border-l-4 border-black bg-rosa-claro px-2 py-1.5 text-[11px] leading-relaxed">{children}</p>
+)
+
+/** "o salário caiu": valor + dia. abre o mês novo (antes do dia), corrige o do mês ou só lança */
+function SalaryForm({ onDone }: { onDone: () => void }) {
+  const app = useApp()
+  const [valor, setValor] = useState(app.fin.renda > 0 ? moneyToInput(app.fin.renda) : '')
+  const [date, setDate] = useState(app.today)
+  const plan = salaryPlan(app.fin, date)
+  const save = () => {
+    const v = parseMoney(valor)
+    if (v <= 0) return app.log('[ !! ] informe quanto caiu')
+    app.commitFin(
+      receiveSalary(app.fin, v, date).fin,
+      plan.modo === 'abre' ? '[ ok ] salário lançado: o mês novo começou' : plan.modo === 'corrige' ? '[ ok ] salário do mês corrigido' : `[ ok ] +${brl(v)} de salário`,
+    )
+    onDone()
+  }
+  return (
+    <FormBox>
+      <div className="grid grid-cols-2 items-end gap-2">
+        <Labeled label="quanto caiu">
+          <MoneyField value={valor} onChange={setValor} onEnter={save} autoFocus />
+        </Labeled>
+        <Labeled label="em que dia">
+          <Field type="date" value={date} min={app.fin.cycleStart || undefined} max={app.today} onChange={(e) => setDate(e.target.value || app.today)} />
+        </Labeled>
+      </div>
+      <PlanHint>{salaryPlanText(plan, app.fin.diaPagamento, app.today)}</PlanHint>
+      <div className="flex gap-2">
+        <BlockBtn tone="neon" size="sm" onClick={save}>
+          [ salvar ]
+        </BlockBtn>
+        <TxtBtn onClick={onDone}>cancelar</TxtBtn>
+      </div>
+    </FormBox>
+  )
+}
 
 function IncomeCatPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
@@ -221,6 +278,107 @@ function IncomeHint({ valor, c }: { valor: number; c: FinanceCalc }) {
   return <p className="border-l-4 border-black bg-rosa-claro px-2 py-1.5 text-[11px] leading-relaxed">{msg}</p>
 }
 
+/* ---------------- virada do mês ---------------- */
+
+const NOT_YET_MSG = '[ ok ] o salário foi pra "a receber": toque em [ recebi ] quando cair'
+
+/** aviso do dia da virada: o que o app fez sozinho. o salário caiu mesmo? [ caiu ] / [ outro valor ] / [ ainda não caiu ] */
+function ViradaCard() {
+  const app = useApp()
+  const f = app.fin
+  const v = f.virada
+  const [editing, setEditing] = useState(false)
+  const [valor, setValor] = useState('')
+  if (!v || v.em !== f.cycleStart) return null
+  const sal = v.salario ? f.entries.find((e) => e.id === v.salario) : undefined
+  const close = () => app.setFin((x) => ({ ...x, virada: undefined }))
+  const saveValor = () => {
+    const n = parseMoney(valor)
+    if (n <= 0) return app.log('[ !! ] informe quanto caiu')
+    if (!sal) return close()
+    app.commitFin({ ...f, virada: undefined, entries: f.entries.map((e) => (e.id === sal.id ? { ...e, valor: n } : e)) }, `[ ok ] salário corrigido: ${brl(n)}`)
+  }
+  return (
+    <section className={CARD}>
+      <header className="flex min-h-[44px] items-center justify-between gap-2 border-b-[3px] border-black bg-verde px-4">
+        <h2 className="font-pixel text-xl leading-none">mês novo</h2>
+        <span className="text-xs font-bold">desde {finDate(v.em, app.today)}</span>
+      </header>
+      <div className="space-y-2 p-4 text-sm leading-snug">
+        {v.antes && <p>o salário tinha caído antes do dia, então o mês começou nele.</p>}
+        {sal && (
+          <p>
+            o salário de <b>{brl(sal.valor)}</b> entrou sozinho no extrato.
+          </p>
+        )}
+        <p>
+          {v.sobra > 0.005 ? (
+            <>
+              sobraram <b>{brl(v.sobra)}</b> do mês passado: foram pras sobras guardadas.
+            </>
+          ) : (
+            'o mês passado não deixou sobra.'
+          )}
+        </p>
+        {!sal ? (
+          <BlockBtn tone="neon" size="sm" onClick={close}>
+            [ ok ]
+          </BlockBtn>
+        ) : editing ? (
+          <FormBox>
+            <Labeled label="quanto caiu?">
+              <MoneyField value={valor} onChange={setValor} onEnter={saveValor} autoFocus />
+            </Labeled>
+            <div className="flex gap-2">
+              <BlockBtn tone="neon" size="sm" onClick={saveValor}>
+                [ salvar ]
+              </BlockBtn>
+              <TxtBtn onClick={() => setEditing(false)}>cancelar</TxtBtn>
+            </div>
+          </FormBox>
+        ) : (
+          <>
+            <p className="pt-1 text-xs font-bold">o salário caiu mesmo?</p>
+            <div className="flex flex-wrap gap-2">
+              <BlockBtn
+                tone="neon"
+                size="sm"
+                onClick={() => {
+                  close()
+                  app.log('[ ok ] salário confirmado')
+                }}
+              >
+                [ caiu ]
+              </BlockBtn>
+              <BlockBtn
+                size="sm"
+                onClick={() => {
+                  setValor(moneyToInput(sal.valor))
+                  setEditing(true)
+                }}
+              >
+                [ outro valor ]
+              </BlockBtn>
+              <BlockBtn size="sm" tone="salmao" onClick={() => app.commitFin(salaryNotYet(f, sal.id), NOT_YET_MSG)}>
+                [ ainda não caiu ]
+              </BlockBtn>
+            </div>
+            {/* caiu antes e já foi lançado de outro jeito (ajuste de saldo, pix...): o automático contaria 2x */}
+            <TxtBtn
+              className="-ml-1.5"
+              onClick={() =>
+                app.commitFin({ ...removeEntry(f, sal.id), virada: undefined }, '[ ok ] tirei o salário automático: ele já estava no saldo')
+              }
+            >
+              já tinha lançado / já estava no saldo
+            </TxtBtn>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
 /* ---------------- saldo ---------------- */
 
 function EqLine({ label, value, strong, children }: { label: string; value: number; strong?: boolean; children?: ReactNode }) {
@@ -234,10 +392,15 @@ function EqLine({ label, value, strong, children }: { label: string; value: numb
 }
 
 function SaldoCard({ c, onCofre }: { c: FinanceCalc; onCofre: () => void }) {
+  const app = useApp()
   const [adjusting, setAdjusting] = useState(false)
+  const [salOpen, setSalOpen] = useState(false)
   /** o livre nunca fica "devendo": o que passar dele sai das sobras guardadas e, depois, do dinheiro do cofre */
   const over = round2(Math.max(0, -c.livre))
   const usouSobras = round2(over - c.falta)
+  // nos 10 dias antes do pagamento: dá pra avisar que o salário já caiu (fim de semana, feriado, adiantamento...)
+  const diasPag = daysFromTo(app.today, c.end)
+  const janelaSalario = app.fin.renda > 0 && app.today >= salaryWindowStart(c.end) && app.today < c.end
   return (
     <section className={`${CARD_FRAME} ${over > 0.005 ? 'bg-salmao' : 'bg-verde'}`}>
       <WithHelp
@@ -277,6 +440,22 @@ function SaldoCard({ c, onCofre }: { c: FinanceCalc; onCofre: () => void }) {
         {c.guardado > 0.005 && <EqLine label="− sobras guardadas" value={c.guardado} />}
         <EqLine label="= saldo livre" value={Math.max(0, c.livre)} strong />
       </div>
+      {janelaSalario && (
+        <div className="border-t-[3px] border-black bg-white px-4 py-2 text-xs">
+          {salOpen ? (
+            <SalaryForm onDone={() => setSalOpen(false)} />
+          ) : (
+            <div className="flex min-h-[36px] items-center justify-between gap-2">
+              <span>
+                pagamento <b>{diasPag === 1 ? 'amanhã' : `em ${diasPag} dias`}</b> ({finDate(c.end, app.today)})
+              </span>
+              <TxtBtn active onClick={() => setSalOpen(true)}>
+                o salário já caiu
+              </TxtBtn>
+            </div>
+          )}
+        </div>
+      )}
       {c.falta > 0.005 ? (
         <WithHelp
           className="border-t-[3px] border-black bg-white p-4 text-xs leading-relaxed"
@@ -347,6 +526,20 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
   )
 }
 
+/** o gasto que está sendo registrado parece uma conta do cofre ou uma compra do mês ainda em aberto? */
+function matchCofre(desc: string, c: FinanceCalc): { bill?: Bill; purchase?: Purchase } | null {
+  const d = norm(desc)
+  if (d.length < 3) return null
+  const hit = (nome: string) => {
+    const n = norm(nome)
+    return n.length >= 3 && (d.includes(n) || n.includes(d))
+  }
+  const bill = c.billsDue.find((b) => hit(b.nome))
+  if (bill) return { bill }
+  const p = c.purchases.find((x) => !x.bought && !x.antes && hit(x.p.nome))
+  return p ? { purchase: p.p } : null
+}
+
 function LancarCard({ c }: { c: FinanceCalc }) {
   const app = useApp()
   const [kind, setKind] = useState<'gasto' | 'entrada'>('gasto')
@@ -363,25 +556,58 @@ function LancarCard({ c }: { c: FinanceCalc }) {
   const last = lastId ? (app.fin.entries.find((e) => e.id === lastId) ?? null) : null
   const v = parseMoney(valor)
 
-  const add = () => {
-    if (v <= 0) return app.log('[ !! ] informe o valor')
-    if (kind === 'entrada' && !desc.trim()) return app.log('[ !! ] diga de onde veio')
-    const d = when === 'outro' && date ? date : app.today
-    const id = uid()
-    if (kind === 'gasto') {
-      const categoria = norm(cat) || 'outros'
-      app.setFin((f) => addEntry(f, { id, kind: 'gasto', date: d, desc: desc.trim() || categoria, categoria, valor: v }))
-      app.log(`[ ok ] -${brl(v)} em ${categoria}`)
-    } else {
-      const categoria = norm(catIn) || 'extra'
-      app.setFin((f) => addEntry(f, { id, kind: 'entrada', date: d, desc: desc.trim(), categoria, valor: v }))
-      app.log(`[ ok ] +${brl(v)} em conta`)
-    }
-    setLastId(id)
+  const isSal = kind === 'entrada' && norm(catIn) === 'salário'
+  const dia = when === 'outro' && date ? date : app.today
+  // é uma conta do cofre / compra do mês? como gasto solto ela continuaria no cofre (o dinheiro contaria 2x)
+  const match = kind === 'gasto' ? matchCofre(desc, c) : null
+
+  const reset = () => {
     setEditingLast(false)
     setDesc('')
     setValor('')
     setWhen('hoje')
+  }
+
+  // todo lançamento dá pra desfazer pelo aviso (e corrigir na caixinha "lançado" logo abaixo)
+  const add = () => {
+    if (v <= 0) return app.log('[ !! ] informe o valor')
+    if (kind === 'entrada' && !isSal && !desc.trim()) return app.log('[ !! ] diga de onde veio')
+    const d = dia
+    let id = uid()
+    if (kind === 'gasto') {
+      const categoria = norm(cat) || 'outros'
+      app.commitFin(addEntry(app.fin, { id, kind: 'gasto', date: d, desc: desc.trim() || categoria, categoria, valor: v }), `[ ok ] -${brl(v)} em ${categoria}`)
+    } else if (isSal) {
+      // salário: abre o mês novo se caiu antes do dia, ou corrige o que já entrou (nunca duplica)
+      const r = receiveSalary(app.fin, v, d, desc, id)
+      const plan = salaryPlan(app.fin, d)
+      id = r.id
+      app.commitFin(
+        r.fin,
+        plan.modo === 'abre' ? '[ ok ] salário lançado: o mês novo começou' : plan.modo === 'corrige' ? '[ ok ] salário do mês corrigido' : `[ ok ] +${brl(v)} de salário`,
+      )
+    } else {
+      const categoria = norm(catIn) || 'extra'
+      app.commitFin(addEntry(app.fin, { id, kind: 'entrada', date: d, desc: desc.trim(), categoria, valor: v }), `[ ok ] +${brl(v)} em conta`)
+    }
+    setLastId(id)
+    reset()
+  }
+
+  const payMatched = (b: Bill) => {
+    const valor = v > 0 ? v : b.valor
+    app.commitFin(payBill(app.fin, b.id, valor, dia), `[ ok ] ${billLabel(b)} paga: -${brl(valor)} (saiu do cofre)`)
+    setLastId(null)
+    reset()
+  }
+  const buyMatched = (p: Purchase) => {
+    const valor = v > 0 ? v : p.valor
+    app.commitFin(
+      addEntry(app.fin, { kind: 'gasto', date: dia, desc: p.nome, categoria: 'compras do mês', valor, origem: { tipo: 'compra', id: p.id } }),
+      `[ ok ] ${p.nome} comprado: -${brl(valor)} (saiu do cofre)`,
+    )
+    setLastId(null)
+    reset()
   }
 
   return (
@@ -398,8 +624,12 @@ function LancarCard({ c }: { c: FinanceCalc }) {
         />
         {/* entrada: campos um embaixo do outro, p/ a dica de exemplos caber inteira */}
         <div className={kind === 'gasto' ? 'grid grid-cols-[1fr_130px] gap-2' : 'space-y-3'}>
-          <Labeled label={kind === 'gasto' ? 'o que foi' : 'de onde veio'}>
-            <Field value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={kind === 'gasto' ? 'ex: pão' : 'ex: pix da tia, reembolso, venda'} />
+          <Labeled label={kind === 'gasto' ? 'o que foi' : isSal ? 'descrição (opcional)' : 'de onde veio'}>
+            <Field
+              value={desc}
+              onChange={(e) => setDesc(e.target.value)}
+              placeholder={kind === 'gasto' ? 'ex: pão' : isSal ? 'ex: salário de dezembro' : 'ex: pix da tia, reembolso, venda'}
+            />
           </Labeled>
           <Labeled label="valor">
             <MoneyField value={valor} onChange={setValor} onEnter={add} />
@@ -428,8 +658,37 @@ function LancarCard({ c }: { c: FinanceCalc }) {
             <Field type="date" className="mt-2" value={date} min={app.fin.inicio || undefined} max={app.today} onChange={(e) => setDate(e.target.value)} aria-label="data" />
           )}
         </Labeled>
+        {match?.bill && (
+          <div className="border-2 border-black bg-salmao p-2 text-[11px] leading-relaxed">
+            <p>
+              é a conta <b>{billLabel(match.bill)}</b> do cofre (vence {finDate(match.bill.vence, app.today)})? registrada como gasto solto, ela continua
+              separada no cofre e o dinheiro conta 2x.
+            </p>
+            <BlockBtn size="sm" tone="neon" className="mt-1.5" onClick={() => match.bill && payMatched(match.bill)}>
+              [ pagar a conta: {brl(v > 0 ? v : match.bill.valor)} ]
+            </BlockBtn>
+          </div>
+        )}
+        {match?.purchase && (
+          <div className="border-2 border-black bg-salmao p-2 text-[11px] leading-relaxed">
+            <p>
+              é a compra do mês <b>{match.purchase.nome}</b>? registrada como gasto solto, o preço dela continua separado no cofre.
+            </p>
+            <BlockBtn size="sm" tone="neon" className="mt-1.5" onClick={() => match.purchase && buyMatched(match.purchase)}>
+              [ marcar comprei: {brl(v > 0 ? v : match.purchase.valor)} ]
+            </BlockBtn>
+          </div>
+        )}
         {/* de onde sai / pra onde vai: aparece só depois de digitar o valor */}
-        {v > 0 && (kind === 'gasto' ? <SourceHint cat={cat} valor={v} c={c} /> : <IncomeHint valor={v} c={c} />)}
+        {v > 0 &&
+          !match &&
+          (kind === 'gasto' ? (
+            <SourceHint cat={cat} valor={v} c={c} />
+          ) : isSal ? (
+            <PlanHint>{salaryPlanText(salaryPlan(app.fin, dia), app.fin.diaPagamento, app.today)}</PlanHint>
+          ) : (
+            <IncomeHint valor={v} c={c} />
+          ))}
         <BlockBtn tone="neon" className="w-full" onClick={add}>
           {kind === 'gasto' ? '[ registrar gasto ]' : '[ registrar o que recebi ]'}
         </BlockBtn>
@@ -450,8 +709,7 @@ function LancarCard({ c }: { c: FinanceCalc }) {
                 <TxtBtn
                   danger
                   onClick={() => {
-                    app.setFin((f) => removeEntry(f, last.id))
-                    app.log('[ ok ] lançamento desfeito')
+                    app.commitFin(removeEntry(app.fin, last.id), '[ ok ] lançamento desfeito')
                     setLastId(null)
                   }}
                 >
@@ -519,7 +777,13 @@ function Sugestoes({ c }: { c: FinanceCalc }) {
             >
               [ criar limite ]
             </BlockBtn>
-            <BlockBtn size="sm" onClick={() => app.setFin((x) => ({ ...x, dismissed: [...x.dismissed, cat] }))}>
+            <BlockBtn
+              size="sm"
+              onClick={() => {
+                app.setFin((x) => ({ ...x, dismissed: [...x.dismissed, cat] }))
+                app.log(`[ ok ] sem limite pra ${cat} (a sugestão volta no mês que vem)`)
+              }}
+            >
               [ agora não ]
             </BlockBtn>
           </div>
@@ -542,6 +806,7 @@ function ReceivableForm({ r, onDone }: { r?: Receivable; onDone: () => void }) {
       ...f,
       receivables: r ? f.receivables.map((x) => (x.id === r.id ? { ...x, desc: desc.trim(), valor: v } : x)) : [...f.receivables, { id: uid(), desc: desc.trim(), valor: v }],
     }))
+    app.log(r ? '[ ok ] a receber atualizado' : `[ ok ] ${brl(v)} a receber: entra no saldo quando você tocar em [ recebi ]`)
     onDone()
   }
   return (
@@ -559,7 +824,9 @@ function ReceivableForm({ r, onDone }: { r?: Receivable; onDone: () => void }) {
         {r && <TxtBtn onClick={onDone}>cancelar</TxtBtn>}
         {r && (
           <span className="ml-auto">
-            <ConfirmDelete onConfirm={() => app.setFin((f) => ({ ...f, receivables: f.receivables.filter((x) => x.id !== r.id) }))} />
+            <ConfirmDelete
+              onConfirm={() => app.commitFin({ ...app.fin, receivables: app.fin.receivables.filter((x) => x.id !== r.id) }, `[ ok ] "${r.desc}" saiu de a receber`)}
+            />
           </span>
         )}
       </div>
@@ -571,6 +838,8 @@ function ReceivableRow({ r }: { r: Receivable }) {
   const app = useApp()
   const [mode, setMode] = useState<'view' | 'receive' | 'edit'>('view')
   const [v, setV] = useState('')
+  /** recebeu menos: o resto continua a receber (se ainda vem) */
+  const [restoVem, setRestoVem] = useState(true)
   if (mode === 'edit') {
     return (
       <FormBox>
@@ -578,23 +847,30 @@ function ReceivableRow({ r }: { r: Receivable }) {
       </FormBox>
     )
   }
+  const typed = parseMoney(v)
+  const resto = round2(r.valor - typed)
   const receive = () => {
     const valor = parseMoney(v)
     if (valor <= 0) return app.log('[ !! ] informe o valor recebido')
-    app.setFin((f) => receiveMoney(f, r.id, valor, app.today))
-    app.log(`[ ok ] +${brl(valor)} em conta`)
+    const fica = restoVem && resto > 0.005
+    app.commitFin(
+      receiveMoney(app.fin, r.id, valor, app.today, restoVem),
+      `[ ok ] +${brl(valor)} em conta${r.salario ? ' (salário do mês)' : ''}${fica ? ` · ${brl(resto)} continuam a receber` : ''}`,
+    )
   }
   return (
     <div className="border-b border-dashed border-black/40 last:border-b-0">
       <div className="flex min-h-[46px] items-center gap-2 text-sm">
-        <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 truncate text-left text-gray-700">
-          {r.desc}
+        <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 py-1 text-left text-gray-700">
+          <span className="block truncate">{r.desc}</span>
+          {r.salario && <span className="mt-0.5 inline-block bg-verde px-1 text-[11px] font-bold text-black">salário que ainda não caiu</span>}
         </button>
         <b className="text-gray-700">{brl(r.valor)}</b>
         {mode === 'view' && (
           <TxtBtn
             onClick={() => {
               setV(moneyToInput(r.valor))
+              setRestoVem(true)
               setMode('receive')
             }}
           >
@@ -607,6 +883,11 @@ function ReceivableRow({ r }: { r: Receivable }) {
           <Labeled label="quanto recebeu?">
             <MoneyField value={v} onChange={setV} onEnter={receive} autoFocus />
           </Labeled>
+          {typed > 0 && resto > 0.005 && (
+            <OptToggle on={restoVem} onChange={setRestoVem}>
+              o resto ({brl(resto)}) ainda vem: continua em a receber
+            </OptToggle>
+          )}
           <div className="flex gap-2">
             <BlockBtn tone="neon" size="sm" onClick={receive}>
               [ confirmar ]
@@ -635,8 +916,8 @@ function AReceber({ c }: { c: FinanceCalc }) {
       <div className="p-4">
         {help && (
           <HelpBox className="mb-3">
-            dinheiro que ainda vai entrar (freela, alguém te devendo). não conta no saldo até você tocar em [ recebi ]: aí vira uma entrada e vai pro saldo
-            livre.
+            dinheiro que ainda vai entrar (freela, alguém te devendo, o salário que atrasou). não conta no saldo até você tocar em [ recebi ]: aí vira uma
+            entrada e vai pro saldo livre. recebeu só uma parte? o resto pode continuar aqui.
           </HelpBox>
         )}
         {list.length === 0 && <p className="py-1 text-xs text-gray-400">// nada a receber</p>}
@@ -651,34 +932,98 @@ function AReceber({ c }: { c: FinanceCalc }) {
 
 /* ---------------- sobras ---------------- */
 
+/** "29/10 a 28/11" (as sobras antigas só sabem o mês: "out/2026") */
+const leftoverLabel = (l: Leftover, today: string) => (l.de && l.ate ? `${finDate(l.de, today)} a ${finDate(l.ate, today)}` : l.ciclo)
+
+/** uma sobra: resgatar / desfazer, e tocar no nome pra mudar o valor ou apagar */
+function LeftoverRow({ l }: { l: Leftover }) {
+  const app = useApp()
+  const label = leftoverLabel(l, app.today)
+  const [edit, setEdit] = useState(false)
+  const [v, setV] = useState(moneyToInput(l.valor))
+  const patch = (p: Partial<Leftover>) => app.setFin((x) => ({ ...x, leftovers: x.leftovers.map((y) => (y.id === l.id ? { ...y, ...p } : y)) }))
+  const save = () => {
+    const n = parseMoney(v)
+    if (n <= 0) return app.log('[ !! ] informe o valor (pra tirar a sobra, use apagar)')
+    patch({ valor: n })
+    app.log('[ ok ] sobra atualizada')
+    setEdit(false)
+  }
+  if (edit) {
+    return (
+      <FormBox>
+        <Labeled label={`sobra do mês ${label}`}>
+          <MoneyField value={v} onChange={setV} onEnter={save} autoFocus />
+        </Labeled>
+        <div className="flex flex-wrap items-center gap-2">
+          <BlockBtn tone="neon" size="sm" onClick={save}>
+            [ salvar ]
+          </BlockBtn>
+          <TxtBtn onClick={() => setEdit(false)}>cancelar</TxtBtn>
+          <span className="ml-auto">
+            <ConfirmDelete
+              label="apagar"
+              onConfirm={() =>
+                app.commitFin({ ...app.fin, leftovers: app.fin.leftovers.filter((y) => y.id !== l.id) }, `[ ok ] sobra apagada: ${brl(l.valor)} voltaram pro saldo livre`)
+              }
+            />
+          </span>
+        </div>
+      </FormBox>
+    )
+  }
+  return (
+    <Row>
+      <button
+        type="button"
+        onClick={() => {
+          setV(moneyToInput(l.valor))
+          setEdit(true)
+        }}
+        className="min-w-0 flex-1 truncate text-left"
+        aria-label={`sobra do mês ${label}: editar`}
+      >
+        {label}
+      </button>
+      <b className={l.resgatado ? 'text-gray-400 line-through' : ''}>{brl(l.valor)}</b>
+      {l.resgatado ? (
+        <TxtBtn
+          onClick={() => {
+            patch({ resgatado: false })
+            app.log('[ ok ] a sobra voltou a ficar guardada')
+          }}
+        >
+          desfazer
+        </TxtBtn>
+      ) : (
+        <TxtBtn
+          active
+          onClick={() => {
+            patch({ resgatado: true })
+            app.log(`[ ok ] ${brl(l.valor)} voltaram pro saldo livre`)
+          }}
+        >
+          resgatar
+        </TxtBtn>
+      )}
+    </Row>
+  )
+}
+
 function Sobras({ c }: { c: FinanceCalc }) {
   const app = useApp()
   const list = app.fin.leftovers
+  // todas as guardadas aparecem; das já resgatadas, só as 6 mais recentes
+  const shown = [...list.filter((l) => !l.resgatado), ...list.filter((l) => l.resgatado).slice(0, 6)]
   return (
     <PixelCard
       title="sobras guardadas"
       action={<b className="text-sm">{brl(c.guardado)}</b>}
-      help="no dia do pagamento, o saldo livre que sobrou do mês vem pra cá. o dinheiro continua na conta, mas fica fora do saldo livre do mês novo. [ resgatar ] devolve pro saldo livre."
+      help="no dia do pagamento, o saldo livre que sobrou do mês vem pra cá. o dinheiro continua na conta, mas fica fora do saldo livre do mês novo. [ resgatar ] devolve pro saldo livre. toque numa sobra pra mudar o valor ou apagar."
     >
       {list.length === 0 && <p className="py-1 text-xs text-gray-400">// nenhuma sobra ainda</p>}
-      {list.slice(0, 12).map((l) => (
-        <Row key={l.id}>
-          <span className="min-w-0 flex-1">sobra de {l.ciclo}</span>
-          <b className={l.resgatado ? 'text-gray-400 line-through' : ''}>{brl(l.valor)}</b>
-          {l.resgatado ? (
-            <span className="text-[11px] text-gray-500">resgatada</span>
-          ) : (
-            <TxtBtn
-              active
-              onClick={() => {
-                app.setFin((x) => ({ ...x, leftovers: x.leftovers.map((y) => (y.id === l.id ? { ...y, resgatado: true } : y)) }))
-                app.log(`[ ok ] ${brl(l.valor)} voltaram pro saldo livre`)
-              }}
-            >
-              resgatar
-            </TxtBtn>
-          )}
-        </Row>
+      {shown.map((l) => (
+        <LeftoverRow key={l.id} l={l} />
       ))}
     </PixelCard>
   )
@@ -710,7 +1055,8 @@ function BillForm({ bill, c, onDone }: { bill?: Bill; c: FinanceCalc; onDone: ()
       nome: nome.trim(),
       valor: v,
       vence,
-      dia: parseKey(vence).getDate(),
+      // mesma data de antes: mantém o dia preferido (uma conta do dia 31 não vira "dia 30" por causa de novembro)
+      dia: bill && vence === bill.vence ? bill.dia : parseKey(vence).getDate(),
       repete,
       parcelas: repete === 'parcelada' ? n : 0,
       parcelaAtual: repete === 'parcelada' ? Math.min(n, Math.max(1, Math.round(Number(atual)) || 1)) : 1,
@@ -767,12 +1113,7 @@ function BillForm({ bill, c, onDone }: { bill?: Bill; c: FinanceCalc; onDone: ()
         {bill && <TxtBtn onClick={onDone}>cancelar</TxtBtn>}
         {bill && (
           <span className="ml-auto">
-            <ConfirmDelete
-              onConfirm={() => {
-                app.setFin((f) => ({ ...f, bills: f.bills.filter((x) => x.id !== bill.id) }))
-                app.log('[ ok ] conta excluída')
-              }}
-            />
+            <ConfirmDelete onConfirm={() => app.commitFin({ ...app.fin, bills: app.fin.bills.filter((x) => x.id !== bill.id) }, `[ ok ] conta ${bill.nome} excluída`)} />
           </span>
         )}
       </div>
@@ -799,15 +1140,13 @@ function BillRow({ b, c, later }: { b: Bill; c: FinanceCalc; later?: boolean }) 
   const next = advanceBill(b)
   const pay = () => {
     if (antes) {
-      app.setFin((f) => payBill(f, b.id, b.valor, app.today, false))
-      app.log(`[ ok ] ${billLabel(b)} marcada como paga (sem lançar gasto)`)
+      app.commitFin(payBill(app.fin, b.id, b.valor, app.today, false), `[ ok ] ${billLabel(b)} marcada como paga (sem lançar gasto)`)
       setMode('view')
       return
     }
     const valor = parseMoney(v)
     if (valor <= 0) return app.log('[ !! ] informe quanto pagou')
-    app.setFin((f) => payBill(f, b.id, valor, app.today))
-    app.log(`[ ok ] ${billLabel(b)} paga: -${brl(valor)}`)
+    app.commitFin(payBill(app.fin, b.id, valor, app.today), `[ ok ] ${billLabel(b)} paga: -${brl(valor)}`)
     setMode('view')
   }
   return (
@@ -874,14 +1213,7 @@ function PaidRow({ e }: { e: Entry }) {
       </span>
       <b className="text-gray-600">{brl(e.valor)}</b>
       {canUndoPayment(app.fin, e) && (
-        <TxtBtn
-          onClick={() => {
-            app.setFin((f) => removeEntry(f, e.id))
-            app.log('[ ok ] pagamento desfeito: a conta voltou pro cofre')
-          }}
-        >
-          desfazer
-        </TxtBtn>
+        <TxtBtn onClick={() => app.commitFin(removeEntry(app.fin, e.id), '[ ok ] pagamento desfeito: a conta voltou pro cofre')}>desfazer</TxtBtn>
       )}
     </Row>
   )
@@ -900,6 +1232,7 @@ function LimitForm({ limit, onDone }: { limit?: Limit; onDone: () => void }) {
     const n = norm(nome)
     const a = parseMoney(antes)
     if (!n || v <= 0) return app.log('[ !! ] preencha categoria e valor')
+    if (app.fin.limits.some((x) => x.id !== limit?.id && norm(x.nome) === n)) return app.log(`[ !! ] já existe um limite pra ${n}: toque nele pra mudar`)
     app.setFin((f) => {
       const jaGasto = a > 0 ? { ciclo: f.cycleStart, valor: a } : undefined
       if (!limit) return { ...f, limits: [...f.limits, { id: uid(), nome: n, valor: v, antes: jaGasto }] }
@@ -934,10 +1267,7 @@ function LimitForm({ limit, onDone }: { limit?: Limit; onDone: () => void }) {
         {limit && (
           <span className="ml-auto">
             <ConfirmDelete
-              onConfirm={() => {
-                app.setFin((f) => ({ ...f, limits: f.limits.filter((x) => x.id !== limit.id) }))
-                app.log('[ ok ] limite excluído')
-              }}
+              onConfirm={() => app.commitFin({ ...app.fin, limits: app.fin.limits.filter((x) => x.id !== limit.id) }, `[ ok ] limite de ${limit.nome} excluído`)}
             />
           </span>
         )}
@@ -954,8 +1284,7 @@ function QuickSpend({ cat, onDone }: { cat: string; onDone: () => void }) {
   const add = () => {
     const v = parseMoney(valor)
     if (v <= 0) return app.log('[ !! ] informe o valor')
-    app.setFin((f) => addEntry(f, { kind: 'gasto', date: app.today, desc: desc.trim() || cat, categoria: norm(cat), valor: v }))
-    app.log(`[ ok ] -${brl(v)} em ${cat}`)
+    app.commitFin(addEntry(app.fin, { kind: 'gasto', date: app.today, desc: desc.trim() || cat, categoria: norm(cat), valor: v }), `[ ok ] -${brl(v)} em ${cat}`)
     onDone()
   }
   return (
@@ -1045,6 +1374,7 @@ function PurchaseForm({ p, onDone }: { p?: Purchase; onDone: () => void }) {
       ...f,
       purchases: p ? f.purchases.map((x) => (x.id === p.id ? { ...x, nome: nome.trim(), valor: v } : x)) : [...f.purchases, { id: uid(), nome: nome.trim(), valor: v }],
     }))
+    app.log(p ? '[ ok ] compra do mês atualizada' : `[ ok ] ${brl(v)} separados no cofre pra ${nome.trim()}`)
     onDone()
   }
   return (
@@ -1062,7 +1392,7 @@ function PurchaseForm({ p, onDone }: { p?: Purchase; onDone: () => void }) {
         {p && <TxtBtn onClick={onDone}>cancelar</TxtBtn>}
         {p && (
           <span className="ml-auto">
-            <ConfirmDelete onConfirm={() => app.setFin((f) => ({ ...f, purchases: f.purchases.filter((x) => x.id !== p.id) }))} />
+            <ConfirmDelete onConfirm={() => app.commitFin({ ...app.fin, purchases: app.fin.purchases.filter((x) => x.id !== p.id) }, `[ ok ] ${p.nome} saiu das compras do mês`)} />
           </span>
         )}
       </div>
@@ -1094,9 +1424,11 @@ function PurchaseRow({ x, c }: { x: PurchaseCalc; c: FinanceCalc }) {
     }
     const valor = parseMoney(v)
     if (valor <= 0) return app.log('[ !! ] informe quanto custou')
-    app.setFin((f) => addEntry(f, { kind: 'gasto', date: app.today, desc: p.nome, categoria: 'compras do mês', valor, origem: { tipo: 'compra', id: p.id } }))
     const d = round2(p.valor - valor)
-    app.log(d > 0.005 ? `[ ok ] ${brl(d)} voltaram pro saldo livre` : d < -0.005 ? `[ ok ] ${brl(-d)} a mais saíram do saldo livre` : `[ ok ] ${p.nome} comprado`)
+    app.commitFin(
+      addEntry(app.fin, { kind: 'gasto', date: app.today, desc: p.nome, categoria: 'compras do mês', valor, origem: { tipo: 'compra', id: p.id } }),
+      d > 0.005 ? `[ ok ] ${brl(d)} voltaram pro saldo livre` : d < -0.005 ? `[ ok ] ${brl(-d)} a mais saíram do saldo livre` : `[ ok ] ${p.nome} comprado`,
+    )
     setMode('view')
   }
   const done = !!bought || antes
@@ -1118,9 +1450,11 @@ function PurchaseRow({ x, c }: { x: PurchaseCalc; c: FinanceCalc }) {
         {done ? (
           <TxtBtn
             onClick={() => {
-              if (bought) app.setFin((f) => removeEntry(f, bought.id))
-              else setAntes(undefined)
-              app.log(`[ ok ] ${p.nome} voltou pro cofre`)
+              if (bought) app.commitFin(removeEntry(app.fin, bought.id), `[ ok ] ${p.nome} voltou pro cofre`)
+              else {
+                setAntes(undefined)
+                app.log(`[ ok ] ${p.nome} voltou pro cofre`)
+              }
             }}
           >
             desfazer
@@ -1308,24 +1642,30 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
   const [valor, setValor] = useState(moneyToInput(e.valor))
   const [cat, setCat] = useState(e.categoria)
   const [date, setDate] = useState(e.date)
-  /** categoria escolhida à mão só nos lançamentos comuns (conta paga, compra do mês, salário e ajuste têm a deles) */
+  /** categoria escolhida à mão (e gasto <-> entrada) só nos lançamentos comuns (conta paga, compra do mês, salário e ajuste têm a deles) */
   const free = !e.origem
-  const catVazia = e.kind === 'gasto' ? 'outros' : 'extra'
+  const [kind, setKind] = useState(e.kind)
+  const catVazia = kind === 'gasto' ? 'outros' : 'extra'
   const save = () => {
     const v = parseMoney(valor)
     if (v <= 0) return app.log('[ !! ] informe o valor')
     if (!date) return app.log('[ !! ] escolha a data')
-    app.setFin((f) => ({
-      ...f,
-      entries: f.entries.map((x) => (x.id === e.id ? { ...x, desc: desc.trim() || x.desc, valor: v, date, categoria: free ? norm(cat) || catVazia : x.categoria } : x)),
-    }))
-    app.log('[ ok ] lançamento atualizado')
+    const patch = { desc: desc.trim() || e.desc, valor: v, date, ...(free ? { kind, categoria: norm(cat) || catVazia } : {}) }
+    app.commitFin({ ...app.fin, entries: app.fin.entries.map((x) => (x.id === e.id ? { ...x, ...patch } : x)) }, '[ ok ] lançamento atualizado')
     onDone()
   }
   const del = () => {
     const undo = canUndoPayment(app.fin, e)
-    app.setFin((f) => removeEntry(f, e.id))
-    app.log(undo ? '[ ok ] apagado: a conta voltou pro cofre' : e.origem?.tipo === 'compra' ? '[ ok ] apagado: a compra voltou pro cofre' : '[ ok ] lançamento apagado')
+    app.commitFin(
+      removeEntry(app.fin, e.id),
+      undo
+        ? '[ ok ] apagado: a conta voltou pro cofre'
+        : e.origem?.tipo === 'compra'
+          ? '[ ok ] apagado: a compra voltou pro cofre'
+          : e.origem?.tipo === 'salario' && e.origem.item
+            ? '[ ok ] apagado: o salário voltou pra a receber'
+            : '[ ok ] lançamento apagado',
+    )
   }
   const note =
     e.origem?.tipo === 'conta'
@@ -1335,11 +1675,32 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
         : e.origem?.tipo === 'ajuste'
           ? 'ajuste de saldo: mexe direto no "em conta".'
           : e.origem?.tipo === 'salario'
-            ? 'salário automático: se caiu outro valor ou em outro dia, edite aqui; se não caiu, apague.'
-            : null
+            ? e.origem.reabre
+              ? 'salário que caiu antes do dia e abriu o mês novo: dá pra corrigir valor e data; apagar volta pro mês anterior.'
+              : e.origem.item
+                ? 'salário que atrasou (veio de "a receber"): apagar devolve ele pra lista de a receber.'
+                : 'salário: se caiu outro valor ou em outro dia, corrija aqui; se não caiu, apague (ou use [ não caiu ] no mês financeiro, que deixa ele em "a receber").'
+            : e.origem?.tipo === 'receber'
+              ? 'veio de "a receber": apagar devolve ele pra lista de a receber.'
+              : null
   return (
     <FormBox>
-      {note ? (
+      {free ? (
+        <Segmented
+          flat
+          options={[
+            { id: 'gasto', label: '- gasto' },
+            { id: 'entrada', label: '+ entrada' },
+          ]}
+          value={kind}
+          onChange={(k) => {
+            setKind(k)
+            // a categoria de um lado não serve pro outro
+            if (k !== e.kind) setCat('')
+            else setCat(e.categoria)
+          }}
+        />
+      ) : note ? (
         <WithHelp help={note}>
           <p className="text-xs font-bold">editar {e.kind === 'gasto' ? 'gasto' : 'entrada'}</p>
         </WithHelp>
@@ -1354,12 +1715,12 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
           <MoneyField value={valor} onChange={setValor} onEnter={save} />
         </Labeled>
       </div>
-      {free && e.kind === 'gasto' && (
+      {free && kind === 'gasto' && (
         <Labeled label="categoria" help={HELP_CATEGORIA}>
           <CatPicker value={cat} onChange={setCat} />
         </Labeled>
       )}
-      {free && e.kind === 'entrada' && (
+      {free && kind === 'entrada' && (
         <Labeled label="tipo (opcional)" help={HELP_TIPO}>
           <IncomeCatPicker value={cat} onChange={setCat} />
         </Labeled>
@@ -1418,7 +1779,8 @@ function Extrato({ c }: { c: FinanceCalc }) {
     for (let i = 0; i < back; i++) s = prevCycleStart(s, f.diaPagamento)
     return s
   }, [back, c.start, f.diaPagamento])
-  const end = cycleEnd(start, f.diaPagamento)
+  // o mês anterior termina onde o atual começou (se o salário caiu antes, o atual começou antes do dia)
+  const end = back === 0 ? c.end : back === 1 ? c.start : cycleEnd(start, f.diaPagamento)
   const first = useMemo(() => f.entries.reduce((m, e) => (e.date < m ? e.date : m), f.inicio || c.start), [f.entries, f.inicio, c.start])
   /** saldo no fim de cada dia, como no app do banco: soma de tudo que entrou e saiu até aquele dia */
   const saldoDia = useMemo(() => {
@@ -1517,13 +1879,21 @@ function Setup() {
   const app = useApp()
   const [saldo, setSaldo] = useState('')
   const [neg, setNeg] = useState(false)
-  const [dia, setDia] = useState(String(app.fin.diaPagamento || 5))
+  // sem dia sugerido: um "5" que ninguém mudou deixaria o mês inteiro errado
+  const [dia, setDia] = useState('')
   const [renda, setRenda] = useState(moneyToInput(app.fin.renda))
+  /** começando nos dias antes do pagamento: o salário já caiu? (aí ele já está no saldo e não pode entrar de novo no dia) */
+  const [jaCaiu, setJaCaiu] = useState(false)
+  const d = Math.round(Number(dia))
+  const diaOk = !!dia.trim() && d >= 1 && d <= 31
+  const payday = diaOk ? dueOnOrAfter(app.today, d) : ''
+  const naJanela = diaOk && payday > app.today && app.today >= salaryWindowStart(payday)
   const start = () => {
-    const d = Math.round(Number(dia))
-    if (!(d >= 1 && d <= 31)) return app.log('[ !! ] o dia do pagamento vai de 1 a 31')
+    if (!diaOk) return app.log('[ !! ] diga em que dia o dinheiro cai (1 a 31)')
     if (!saldo.trim()) return app.log('[ !! ] diga quanto tem na conta (pode ser 0)')
-    app.setFin((f) => setupFinance(f, { saldo: parseMoney(saldo) * (neg ? -1 : 1), dia: d, renda: parseMoney(renda), today: app.today }))
+    app.setFin((f) =>
+      setupFinance(f, { saldo: parseMoney(saldo) * (neg ? -1 : 1), dia: d, renda: parseMoney(renda), today: app.today, jaCaiu: naJanela && jaCaiu }),
+    )
     app.log('[ ok ] finanças prontas')
   }
   return (
@@ -1544,8 +1914,13 @@ function Setup() {
         </Labeled>
         <NegToggle on={neg} onChange={setNeg} />
         <Labeled label="2. em que dia o dinheiro cai?">
-          <Field type="number" min={1} max={31} value={dia} onChange={(e) => setDia(e.target.value)} className="w-24" />
+          <Field type="number" inputMode="numeric" min={1} max={31} value={dia} onChange={(e) => setDia(e.target.value)} placeholder="ex: 5" className="w-24" />
         </Labeled>
+        {naJanela && (
+          <OptToggle on={jaCaiu} onChange={setJaCaiu}>
+            o pagamento do dia {finDate(payday, app.today)} já caiu (adiantado) e já está nesse saldo
+          </OptToggle>
+        )}
         <Labeled
           label="3. quanto você recebe por mês? (opcional)"
           help="entra sozinho todo mês nesse dia e banca o cofre do mês. se vier diferente, é só editar no extrato. deixe vazio se a renda varia."
@@ -1560,18 +1935,68 @@ function Setup() {
   )
 }
 
+/** salário deste mês: mostra o que entrou (com [ corrigir ]) ou deixa lançar (atrasou, foi apagado, renda variável) */
+function SalaryLine({ c }: { c: FinanceCalc }) {
+  const app = useApp()
+  const f = app.fin
+  const [mode, setMode] = useState<'view' | 'edit' | 'lancar'>('view')
+  const sal = f.entries.find((e) => e.origem?.tipo === 'salario' && e.date >= c.start && e.date < c.end) ?? null
+  const pendente = f.receivables.find((r) => r.salario)
+  if (mode === 'edit' && sal) return <EntryEditor e={sal} onDone={() => setMode('view')} />
+  if (mode === 'lancar') return <SalaryForm onDone={() => setMode('view')} />
+  // salário que não abriu o mês antes do dia: dá pra dizer que ainda não caiu (o que veio de "a receber" volta pra lá)
+  const podeNaoCaiu = sal?.origem?.tipo === 'salario' && !sal.origem.reabre
+  const naoCaiu = (e: Entry) =>
+    app.commitFin(e.origem?.tipo === 'salario' && e.origem.item ? removeEntry(f, e.id) : salaryNotYet(f, e.id), NOT_YET_MSG)
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-gray-600">
+      <span>
+        {sal ? (
+          <>
+            salário deste mês: <b className="text-black">{brl(sal.valor)}</b> em {finDate(sal.date, app.today)}
+          </>
+        ) : pendente ? (
+          <>
+            salário deste mês: <b className="text-black">ainda não caiu</b> (está em a receber)
+          </>
+        ) : f.renda > 0 ? (
+          `salário: ${brl(f.renda)} todo dia ${pad(f.diaPagamento)}`
+        ) : (
+          'sem salário fixo'
+        )}
+      </span>
+      {sal ? (
+        <span className="flex flex-wrap">
+          <TxtBtn onClick={() => setMode('edit')}>corrigir</TxtBtn>
+          {podeNaoCaiu && <TxtBtn onClick={() => naoCaiu(sal)}>não caiu</TxtBtn>}
+        </span>
+      ) : (
+        !pendente && <TxtBtn onClick={() => setMode('lancar')}>lançar salário</TxtBtn>
+      )}
+    </div>
+  )
+}
+
 function MesConfig({ c }: { c: FinanceCalc }) {
   const app = useApp()
   const f = app.fin
   const [open, setOpen] = useState(false)
   const [dia, setDia] = useState(String(f.diaPagamento))
   const [renda, setRenda] = useState(moneyToInput(f.renda))
+  /** mudou o dia: quando cai o próximo salário (o app sugere, você confirma) */
+  const [proximo, setProximo] = useState<string | null>(null)
   const ate = daysFromTo(app.today, c.end)
+  const d = Math.round(Number(dia))
+  const diaOk = d >= 1 && d <= 31
+  const mudouDia = diaOk && d !== f.diaPagamento
+  const opcoes = mudouDia ? nextPaydayOptions(d, app.today) : null
+  const prox = mudouDia ? (proximo && opcoes?.includes(proximo) ? proximo : defaultNextPayday(f, d, app.today)) : c.end
   const save = () => {
-    const d = Math.round(Number(dia))
-    if (!(d >= 1 && d <= 31)) return app.log('[ !! ] o dia do pagamento vai de 1 a 31')
-    app.setFin((x) => changeConfig(x, d, parseMoney(renda), app.today))
-    app.log('[ ok ] mês financeiro atualizado')
+    if (!diaOk) return app.log('[ !! ] o dia do pagamento vai de 1 a 31')
+    app.commitFin(
+      changeConfig(f, d, parseMoney(renda), prox),
+      mudouDia ? `[ ok ] pagamento agora todo dia ${pad(d)}: o próximo é ${finDate(prox, app.today)}` : '[ ok ] mês financeiro atualizado',
+    )
     setOpen(false)
   }
   return (
@@ -1582,7 +2007,12 @@ function MesConfig({ c }: { c: FinanceCalc }) {
           o mês financeiro vai de um dia de pagamento ao outro. no dia do pagamento, o salário entra sozinho no extrato, o que sobrou do saldo livre vai pras
           sobras guardadas e os limites e compras do mês recomeçam.
           <br />
-          se o salário vier diferente (ou não vier), edite ou apague ele no extrato.
+          caiu antes do dia (fim de semana, feriado)? nos 10 dias antes aparece [ o salário já caiu ] no saldo: o mês novo começa no dia em que caiu e
+          no dia do pagamento não entra outro.
+          <br />
+          veio outro valor ou em outro dia? toque em [ corrigir ]. ainda não caiu? [ não caiu ] tira ele do saldo e deixa em &quot;a receber&quot; até cair.
+          <br />
+          mudou o dia do pagamento? em [ editar ] o app pergunta quando cai o próximo. nada do que já foi lançado muda de mês.
         </>
       }
       action={
@@ -1591,6 +2021,7 @@ function MesConfig({ c }: { c: FinanceCalc }) {
           onClick={() => {
             setDia(String(f.diaPagamento))
             setRenda(moneyToInput(f.renda))
+            setProximo(null)
             setOpen((o) => !o)
           }}
         >
@@ -1606,15 +2037,21 @@ function MesConfig({ c }: { c: FinanceCalc }) {
               {ate} {ate === 1 ? 'dia' : 'dias'}
             </b>
           </p>
-          <p className="text-xs text-gray-600">
-            {f.renda > 0 ? `salário: ${brl(f.renda)} todo dia ${pad(f.diaPagamento)}` : 'sem salário fixo: registre as entradas quando chegarem.'}
-          </p>
+          <SalaryLine c={c} />
         </div>
       ) : (
         <div className="space-y-3">
           <Labeled label="dia do pagamento">
             <Field type="number" min={1} max={31} value={dia} onChange={(e) => setDia(e.target.value)} className="w-24" />
           </Labeled>
+          {opcoes && (
+            <Labeled
+              label="quando cai o próximo salário?"
+              help="o mês atual continua começando onde começou e vai até esse dia. o que já foi lançado não muda de mês."
+            >
+              <Segmented flat options={opcoes.map((k) => ({ id: k, label: finDate(k, app.today) }))} value={prox} onChange={setProximo} />
+            </Labeled>
+          )}
           <Labeled label="salário por mês (opcional)" help="o saldo não muda aqui. pra corrigir o saldo, use [ ajustar ] lá em cima.">
             <MoneyField value={renda} onChange={setRenda} onEnter={save} />
           </Labeled>
@@ -1622,13 +2059,7 @@ function MesConfig({ c }: { c: FinanceCalc }) {
             [ salvar ]
           </BlockBtn>
           <div className="space-y-1 border-t-2 border-dashed border-black pt-3">
-            <ConfirmDelete
-              label="apagar tudo das finanças"
-              onConfirm={() => {
-                app.setFin(() => defaultFinance())
-                app.log('[ ok ] finanças zeradas')
-              }}
-            />
+            <ConfirmDelete label="apagar tudo das finanças" onConfirm={() => app.commitFin(defaultFinance(), '[ ok ] finanças zeradas')} />
           </div>
         </div>
       )}
@@ -1666,6 +2097,7 @@ export function FinanceScreen() {
       />
       {tab === 'saldo' && (
         <>
+          <ViradaCard />
           <SaldoCard c={c} onCofre={() => setTab('cofre')} />
           <LancarCard c={c} />
           <Ultimos onExtrato={() => setTab('extrato')} />

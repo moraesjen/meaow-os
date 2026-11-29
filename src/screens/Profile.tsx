@@ -81,7 +81,14 @@ export function ProfileScreen() {
                 onChange={(v) => app.setProfile((x) => ({ ...x, pixel: v === 'pixel' }))}
               />
             </div>
-            <TxtBtn danger onClick={() => app.setProfile((x) => ({ ...x, photo: null, photoPixel: null, pixel: false }))}>
+            <TxtBtn
+              danger
+              onClick={() => {
+                const { photo, photoPixel, pixel } = p
+                app.setProfile((x) => ({ ...x, photo: null, photoPixel: null, pixel: false }))
+                app.log('[ ok ] foto removida', () => app.setProfile((x) => ({ ...x, photo, photoPixel, pixel })))
+              }}
+            >
               remover foto
             </TxtBtn>
           </>
@@ -117,7 +124,12 @@ export function ProfileScreen() {
           <BlockBtn
             className="flex-1"
             onClick={() => {
-              exportBackup().catch((e) => app.log(`[ !! ] ${e instanceof Error ? e.message : 'não deu pra exportar'}`))
+              exportBackup().catch((e) => {
+                const msg = e instanceof Error ? e.message : ''
+                // fechou a janela de compartilhar sem escolher nada: não é erro
+                if (/cancel/i.test(msg)) return
+                app.log(`[ !! ] ${msg || 'não deu pra exportar'}`)
+              })
             }}
           >
             [ exportar ]

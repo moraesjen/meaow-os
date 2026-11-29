@@ -209,7 +209,9 @@ function HabitsProgress() {
       {live.map((h) => {
         const cells: Cell[] = [
           ...past.map((wk): Cell => {
-            const it = byWeek.get(wk)?.items.find((i) => norm(i.name) === norm(h.name))
+            // pelo id (continua certo se o hábito mudou de nome); semanas antigas não tinham id: vale o nome
+            const items = byWeek.get(wk)?.items ?? []
+            const it = items.find((i) => i.id === h.id) ?? items.find((i) => norm(i.name) === norm(h.name))
             if (!it) return 'none'
             return it.checks >= it.goal ? 'hit' : it.checks > 0 ? 'part' : 'miss'
           }),
@@ -321,7 +323,7 @@ function ArchiveView() {
       <PixelCard
         title="tarefas concluídas"
         action={<b className="text-sm">{done.length}</b>}
-        help="tudo que você concluiu fica guardado aqui (as riscadas saem do to-do na virada do dia)."
+        help="tudo que você concluiu fica guardado aqui (as riscadas saem do to-do na virada do dia). marcou sem querer ou precisa refazer? [ reabrir ] devolve a tarefa pro to-do."
       >
         {days.length === 0 && <p className="text-sm text-gray-500">// nada concluído ainda</p>}
         {days.map((d) => (
@@ -330,10 +332,11 @@ function ArchiveView() {
             {done
               .filter((t) => t.doneAt === d)
               .map((t) => (
-                <p key={t.id} className="flex min-h-[32px] items-center gap-2 text-sm">
+                <div key={t.id} className="flex min-h-[40px] items-center gap-2 text-sm">
                   <span className="shrink-0 bg-verde px-0.5 font-bold">[X]</span>
-                  <span className="min-w-0 truncate">{t.title}</span>
-                </p>
+                  <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                  <TxtBtn onClick={() => app.restoreTask(t.id)}>reabrir</TxtBtn>
+                </div>
               ))}
           </div>
         ))}
@@ -365,7 +368,8 @@ function ArchiveView() {
               <p className="text-sm font-bold">{brl(c.gastos)}</p>
             </div>
             <div className="col-span-2 border-2 border-black p-2">
-              saldo livre <b>{brl(c.livre)}</b> · no cofre <b>{brl(c.cofre)}</b>
+              saldo livre <b>{brl(Math.max(0, c.livre))}</b> · no cofre <b>{brl(c.cofre)}</b>
+              {c.falta > 0.005 && <p className="mt-1 font-bold text-red-700">faltam {brl(c.falta)} pro cofre</p>}
             </div>
           </div>
         ) : (

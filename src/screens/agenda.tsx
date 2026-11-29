@@ -37,7 +37,8 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
         <button
           type="button"
           onClick={() => app.toggleItem(item, date)}
-          disabled={future}
+          // item fixo só no dia dele; tarefa de outro dia dá pra concluir adiantado
+          disabled={future && item.kind === 'rotina'}
           aria-label={item.done ? `desmarcar ${item.title}` : `concluir ${item.title}`}
           className={`min-h-[38px] shrink-0 px-0.5 text-sm font-bold disabled:opacity-30 ${item.done ? 'bg-verde' : ''}`}
         >
@@ -68,7 +69,7 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
 
       {mode === 'edit' && (
         <div className="pb-3 pl-8">
-          <ItemEditor routine={routine} task={task} onDone={() => setMode('idle')} />
+          <ItemEditor routine={routine} task={task} date={date} onDone={() => setMode('idle')} />
         </div>
       )}
 
@@ -78,23 +79,10 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
             <>
               <p className="font-bold">esse item é do cronograma fixo. excluir:</p>
               <div className="flex flex-wrap gap-2">
-                <BlockBtn
-                  size="sm"
-                  onClick={() => {
-                    app.skipRoutine(item.id, date, true)
-                    app.log(`[ ok ] pulado só ${dayWord}`)
-                  }}
-                >
+                <BlockBtn size="sm" onClick={() => app.skipRoutine(item.id, date, true)}>
                   [ só {dayWord} ]
                 </BlockBtn>
-                <BlockBtn
-                  size="sm"
-                  tone="salmao"
-                  onClick={() => {
-                    app.removeRoutine(item.id)
-                    app.log('[ ok ] removido do cronograma fixo')
-                  }}
-                >
+                <BlockBtn size="sm" tone="salmao" onClick={() => app.removeRoutine(item.id)}>
                   [ de todos os dias ]
                 </BlockBtn>
               </div>
@@ -102,14 +90,7 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
           ) : (
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold">excluir esta tarefa?</span>
-              <BlockBtn
-                size="sm"
-                tone="salmao"
-                onClick={() => {
-                  app.removeTask(item.id)
-                  app.log('[ ok ] tarefa excluída')
-                }}
-              >
+              <BlockBtn size="sm" tone="salmao" onClick={() => app.removeTask(item.id)}>
                 [ sim, excluir ]
               </BlockBtn>
             </div>
@@ -121,16 +102,31 @@ export function ItemRow({ item, date }: { item: DayItem; date: string }) {
   )
 }
 
-/** Edição com campos rotulados. Item fixo muda em todos os dias; tarefa pode mudar de dia */
-export function ItemEditor({ routine, task, onDone, onDelete }: { routine?: RoutineItem; task?: Task; onDone: () => void; onDelete?: () => void }) {
+/**
+ * Edição com campos rotulados. Tarefa pode mudar de dia.
+ * Item fixo aberto a partir de um dia (`day`): a mudança vale só pra aquele dia ou pra todos
+ */
+export function ItemEditor({ routine, task, date: day, onDone, onDelete }: {
+  routine?: RoutineItem
+  task?: Task
+  date?: string
+  onDone: () => void
+  onDelete?: () => void
+}) {
   const app = useApp()
   const [title, setTitle] = useState(routine?.title ?? task?.title ?? '')
   const [time, setTime] = useState(routine?.time ?? task?.time ?? '')
   const [days, setDays] = useState<number[]>(routine?.days ?? [])
   const [date, setDate] = useState(task?.date ?? '')
+  const [once, setOnce] = useState(false)
+  const dayWord = day === app.today ? 'hoje' : day ? `${DIAS[parseKey(day).getDay()]} ${shortDate(day)}` : ''
 
   const save = () => {
     if (!title.trim()) return app.log('[ !! ] dê um nome')
+    if (routine && day && once) {
+      app.changeRoutineOnce(routine.id, day, title.trim(), time || null)
+      return onDone()
+    }
     if (routine) {
       if (!time) return app.log('[ !! ] item fixo precisa de horário')
       if (!days.length) return app.log('[ !! ] escolha pelo menos 1 dia')
@@ -152,12 +148,25 @@ export function ItemEditor({ routine, task, onDone, onDelete }: { routine?: Rout
           <Field type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </Labeled>
         {task && (
-          <Labeled label="dia" className="flex-1">
+          <Labeled label="dia" className="flex-1" help="vazio = sem data: fica no to-do de hoje até você concluir.">
             <Field type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Labeled>
         )}
       </div>
-      {routine && (
+      {routine && day && (
+        <Labeled label="vale pra" help={`só ${dayWord}: muda só esse dia (ex.: academia mais tarde hoje) e os outros dias continuam iguais. todos os dias: muda o item fixo.`}>
+          <Segmented
+            flat
+            options={[
+              { id: 'todos', label: 'todos os dias' },
+              { id: 'uma', label: `só ${dayWord}` },
+            ]}
+            value={once ? 'uma' : 'todos'}
+            onChange={(v) => setOnce(v === 'uma')}
+          />
+        </Labeled>
+      )}
+      {routine && !once && (
         <Labeled label="dias da semana" help="item fixo: a mudança vale pra todos os dias marcados.">
           <DayChips value={days} onChange={setDays} />
         </Labeled>

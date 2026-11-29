@@ -1,12 +1,45 @@
 import { useState } from 'react'
 import type { Habit } from '../types'
-import { dateKey, rollWeek, uid, weekStart } from '../lib'
+import { addDays, dateKey, isWeekend, uid, weekStart } from '../lib'
+import { DIAS } from '../data'
 import { BlockBtn, ConfirmDelete, Field, Labeled, PixelCard, ScreenHeader, Segmented, Stepper, TxtBtn } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
    ~/habitos — cadastro de hábitos (um cartão por hábito, sem pop-ups)
    ============================================================ */
+
+/** os dias desta semana em que o hábito vale: toque marca/desmarca (esqueceu ontem, marcou o dia errado...) */
+function HabitDays({ h }: { h: Habit }) {
+  const app = useApp()
+  const ws = weekStart(app.now)
+  const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i)).filter((d) => isWeekend(d) === (h.period === 'fds'))
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {days.map((d) => {
+        const k = dateKey(d)
+        const n = (h.history ?? []).filter((x) => x === k).length
+        const future = k > app.today
+        return (
+          <button
+            key={k}
+            type="button"
+            disabled={future}
+            onClick={() => app.toggleHabitDay(h.id, k)}
+            aria-pressed={n > 0}
+            aria-label={`${DIAS[d.getDay()]} ${d.getDate()}: ${n > 0 ? 'marcado (toque pra desmarcar)' : 'não marcado'}`}
+            className={`flex min-h-[44px] min-w-[46px] flex-col items-center justify-center border-2 border-black text-[11px] font-bold leading-tight disabled:border-dashed disabled:text-gray-400 ${
+              n > 0 ? 'bg-verde' : 'bg-white'
+            } ${k === app.today ? 'shadow-[inset_0_-4px_0_0_#7FDB6A]' : ''}`}
+          >
+            <span>{DIAS[d.getDay()]}</span>
+            <span>{n > 1 ? `[X]${n}` : n ? '[X]' : '[ ]'}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 /** um hábito da lista: linha compacta; tocar abre a edição ali mesmo */
 function HabitItem({ h, startOpen }: { h: Habit; startOpen?: boolean }) {
@@ -43,7 +76,14 @@ function HabitItem({ h, startOpen }: { h: Habit; startOpen?: boolean }) {
           <Field value={h.category} placeholder="ex: saúde" onChange={(e) => patch({ category: e.target.value })} />
         </Labeled>
         <Labeled label="vezes por semana">
-          <Stepper value={h.goal} min={1} max={7} suffix="x" onChange={(goal) => patch({ goal, checks: Math.min(h.checks, goal) })} />
+          {/* mudar a meta não perde o que já foi feito: o que passar dela vira ★ extra (e vice-versa) */}
+          <Stepper
+            value={h.goal}
+            min={1}
+            max={7}
+            suffix="x"
+            onChange={(goal) => patch({ goal, checks: Math.min(h.checks + h.stars, goal), stars: Math.max(0, h.checks + h.stars - goal) })}
+          />
         </Labeled>
       </div>
       <Labeled label="vale em" help="hábitos de seg a sex somem no fim de semana, e vice-versa.">
@@ -68,22 +108,31 @@ function HabitItem({ h, startOpen }: { h: Habit; startOpen?: boolean }) {
           onChange={(v) => patch({ repeat: v === 'sim' })}
         />
       </Labeled>
+      {h.name.trim() && (
+        <Labeled
+          label="esta semana"
+          help="toque num dia pra marcar ou desmarcar (esqueceu de marcar, marcou no dia errado). dias que ainda não chegaram ficam apagados."
+        >
+          <HabitDays h={h} />
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-xs">
+            <span>
+              feito: <b>{h.checks}/{h.goal}</b>
+              {h.stars > 0 && (
+                <>
+                  {' '}
+                  · <b>★ x{h.stars}</b>
+                </>
+              )}
+            </span>
+            {h.stars > 0 && <TxtBtn onClick={() => app.removeStar(h.id)}>tirar 1 ★</TxtBtn>}
+          </p>
+        </Labeled>
+      )}
       <div className="flex items-center justify-between border-t-2 border-dashed border-black pt-2 text-xs">
-        <span>
-          esta semana: <b>{h.checks}/{h.goal}</b>
-          {h.stars > 0 && (
-            <>
-              {' '}
-              · <b>★ x{h.stars}</b>
-            </>
-          )}
-        </span>
-        <span className="flex items-center gap-1">
-          <ConfirmDelete onConfirm={() => app.setHabits((p) => p.filter((x) => x.id !== h.id))} />
-          <TxtBtn active onClick={() => setOpen(false)}>
-            pronto
-          </TxtBtn>
-        </span>
+        <ConfirmDelete label="apagar hábito" onConfirm={() => app.removeHabit(h.id)} />
+        <TxtBtn active onClick={() => setOpen(false)}>
+          pronto
+        </TxtBtn>
       </div>
     </section>
   )
@@ -92,6 +141,7 @@ function HabitItem({ h, startOpen }: { h: Habit; startOpen?: boolean }) {
 export function HabitsScreen() {
   const app = useApp()
   const [newId, setNewId] = useState<string | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
   const back = () => app.setView('dashboard')
   const blank = (over: Partial<Habit> = {}): Habit => ({
     id: uid(),
@@ -114,14 +164,6 @@ export function HabitsScreen() {
   const promote = (tag: string, count: number) => {
     app.setHabits((p) => [blank({ name: tag, category: 'orgânico', goal: Math.max(1, Math.min(7, Math.round(count / 4))), period: 'seg-sex' }), ...p])
     app.log(`[ ok ] [${tag}] virou hábito`)
-  }
-
-  const newWeek = () => {
-    const ws = dateKey(weekStart(app.now))
-    const { habits, archive } = rollWeek(app.habits, ws)
-    if (archive) app.setHabitWeeks((w) => [archive, ...w].slice(0, 26))
-    app.setHabits(habits)
-    app.log('[ ok ] semana arquivada e zerada')
   }
 
   return (
@@ -191,9 +233,30 @@ export function HabitsScreen() {
         title="avançado"
         help="toda segunda a semana anterior vai pro resumo e os quadradinhos zeram sozinhos. só use o botão se quiser fazer isso agora."
       >
-        <BlockBtn className="w-full" onClick={newWeek}>
-          [ arquivar e zerar a semana agora ]
-        </BlockBtn>
+        {confirmReset ? (
+          <div className="space-y-2 text-xs">
+            <p className="font-bold">os quadradinhos desta semana voltam pra zero (o que já foi feito fica no resumo). zerar?</p>
+            <div className="flex flex-wrap gap-2">
+              <BlockBtn
+                size="sm"
+                tone="salmao"
+                onClick={() => {
+                  app.resetWeekNow()
+                  setConfirmReset(false)
+                }}
+              >
+                [ sim, zerar ]
+              </BlockBtn>
+              <BlockBtn size="sm" onClick={() => setConfirmReset(false)}>
+                [ cancelar ]
+              </BlockBtn>
+            </div>
+          </div>
+        ) : (
+          <BlockBtn className="w-full" onClick={() => setConfirmReset(true)}>
+            [ arquivar e zerar a semana agora ]
+          </BlockBtn>
+        )}
       </PixelCard>
     </div>
   )

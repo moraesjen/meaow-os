@@ -87,7 +87,8 @@ export interface HabitWeek {
   id: string
   weekStart: string
   label: string // ex: "semana 2 de novembro"
-  items: Pick<Habit, 'name' | 'category' | 'period' | 'goal' | 'checks' | 'stars'>[]
+  /** id: do hábito (versões antigas não guardavam; aí vale o nome) */
+  items: (Pick<Habit, 'name' | 'category' | 'period' | 'goal' | 'checks' | 'stars'> & { id?: string })[]
 }
 
 /* ---------------- diário / notas / perfil ---------------- */
@@ -179,8 +180,11 @@ export type EntryOrigin =
   | { tipo: 'conta'; bill: Bill } // pagamento de conta: guarda a conta como estava, p/ desfazer
   | { tipo: 'compra'; id: string } // compra do mês
   | { tipo: 'ajuste' } // ajuste de saldo / saldo inicial
-  | { tipo: 'receber' } // veio de "a receber"
-  | { tipo: 'salario' } // salário que entrou sozinho no dia do pagamento
+  | { tipo: 'receber'; item?: Receivable } // veio de "a receber" (item: pra voltar pra lista se apagar)
+  /** salário: o automático do dia do pagamento ou um lançado à mão.
+      reabre: ele abriu o mês antes do dia; apagar volta pro mês anterior (e tira a sobra que ele guardou)
+      item: veio do "a receber" (salário que atrasou); apagar devolve ele pra lista */
+  | { tipo: 'salario'; reabre?: { cycleStart: string; leftover?: string }; item?: Receivable }
 
 /** Lançamento do extrato: tudo que entrou ou saiu da conta */
 export interface Entry {
@@ -197,6 +201,8 @@ export interface Receivable {
   id: string
   desc: string
   valor: number
+  /** salário que ainda não caiu: ao receber, entra como o salário do mês */
+  salario?: boolean
 }
 
 /** Sobra de um mês fechado: fica guardada (fora do saldo livre) até ser resgatada */
@@ -205,6 +211,9 @@ export interface Leftover {
   ciclo: string
   valor: number
   resgatado: boolean
+  /** de que dia a que dia foi o mês que sobrou (as sobras antigas só têm `ciclo`, ex: "out/2026") */
+  de?: string
+  ate?: string
 }
 
 export interface FinanceState {
@@ -225,6 +234,18 @@ export interface FinanceState {
   leftovers: Leftover[]
   /** categorias cuja sugestão de limite foi recusada neste mês */
   dismissed: string[]
+  /** fim do mês atual escolhido à mão ao mudar o dia do pagamento (vale só até a próxima virada) */
+  fimMes?: string
+  /** o que a última virada automática fez (p/ o aviso "mês novo" com [ caiu ] / [ ainda não caiu ]) */
+  virada?: {
+    em: string
+    /** id do salário que entrou sozinho */
+    salario?: string
+    /** quanto foi pras sobras guardadas */
+    sobra: number
+    /** o mês abriu num salário que já tinha caído antes do dia */
+    antes?: boolean
+  }
 }
 
 export interface Meta {

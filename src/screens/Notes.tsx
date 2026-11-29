@@ -266,7 +266,10 @@ export function NoteEditor({ note }: { note: Note }) {
   }
 
   /* ---- adesivos ---- */
-  const saveStickers = (list: Sticker[]) => app.updateNote(note.id, { stickers: list })
+  // sempre a partir da lista mais nova (a imagem demora pra processar; nada que mudou nesse meio-tempo se perde)
+  const editStickers = (fn: (list: Sticker[]) => Sticker[]) =>
+    app.setNotes((p) => p.map((n) => (n.id === note.id ? { ...n, stickers: fn(n.stickers ?? []), updatedAt: Date.now() } : n)))
+  const saveStickers = (list: Sticker[]) => editStickers(() => list)
 
   const addSticker = (src: string, pixel: boolean) => {
     const paper = paperRef.current
@@ -277,7 +280,7 @@ export function NoteEditor({ note }: { note: Note }) {
     const raw = { x: Math.round((width - w) / 2 + (Math.random() * 40 - 20)), y: Math.round(window.innerHeight * 0.3 - top), w, rot: Math.round(Math.random() * 16 - 8) }
     const box = paper ? { w: paper.clientWidth, h: paper.clientHeight } : null
     const s: Sticker = { id: uid(), src, pixel, ...raw, ...fitSticker(raw, 1, box) }
-    saveStickers([...(note.stickers ?? []), s])
+    editStickers((list) => [...list, s])
     setSel(s.id)
     setPanel(false)
   }
@@ -296,8 +299,13 @@ export function NoteEditor({ note }: { note: Note }) {
   }
 
   const removeSticker = (id: string) => {
-    saveStickers((note.stickers ?? []).filter((s) => s.id !== id))
+    const list = note.stickers ?? []
+    const i = list.findIndex((s) => s.id === id)
+    const gone = list[i]
+    editStickers((l) => l.filter((s) => s.id !== id))
     setSel(null)
+    if (gone)
+      app.log('[ ok ] adesivo removido', () => editStickers((l) => (l.some((s) => s.id === gone.id) ? l : [...l.slice(0, i), gone, ...l.slice(i)])))
   }
 
   /** arrastar / redimensionar / girar com o dedo ou mouse; o adesivo não sai do papel; só salva ao soltar */
@@ -363,7 +371,6 @@ export function NoteEditor({ note }: { note: Note }) {
               onConfirm={() => {
                 app.deleteNote(note.id)
                 app.setView('notas')
-                app.log('[ ok ] nota apagada')
               }}
             />
           </span>
