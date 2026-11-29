@@ -28,9 +28,9 @@ function HabitDays({ h }: { h: Habit }) {
             onClick={() => app.toggleHabitDay(h.id, k)}
             aria-pressed={n > 0}
             aria-label={`${DIAS[d.getDay()]} ${d.getDate()}: ${n > 0 ? 'marcado (toque pra desmarcar)' : 'não marcado'}`}
-            className={`flex min-h-[44px] min-w-[46px] flex-col items-center justify-center border-2 border-black text-[11px] font-bold leading-tight disabled:border-dashed disabled:text-gray-400 ${
-              n > 0 ? 'bg-verde' : 'bg-white'
-            } ${k === app.today ? 'shadow-[inset_0_-4px_0_0_#7FDB6A]' : ''}`}
+            className={`flex min-h-[44px] min-w-[46px] flex-col items-center justify-center moldura text-[11px] font-bold leading-tight disabled:border-dashed disabled:text-ameixa-clara ${
+              n > 0 ? 'bg-chiclete' : 'bg-white'
+            } ${k === app.today ? 'shadow-[inset_0_-4px_0_0_var(--color-chiclete-forte)]' : ''}`}
           >
             <span>{DIAS[d.getDay()]}</span>
             <span>{n > 1 ? `[X]${n}` : n ? '[X]' : '[ ]'}</span>
@@ -52,11 +52,11 @@ function HabitItem({ h, startOpen }: { h: Habit; startOpen?: boolean }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 border-b border-dashed border-black/25 py-2.5 text-left last:border-b-0 active:bg-rosa-claro"
+        className="flex w-full items-center gap-3 border-b border-dashed border-linha/25 py-2.5 text-left last:border-b-0 active:bg-rosa-claro"
       >
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-bold">{h.name || '(sem nome)'}</span>
-          <span className="block truncate text-[11px] text-gray-500">{meta}</span>
+          <span className="block truncate text-[11px] text-ameixa-suave">{meta}</span>
         </span>
         <span className="shrink-0 text-xs font-bold">
           {h.checks}/{h.goal}
@@ -67,7 +67,7 @@ function HabitItem({ h, startOpen }: { h: Habit; startOpen?: boolean }) {
     )
   }
   return (
-    <section className="-mx-4 space-y-3 border-b border-dashed border-black/25 bg-rosa-claro px-4 py-3 last:border-b-0">
+    <section className="-mx-4 space-y-3 border-b border-dashed border-linha/25 bg-rosa-claro px-4 py-3 last:border-b-0">
       <Labeled label="hábito">
         <Field autoFocus={startOpen} value={h.name} placeholder="ex: beber 2L de água" onChange={(e) => patch({ name: e.target.value })} />
       </Labeled>
@@ -128,7 +128,7 @@ function HabitItem({ h, startOpen }: { h: Habit; startOpen?: boolean }) {
           </p>
         </Labeled>
       )}
-      <div className="flex items-center justify-between border-t-2 border-dashed border-black pt-2 text-xs">
+      <div className="flex items-center justify-between border-t-2 border-dashed border-linha pt-2 text-xs">
         <ConfirmDelete label="apagar hábito" onConfirm={() => app.removeHabit(h.id)} />
         <TxtBtn active onClick={() => setOpen(false)}>
           pronto
@@ -179,9 +179,9 @@ export function HabitsScreen() {
       />
 
       {app.tagSuggestions.length > 0 && (
-        <PixelCard title="sugestões do diário" headerClass="bg-verde">
+        <PixelCard title="sugestões do diário" headerClass="bg-chiclete">
           {app.tagSuggestions.map((s) => (
-            <div key={s.tag} className="flex items-center gap-3 border-b-2 border-dashed border-black py-2 text-sm last:border-b-0">
+            <div key={s.tag} className="flex items-center gap-3 border-b-2 border-dashed border-linha py-2 text-sm last:border-b-0">
               <p className="flex-1">
                 você marcou <b>--{s.tag}</b> {s.count}x este mês. vira meta semanal?
               </p>
@@ -223,7 +223,7 @@ export function HabitsScreen() {
         bodyClass="px-4 py-1"
         help="toque num hábito pra editar. o número à direita é quanto você já marcou da meta desta semana (★ = execuções extras)."
       >
-        {app.habits.length === 0 && <p className="py-3 text-xs text-gray-500">// nenhum hábito ainda</p>}
+        {app.habits.length === 0 && <p className="py-3 text-xs text-ameixa-suave">// nenhum hábito ainda</p>}
         {app.habits.map((h) => (
           <HabitItem key={h.id} h={h} startOpen={h.id === newId} />
         ))}

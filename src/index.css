@@ -2,25 +2,49 @@
 
 /* ===== design tokens =====
    fontes empacotadas via @fontsource (funcionam offline no APK)
-   cores: rosa bebê de fundo, verde SUAVE p/ destaques grandes,
-   neon só em texto sobre preto (cara de terminal) */
+   visual fofo: tudo em tons de rosa, texto ameixa (nada de preto), bordas finas com cantos de pixel */
 @theme {
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-pixel: "Pixelify Sans", "JetBrains Mono", ui-monospace, monospace;
 
-  --color-rosa: #FFD1DC;
-  --color-rosa-claro: #FFF0F5;
-  --color-verde: #BDF3AB;
-  --color-verde-barra: #7FDB6A;
-  --color-verde-neon: #39FF14;
-  --color-salmao: #FFB0B0;
+  --color-rosa: #FFD1DC;            /* fundo do app */
+  --color-rosa-claro: #FFF0F5;      /* caixas claras, explicações, campo em foco */
+  --color-chiclete: #FFB8CE;        /* destaque suave: botão principal, [ ok ], [ ? ] aberto */
+  --color-chiclete-forte: #FF8AB0;  /* barras de progresso, marca de hoje */
+  --color-framboesa: #C94477;       /* selecionado (aba, opção): letra branca por cima */
+  --color-linha: #E592B0;           /* bordas (a moldura usa a mesma cor no svg) */
+  --color-sombra: #EFA4BD;          /* sombra pixel dos cards e botões */
+  --color-ameixa: #55303F;          /* texto */
+  --color-ameixa-suave: #8E6377;    /* texto secundário */
+  --color-ameixa-clara: #C29CAD;    /* exemplo dentro do campo, desativado */
+  --color-salmao: #FFB0B0;          /* atenção (atrasada, pendente) */
+  --color-perigo: #D2405F;          /* apagar, faltou dinheiro */
 }
+
+/* moldura pixel: borda rosa de 2px com os cantos "comidos" (o canto arredondado da pixel art).
+   a cor vem do svg (= --color-linha); o fundo não passa por baixo da borda, então o canto fica vazado */
+@utility moldura {
+  border-width: 2px;
+  border-style: solid;
+  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23E592B0' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+  border-image-slice: 2;
+  border-image-width: 2px;
+  border-image-repeat: stretch;
+  background-clip: padding-box;
+}
+
+/* bloco cheio com os cantos de pixel (aba ativa) */
+@utility cantos {
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px);
+}
+
+::selection { background: var(--color-chiclete); }
 
 html, body, #root { height: 100%; }
 body {
   margin: 0;
   background: var(--color-rosa, #FFD1DC);
-  color: #111;
+  color: var(--color-ameixa);
   font-family: var(--font-mono);
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
@@ -67,9 +91,9 @@ body {
 .rich i, .rich em { font-style: italic; }
 .rich input[type="checkbox"] {
   width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px;
-  accent-color: #7FDB6A;
+  accent-color: var(--color-framboesa);
 }
-.rich:empty::before { content: attr(data-placeholder); color: #9ca3af; }
+.rich:empty::before { content: attr(data-placeholder); color: var(--color-ameixa-clara); }
 .rich:focus { outline: none; }
 
 /* texto sobre o contêiner translúcido das notas com estampa: contorno branco suave = leitura fácil */

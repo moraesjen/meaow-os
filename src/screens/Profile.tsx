@@ -54,7 +54,7 @@ export function ProfileScreen() {
         bodyClass="flex flex-col items-center gap-3 p-4"
         help={`a foto é recortada no centro (quadrada)${cloudOn ? ' e vai junto pra nuvem.' : ' e fica salva neste aparelho.'} o efeito 8-bit deixa ela pixelada.`}
       >
-        <ProfilePhoto profile={p} className="h-48 w-48 border-[3px] border-black" />
+        <ProfilePhoto profile={p} className="h-48 w-48 border-2 border-linha" />
         <input
           ref={photoInput}
           type="file"
@@ -149,7 +149,7 @@ export function ProfileScreen() {
           }}
         />
         {pendingBackup && (
-          <div className="border-2 border-black bg-salmao p-2 text-xs">
+          <div className="moldura bg-salmao p-2 text-xs">
             <p className="font-bold">substituir TODOS os dados atuais por &quot;{pendingBackup.name}&quot;?</p>
             {cloudOn && <p className="mt-1">a nuvem também recebe esses dados.</p>}
             <div className="mt-2 flex gap-2">
@@ -384,7 +384,7 @@ function CloudCard() {
             conta: <b className="break-all">{st.email}</b>
           </p>
           {st.state === 'choose' ? (
-            <div className="border-2 border-black bg-salmao p-2 text-xs">
+            <div className="moldura bg-salmao p-2 text-xs">
               <p className="font-bold">a nuvem já tem dados de outro aparelho, e este aparelho também. qual versão fica?</p>
               <p className="mt-1">a escolhida substitui a outra. se tiver dúvida, exporte um backup antes.</p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -397,7 +397,7 @@ function CloudCard() {
               </div>
             </div>
           ) : (
-            <p className={`text-xs leading-snug ${st.state === 'error' ? 'font-bold text-red-700' : 'text-gray-700'}`} role="status">
+            <p className={`text-xs leading-snug ${st.state === 'error' ? 'font-bold text-perigo' : 'text-ameixa'}`} role="status">
               {line}
             </p>
           )}
@@ -421,9 +421,9 @@ function CloudCard() {
         </>
       )}
 
-      {note && <p className="border-2 border-dashed border-black bg-rosa-claro p-2 text-xs leading-relaxed">{note}</p>}
+      {note && <p className="border-2 border-dashed border-linha bg-rosa-claro p-2 text-xs leading-relaxed">{note}</p>}
       {err && (
-        <p className="border-2 border-black bg-salmao p-2 text-xs font-bold" role="alert">
+        <p className="moldura bg-salmao p-2 text-xs font-bold" role="alert">
           [ !! ] {err}
         </p>
       )}

@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
 import type { MoodId, Profile } from './types'
-import { DAY_PRESETS, DIAS, DIAS_LETRA, moodSrc, NEON, SEMANA } from './data'
+import { BARRA, DAY_PRESETS, DIAS, DIAS_LETRA, moodSrc, SEMANA } from './data'
 import { formatMoneyInput } from './lib'
 
 /* ============================================================
    Design system 8-bit: pixel cards, botões de texto, campos
    ============================================================ */
 
-/** moldura do pixel card (sem fundo) — use quando o card tiver cor de destaque */
-export const CARD_FRAME = 'border-[3px] border-black rounded-none shadow-[4px_4px_0px_0px_#000000]'
+/** moldura do pixel card (sem fundo): borda rosa com cantos de pixel + sombra suave. use sozinha quando o card tiver cor de destaque */
+export const CARD_FRAME = 'moldura shadow-[3px_3px_0_0_var(--color-sombra)]'
 export const CARD = `bg-white ${CARD_FRAME}`
 
 export function PixelCard({ title, action, help, children, className = '', bodyClass = 'p-4', headerClass = '', style }: {
@@ -27,7 +27,7 @@ export function PixelCard({ title, action, help, children, className = '', bodyC
   return (
     <section className={`${CARD} ${className}`} style={style}>
       {title != null && (
-        <header className={`flex min-h-[48px] items-center justify-between gap-2 border-b-[3px] border-black px-4 py-1 ${headerClass}`}>
+        <header className={`flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha px-4 py-1 ${headerClass}`}>
           <div className="flex min-w-0 items-center gap-1">
             <h2 className="flex min-w-0 items-center gap-2 whitespace-nowrap font-pixel text-xl leading-none lowercase">{title}</h2>
             {help != null && <QBtn open={helpOpen} onClick={() => setHelpOpen((o) => !o)} />}
@@ -61,7 +61,7 @@ export function TxtBtn({ children, onClick, active, danger, className = '', titl
       onClick={onClick}
       disabled={disabled}
       className={`min-h-9 whitespace-nowrap px-1.5 text-xs font-bold transition-colors active:translate-y-px disabled:opacity-30 ${
-        active ? 'bg-black text-verde-neon' : danger ? 'text-red-600 hover:bg-red-600 hover:text-white' : 'hover:bg-black hover:text-white'
+        active ? 'bg-framboesa text-white' : danger ? 'text-perigo hover:bg-perigo hover:text-white' : 'hover:bg-framboesa hover:text-white'
       } ${className}`}
     >
       [ {children} ]
@@ -69,7 +69,7 @@ export function TxtBtn({ children, onClick, active, danger, className = '', titl
   )
 }
 
-/** Botão de bloco com borda e sombra dura. tone "neon" = ação principal (verde suave) */
+/** Botão de bloco com moldura rosa e sombra suave. tone "neon" = ação principal (rosa chiclete) */
 export function BlockBtn({ children, onClick, tone = 'white', size = 'md', className = '', disabled }: {
   children: ReactNode
   onClick?: () => void
@@ -78,14 +78,14 @@ export function BlockBtn({ children, onClick, tone = 'white', size = 'md', class
   className?: string
   disabled?: boolean
 }) {
-  const bg = tone === 'neon' ? 'bg-verde' : tone === 'salmao' ? 'bg-salmao' : 'bg-white'
+  const bg = tone === 'neon' ? 'bg-chiclete' : tone === 'salmao' ? 'bg-salmao' : 'bg-white'
   const sz = size === 'sm' ? 'min-h-[38px] px-2.5 py-1' : 'min-h-[46px] px-3 py-2'
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`shrink-0 whitespace-nowrap border-2 border-black text-xs font-bold shadow-[3px_3px_0px_0px_#000000] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:opacity-40 ${sz} ${bg} ${className}`}
+      className={`shrink-0 whitespace-nowrap moldura text-xs font-bold shadow-[2px_2px_0_0_var(--color-sombra)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-40 ${sz} ${bg} ${className}`}
     >
       {children}
     </button>
@@ -100,7 +100,7 @@ export function Segmented<T extends string>({ options, value, onChange, flat }: 
   flat?: boolean
 }) {
   return (
-    <div className={`flex bg-white ${flat ? 'border-2 border-black' : CARD}`} role="tablist">
+    <div className={`flex bg-white ${flat ? 'moldura' : CARD}`} role="tablist">
       {options.map((o, i) => (
         <button
           key={o.id}
@@ -108,8 +108,8 @@ export function Segmented<T extends string>({ options, value, onChange, flat }: 
           role="tab"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`flex-1 px-2 text-xs font-bold ${flat ? 'min-h-[38px]' : 'min-h-[44px]'} ${i > 0 ? (flat ? 'border-l-2 border-black' : 'border-l-[3px] border-black') : ''} ${
-            value === o.id ? 'bg-black text-verde-neon' : 'active:bg-verde'
+          className={`flex-1 px-2 text-xs font-bold ${flat ? 'min-h-[38px]' : 'min-h-[44px]'} ${i > 0 ? (flat ? 'border-l-2 border-linha' : 'border-l-2 border-linha') : ''} ${
+            value === o.id ? 'bg-framboesa text-white' : 'active:bg-chiclete'
           }`}
         >
           {o.label}
@@ -123,8 +123,8 @@ export function Segmented<T extends string>({ options, value, onChange, flat }: 
 export function Check({ checked, onToggle, label, meta }: { checked: boolean; onToggle: () => void; label: ReactNode; meta?: ReactNode }) {
   return (
     <button type="button" onClick={onToggle} className="flex min-h-[44px] w-full items-center gap-2 text-left text-sm">
-      <span className={`shrink-0 font-bold ${checked ? 'bg-verde' : ''}`}>{checked ? '[X]' : '[ ]'}</span>
-      <span className={`min-w-0 flex-1 ${checked ? 'text-gray-400 line-through' : ''}`}>{label}</span>
+      <span className={`shrink-0 font-bold ${checked ? 'bg-chiclete' : ''}`}>{checked ? '[X]' : '[ ]'}</span>
+      <span className={`min-w-0 flex-1 ${checked ? 'text-ameixa-clara line-through' : ''}`}>{label}</span>
       {meta}
     </button>
   )
@@ -145,7 +145,7 @@ export function DayChips({ value, onChange }: { value: number[]; onChange: (d: n
             aria-label={DIAS[d]}
             title={DIAS[d]}
             onClick={() => toggle(d)}
-            className={`h-10 w-10 border-2 border-black text-xs font-bold ${value.includes(d) ? 'bg-black text-verde-neon' : 'bg-white'}`}
+            className={`h-10 w-10 moldura text-xs font-bold ${value.includes(d) ? 'bg-framboesa text-white' : 'bg-white'}`}
           >
             {DIAS_LETRA[d]}
           </button>
@@ -169,7 +169,7 @@ export function DaysView({ days }: { days: number[] }) {
       {SEMANA.map((d) => (
         <span
           key={d}
-          className={`flex h-5 w-5 items-center justify-center border border-black text-[10px] font-bold leading-none ${days.includes(d) ? 'bg-black text-verde-neon' : 'bg-white text-gray-300'}`}
+          className={`flex h-5 w-5 items-center justify-center border border-linha text-[10px] font-bold leading-none ${days.includes(d) ? 'bg-framboesa text-white' : 'bg-white text-ameixa-clara'}`}
         >
           {DIAS_LETRA[d]}
         </span>
@@ -180,7 +180,7 @@ export function DaysView({ days }: { days: number[] }) {
 
 export function Emoticon({ id, onClick, size = 'md', label }: { id: MoodId; onClick?: () => void; size?: 'sm' | 'md' | 'lg'; label?: string }) {
   const cls = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-12 h-12' : 'w-8 h-8'
-  const img = <img src={moodSrc(id)} alt={`humor: ${id}`} className={`${cls} rounded-full border border-black pixelated`} draggable={false} />
+  const img = <img src={moodSrc(id)} alt={`humor: ${id}`} className={`${cls} ${size === 'sm' ? '' : 'pixelated'}`} draggable={false} />
   if (!onClick) return img
   return (
     <button type="button" onClick={onClick} title={id} className="flex min-h-[48px] min-w-[48px] flex-col items-center justify-center gap-1 transition-transform active:scale-90">
@@ -273,7 +273,7 @@ export function Field({ className = '', ...rest }: InputHTMLAttributes<HTMLInput
   return (
     <input
       {...rest}
-      className={`min-h-[44px] min-w-0 border-2 border-black bg-white px-2.5 text-sm outline-none placeholder:text-gray-400 focus:bg-[#f3fff0] ${hasWidth ? '' : 'w-full'} ${className}`}
+      className={`min-h-[44px] min-w-0 moldura bg-white px-2.5 text-sm outline-none placeholder:text-ameixa-clara focus:bg-rosa-claro ${hasWidth ? '' : 'w-full'} ${className}`}
     />
   )
 }
@@ -288,8 +288,8 @@ export function MoneyField({ value, onChange, placeholder = '0,00', autoFocus, o
   label?: string
 }) {
   return (
-    <div className="flex min-h-[44px] min-w-0 items-stretch border-2 border-black bg-white focus-within:bg-[#f3fff0]">
-      <span className="flex items-center border-r-2 border-black bg-rosa-claro px-2 text-xs font-bold">R$</span>
+    <div className="flex min-h-[44px] min-w-0 items-stretch moldura bg-white focus-within:bg-rosa-claro">
+      <span className="flex items-center border-r-2 border-linha bg-rosa-claro px-2 text-xs font-bold">R$</span>
       <input
         inputMode="decimal"
         autoFocus={autoFocus}
@@ -298,7 +298,7 @@ export function MoneyField({ value, onChange, placeholder = '0,00', autoFocus, o
         onKeyDown={(e) => e.key === 'Enter' && onEnter?.()}
         placeholder={placeholder}
         aria-label={label}
-        className="w-full min-w-0 bg-transparent px-2 text-sm outline-none placeholder:text-gray-400"
+        className="w-full min-w-0 bg-transparent px-2 text-sm outline-none placeholder:text-ameixa-clara"
       />
     </div>
   )
@@ -328,7 +328,7 @@ export function Labeled({ label, hint, help, children, className = '' }: {
       )}
       {help != null && open && <HelpBox className="mb-2">{help}</HelpBox>}
       {children}
-      {hint && <span className="mt-1 block text-[11px] leading-snug text-gray-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-[11px] leading-snug text-ameixa-suave">{hint}</span>}
     </div>
   )
 }
@@ -358,14 +358,14 @@ export function QBtn({ open, onClick, className = '' }: { open: boolean; onClick
       className={`group flex min-h-9 shrink-0 items-center whitespace-nowrap font-mono text-xs font-bold normal-case active:translate-y-px ${className}`}
     >
       {/* o destaque fica só em volta do [ ? ] (não encosta nas linhas de cima/baixo); a área de toque continua alta */}
-      <span className={`px-1 leading-5 transition-colors ${open ? 'bg-verde' : 'group-hover:bg-black group-hover:text-white'}`}>[ ? ]</span>
+      <span className={`px-1 leading-5 transition-colors ${open ? 'bg-chiclete' : 'group-hover:bg-framboesa group-hover:text-white'}`}>[ ? ]</span>
     </button>
   )
 }
 
 /** a explicação aberta por um [ ? ] */
 export const HelpBox = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
-  <div className={`border-2 border-dashed border-black bg-rosa-claro p-3 text-xs font-normal leading-relaxed text-black ${className}`}>{children}</div>
+  <div className={`border-2 border-dashed border-linha bg-rosa-claro p-3 text-xs font-normal leading-relaxed text-ameixa ${className}`}>{children}</div>
 )
 
 /** bloco com um [ ? ] à direita; a explicação abre logo abaixo dele */
@@ -397,7 +397,7 @@ export function ConfirmDelete({ onConfirm, label = 'excluir' }: { onConfirm: () 
     return () => clearTimeout(t)
   }, [armed])
   return armed ? (
-    <button type="button" onClick={onConfirm} className="min-h-9 whitespace-nowrap bg-red-600 px-2 text-xs font-bold text-white">
+    <button type="button" onClick={onConfirm} className="min-h-9 whitespace-nowrap bg-perigo px-2 text-xs font-bold text-white">
       [ confirmar ]
     </button>
   ) : (
@@ -410,15 +410,15 @@ export function ConfirmDelete({ onConfirm, label = 'excluir' }: { onConfirm: () 
 /** [-] 3x [+] */
 export function Stepper({ value, min, max, onChange, suffix = '' }: { value: number; min: number; max: number; onChange: (v: number) => void; suffix?: string }) {
   return (
-    <div className="flex min-h-[44px] items-stretch border-2 border-black bg-white">
-      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} className="w-10 border-r-2 border-black font-bold active:bg-verde" aria-label="menos">
+    <div className="flex min-h-[44px] items-stretch moldura bg-white">
+      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} className="w-10 border-r-2 border-linha font-bold active:bg-chiclete" aria-label="menos">
         -
       </button>
       <span className="flex flex-1 items-center justify-center font-pixel text-xl">
         {value}
         {suffix}
       </span>
-      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} className="w-10 border-l-2 border-black font-bold active:bg-verde" aria-label="mais">
+      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} className="w-10 border-l-2 border-linha font-bold active:bg-chiclete" aria-label="mais">
         +
       </button>
     </div>
@@ -427,10 +427,10 @@ export function Stepper({ value, min, max, onChange, suffix = '' }: { value: num
 
 export function Badge({ children, onRemove }: { children: ReactNode; onRemove?: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 border border-black bg-gray-100 px-1.5 py-0.5 text-xs font-bold">
+    <span className="inline-flex items-center gap-1 border border-linha bg-rosa-claro px-1.5 py-0.5 text-xs font-bold">
       {children}
       {onRemove && (
-        <button type="button" onClick={onRemove} className="px-0.5 hover:bg-black hover:text-white" aria-label="remover tag">
+        <button type="button" onClick={onRemove} className="px-0.5 hover:bg-framboesa hover:text-white" aria-label="remover tag">
           x
         </button>
       )}
@@ -441,8 +441,8 @@ export function Badge({ children, onRemove }: { children: ReactNode; onRemove?: 
 /** Etiqueta pequena (fixo, atrasada, pulado...) */
 export const Tag = ({ children, tone = 'gray' }: { children: ReactNode; tone?: 'gray' | 'salmao' | 'neon' }) => (
   <span
-    className={`shrink-0 border border-black px-1 text-[11px] font-bold leading-4 ${
-      tone === 'salmao' ? 'bg-salmao' : tone === 'neon' ? 'bg-verde' : 'bg-gray-100 text-gray-600'
+    className={`shrink-0 border border-linha px-1 text-[11px] font-bold leading-4 ${
+      tone === 'salmao' ? 'bg-salmao' : tone === 'neon' ? 'bg-chiclete' : 'bg-rosa-claro text-ameixa-suave'
     }`}
   >
     {children}
@@ -450,13 +450,13 @@ export const Tag = ({ children, tone = 'gray' }: { children: ReactNode; tone?: '
 )
 
 /** Barra segmentada estilo HP de jogo antigo */
-export function HpBar({ value, max, segments = 10, color = NEON, over = '#FFB0B0' }: { value: number; max: number; segments?: number; color?: string; over?: string }) {
+export function HpBar({ value, max, segments = 10, color = BARRA, over = '#FFB0B0' }: { value: number; max: number; segments?: number; color?: string; over?: string }) {
   const ratio = max > 0 ? value / max : 0
   const filled = Math.min(segments, Math.round(ratio * segments))
   return (
-    <span className="inline-flex shrink-0 gap-[2px] border-2 border-black bg-white p-[2px]" aria-label={`${Math.round(ratio * 100)}%`}>
+    <span className="inline-flex shrink-0 gap-[2px] moldura bg-white p-[2px]" aria-label={`${Math.round(ratio * 100)}%`}>
       {Array.from({ length: segments }, (_, i) => (
-        <span key={i} className="block h-2.5 w-2" style={{ background: i < filled ? (ratio > 1 ? over : color) : '#e5e7eb' }} />
+        <span key={i} className="block h-2.5 w-2" style={{ background: i < filled ? (ratio > 1 ? over : color) : '#FBE2EA' }} />
       ))}
     </span>
   )
@@ -465,10 +465,10 @@ export function HpBar({ value, max, segments = 10, color = NEON, over = '#FFB0B0
 /** Linha de sub-título dentro de um card. `help`: [ ? ] ao lado do título, a explicação abre embaixo */
 export function SubTitle({ children, help }: { children: ReactNode; help?: ReactNode }) {
   const [open, setOpen] = useState(false)
-  if (help == null) return <p className="mb-1.5 mt-4 border-b-2 border-dashed border-black pb-1 text-xs font-bold first:mt-0">{children}</p>
+  if (help == null) return <p className="mb-1.5 mt-4 border-b-2 border-dashed border-linha pb-1 text-xs font-bold first:mt-0">{children}</p>
   return (
     <div className="mb-1.5 mt-4 first:mt-0">
-      <div className="flex items-center gap-1 border-b-2 border-dashed border-black">
+      <div className="flex items-center gap-1 border-b-2 border-dashed border-linha">
         <p className="min-w-0 py-1 text-xs font-bold">{children}</p>
         <QBtn open={open} onClick={() => setOpen((o) => !o)} className="-my-1" />
       </div>

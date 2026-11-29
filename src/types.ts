@@ -13,8 +13,8 @@ export type View =
   | 'nota_editor'
   | 'financas'
 
-/** 4 humores (estilo emoticon do MSN) */
-export type MoodId = 'feliz' | 'triste' | 'calma' | 'raiva'
+/** 5 humores (carinhas rosa em pixel art) */
+export type MoodId = 'feliz' | 'raiva' | 'triste' | 'calma' | 'entediada'
 
 /* ---------------- cronograma + to-do ---------------- */
 

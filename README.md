@@ -1,6 +1,8 @@
 # meaow
 
-App de gestão pessoal 8-bit — React + Tailwind v4 + Vite, mobile-first (PWA / Capacitor).
+App de gestão pessoal em pixel art fofo — React + Tailwind v4 + Vite, mobile-first (PWA / Capacitor).
+
+Visual: tudo em tons de rosa (cores em `src/index.css`), texto ameixa em vez de preto, cards e botões com borda rosa fina de cantos de pixel (`moldura`) e sombra rosa suave. Os humores são carinhas rosa em pixel art: feliz, raiva, triste, calma e entediada.
 
 ## Rodar
 
@@ -75,7 +77,7 @@ src/
   device.ts          foto de perfil, adesivos e backup .json
   native.ts          só no APK: botão voltar do Android e compartilhar o backup
   cloud.ts           sincronização com o Supabase (opcional)
-  ui.tsx             design system: PixelCard, TxtBtn, BlockBtn, Segmented, MoneyField, [ ? ]...
+  ui.tsx             design system: PixelCard (moldura rosa), TxtBtn, BlockBtn, Segmented, MoneyField, [ ? ]...
   screens/
     agenda.tsx       linha do dia (concluir/editar/excluir) e formulários (~/ e ./cron)
     Dashboard.tsx    ~/
@@ -86,7 +88,7 @@ src/
     Notes.tsx        ./notas
     Stats.tsx        ./stats
     Finance.tsx      ./financas
-public/              emoticons (4 humores), estampas das notas, adesivos prontos, ícone do gatinho (PWA)
+public/              humores (5 carinhas), estampas das notas, adesivos prontos, ícone do gatinho (PWA)
 assets/logo.png      gatinho da tela de abertura do APK
 android-res/         ícone do APK (gatinho nítido em cada densidade do Android)
 capacitor.config.json    configuração do app Android (Capacitor)

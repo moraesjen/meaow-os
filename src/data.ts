@@ -13,17 +13,18 @@ export const PENDENTE_HORA = 20
 /** quantas vezes uma tag do diário precisa aparecer no mês p/ virar sugestão de hábito */
 export const TAG_THRESHOLD = 3
 
-/** verde das barras de progresso (o neon puro fica só em texto sobre preto) */
-export const NEON = '#7FDB6A'
+/** rosa das barras de progresso */
+export const BARRA = '#FF8AB0'
 export const SALMAO = '#FFB0B0'
 
-/* ---------------- humores (emoticons MSN) ---------------- */
+/* ---------------- humores (carinhas rosa em pixel art, geradas por scripts/gen-assets.ps1) ---------------- */
 
 export const MOODS: { id: MoodId; label: string; src: string }[] = [
-  { id: 'feliz', label: 'feliz', src: '/msn-feliz.png' },
-  { id: 'triste', label: 'triste', src: '/msn-triste.png' },
-  { id: 'calma', label: 'calma', src: '/msn-calma.png' },
-  { id: 'raiva', label: 'raiva', src: '/msn-raiva.png' },
+  { id: 'feliz', label: 'feliz', src: '/humor-feliz.png' },
+  { id: 'raiva', label: 'raiva', src: '/humor-raiva.png' },
+  { id: 'triste', label: 'triste', src: '/humor-triste.png' },
+  { id: 'calma', label: 'calma', src: '/humor-calma.png' },
+  { id: 'entediada', label: 'entediada', src: '/humor-entediada.png' },
 ]
 export const moodSrc = (id: MoodId) => MOODS.find((m) => m.id === id)?.src ?? MOODS[0].src
 
