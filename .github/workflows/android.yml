@@ -42,11 +42,11 @@ jobs:
           # tela de abertura: o gatinho de assets/logo.png no fundo rosa (os ícones gerados aqui ficam só de reserva)
           npx --yes @capacitor/assets@3 generate --android \
             --iconBackgroundColor '#FFFFFF' --iconBackgroundColorDark '#FFFFFF' \
-            --splashBackgroundColor '#FFD1DC' --splashBackgroundColorDark '#FFD1DC' \
+            --splashBackgroundColor '#FFE4F5' --splashBackgroundColorDark '#FFE4F5' \
             || echo "aviso: ícones não gerados, usando o padrão do Capacitor"
           # barras do sistema rosa com ícones escuros, e o app não passa por baixo delas
           STYLES=android/app/src/main/res/values/styles.xml
-          sed -i 's|\(<style name="AppTheme.NoActionBar"[^>]*>\)|\1\n        <item name="android:statusBarColor">#FFD1DC</item>\n        <item name="android:navigationBarColor">#FFFFFF</item>\n        <item name="android:windowLightStatusBar">true</item>\n        <item name="android:windowLightNavigationBar">true</item>\n        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>|' "$STYLES"
+          sed -i 's|\(<style name="AppTheme.NoActionBar"[^>]*>\)|\1\n        <item name="android:statusBarColor">#FFE4F5</item>\n        <item name="android:navigationBarColor">#FFFFFF</item>\n        <item name="android:windowLightStatusBar">true</item>\n        <item name="android:windowLightNavigationBar">true</item>\n        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>|' "$STYLES"
           npx cap sync android
           # ícone do app: o gatinho pixel-art de android-res/ (nítido em cada densidade; sai do scripts/gen-assets.ps1)
           cp -r android-res/. android/app/src/main/res/

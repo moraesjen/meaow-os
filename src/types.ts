@@ -12,6 +12,8 @@ export type View =
   | 'notas'
   | 'nota_editor'
   | 'financas'
+  | 'despensa' // ~/despensa: o que tem em casa e a lista do mercado
+  | 'pets' // ~/pets: cada pet, ração, coisas, compras e saúde
 
 /** 5 humores (carinhas rosa em pixel art) */
 export type MoodId = 'feliz' | 'raiva' | 'triste' | 'calma' | 'entediada'
@@ -256,8 +258,8 @@ export interface Meta {
   since?: string
 }
 
-/** temas de cor do app (todos pastel); o padrão é o rosa */
-export type TemaId = 'rosa' | 'lavanda' | 'menta' | 'pessego' | 'ceu' | 'baunilha'
+/** temas de cor do app; o padrão é o rosa (os nomes antigos viram um destes em temaDe, no data.ts) */
+export type TemaId = 'rosa' | 'amora' | 'framboesa' | 'uva' | 'mirtilo' | 'morango' | 'chocolate'
 
 export interface Settings {
   /** modo teste: desliga a trava de 1 marcação por dia nos hábitos */
@@ -266,4 +268,125 @@ export interface Settings {
   lastfmKey: string
   /** tema de cor escolhido em ~/perfil (sem nada = rosa) */
   tema?: TemaId
+}
+
+/* ---------------- casa: despensa ---------------- */
+
+/** onde a coisa fica em casa (agrupa o que tem e a lista do mercado) */
+export type Lugar = 'geladeira' | 'freezer' | 'hortifruti' | 'despensa' | 'limpeza' | 'higiene' | 'outros'
+
+/** como está em casa: tem / acabando / acabou */
+export type EstadoItem = 'tem' | 'acabando' | 'acabou'
+
+export interface PantryItem {
+  id: string
+  nome: string
+  lugar: Lugar
+  estado: EstadoItem
+  /** entra em toda ida ao mercado (arroz, leite...) */
+  sempre?: boolean
+  /** quanto costuma comprar (texto livre: "2 pacotes", "1 kg") */
+  qtd?: string
+  /** dias (YYYY-MM-DD) em que foi comprado: o app aprende de quanto em quanto tempo compra */
+  compras: string[]
+  /** dias em que acabou: de uma compra até acabar = quanto dura */
+  acabou: string[]
+}
+
+/** item de uma lista de compras (a do mercado ou a dos pets) */
+export interface ShopItem {
+  id: string
+  nome: string
+  /** o que ele repõe: item da despensa, ração/areia ou coisa dos pets (ao comprar, volta pra casa) */
+  ref?: string
+  qtd?: string
+  /** já está no carrinho */
+  feito: boolean
+}
+
+export interface PantryData {
+  v: 1
+  /** vai ao mercado a cada quantos dias */
+  intervalo: number
+  /** próxima ida (YYYY-MM-DD); '' = ainda não marcou */
+  proxima: string
+  /** dias em que fez as compras */
+  idas: string[]
+  itens: PantryItem[]
+  lista: ShopItem[]
+  /** sugestões dispensadas até a próxima ida (ids dos itens) */
+  dispensadas: string[]
+}
+
+/* ---------------- casa: pets ---------------- */
+
+export type PetEspecie = 'gato' | 'cachorro' | 'outro'
+
+export interface Pet {
+  id: string
+  nome: string
+  especie: PetEspecie
+  /** YYYY-MM-DD ('' = não sabe) */
+  nascimento: string
+  /** texto livre: "4,2 kg" */
+  peso: string
+  /** necessidades: alergias, remédio contínuo, jeitinho... */
+  notas: string
+}
+
+/** ração, areia, sachê: o pacote aberto vai acabando conforme o que cada pet consome por dia */
+export interface PetSupply {
+  id: string
+  nome: string
+  /** kg (consumo em g por dia) ou un (consumo em unidades por dia) */
+  unidade: 'kg' | 'un'
+  /** tamanho do pacote (kg ou unidades) */
+  pacote: number
+  /** quanto cada pet consome por dia (id do pet -> g ou un) */
+  consumo: Record<string, number>
+  /** dia em que abriu o pacote atual ('' = nenhum aberto) */
+  aberto: string
+  /** pacotes fechados guardados */
+  estoque: number
+}
+
+/** novo / bom / gasto (hora de trocar) / precisa (ainda não tem) */
+export type PetCoisaEstado = 'novo' | 'bom' | 'gasto' | 'precisa'
+
+/** o que os pets têm (brinquedo, cama, arranhador...) ou precisam ter */
+export interface PetCoisa {
+  id: string
+  /** '' = de todos */
+  petId: string
+  nome: string
+  estado: PetCoisaEstado
+  /** desde quando tem (YYYY-MM-DD) */
+  desde?: string
+}
+
+export type PetCuidadoTipo = 'vacina' | 'vermifugo' | 'antipulgas' | 'consulta' | 'banho' | 'remedio' | 'outro'
+
+/** vacina, vermífugo, antipulgas, consulta, banho/tosa, remédio: repete a cada N dias */
+export interface PetCuidado {
+  id: string
+  petId: string
+  tipo: PetCuidadoTipo
+  nome: string
+  /** a cada quantos dias (0 = não repete) */
+  intervalo: number
+  /** dias em que foi feito */
+  feito: string[]
+  /** próxima data marcada à mão ('' = a última + o intervalo) */
+  proxima: string
+}
+
+export interface PetsData {
+  v: 1
+  pets: Pet[]
+  suprimentos: PetSupply[]
+  coisas: PetCoisa[]
+  cuidados: PetCuidado[]
+  lista: ShopItem[]
+  /** sugestões dispensadas até as próximas compras (ids) */
+  dispensadas: string[]
 }

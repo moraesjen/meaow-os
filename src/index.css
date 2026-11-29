@@ -2,54 +2,91 @@
 
 /* ===== design tokens =====
    fontes empacotadas via @fontsource (funcionam offline no APK)
-   visual fofo em tons pastel: texto escuro do próprio tema (nada de preto), bordas finas com cantos de pixel.
-   as cores têm nome de PAPEL (fundo, destaque...): os valores abaixo são do tema rosa e cada tema troca lá embaixo */
+   visual fofo de OS antigo em pixel art: cada card é uma janelinha com barra de título e três coraçõezinhos,
+   texto escuro do próprio tema (nada de preto), bordas finas com cantos de pixel.
+   as cores têm nome de PAPEL (fundo, destaque...): os valores abaixo são do tema rosa e cada tema troca lá embaixo.
+   as paletas vêm das referências que a usuária escolheu, e cada uma vai do bem claro ao bem escuro:
+   - fundo (a área de trabalho) e janela (corpo dos cards) claros; faixa = barra de título; linha e sombra = moldura
+   - forte = o tom mais intenso (aba e opção escolhidas, com letra branca por cima, contraste 5:1 ou mais)
+   - destaque e barra = a cor que contrasta (botão principal, o que já foi feito, barras de progresso)
+   - tinta = o tom mais escuro da paleta, no lugar do preto */
 @theme {
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-pixel: "Pixelify Sans", "JetBrains Mono", ui-monospace, monospace;
 
-  --color-fundo: #FFD1DC;        /* fundo do app */
-  --color-claro: #FFF0F5;        /* caixas claras, explicações, campo em foco */
-  --color-destaque: #FFB8CE;     /* destaque suave: botão principal, [ ok ], [ ? ] aberto */
-  --color-barra: #FF8AB0;        /* barras de progresso, marca de hoje */
-  --color-forte: #C94477;        /* selecionado (aba, opção): letra branca por cima */
-  --color-linha: #E592B0;        /* bordas */
-  --color-sombra: #EFA4BD;       /* sombra pixel dos cards e botões */
-  --color-tinta: #55303F;        /* texto */
-  --color-tinta-suave: #8E6377;  /* texto secundário */
-  --color-tinta-clara: #C29CAD;  /* exemplo dentro do campo, desativado */
-  --color-salmao: #FFB0B0;       /* atenção (atrasada, pendente): igual em todos os temas */
-  --color-perigo: #D2405F;       /* apagar, faltou dinheiro: igual em todos os temas */
+  /* janelas */
+  --color-fundo: #FFE4F5;        /* fundo do app (a área de trabalho) */
+  --color-janela: #FFF7FC;       /* corpo dos cards */
+  --color-faixa: #F8BBD6;        /* barra de título dos cards */
+  --color-linha: #EB9BBE;        /* bordas */
+  --color-sombra: #F5C6DA;       /* sombra pixel dos cards e botões */
+  --color-claro: #F3EAF8;        /* caixas de explicação, campo em foco */
+  /* cores fortes */
+  --color-forte: #CA217C;        /* selecionado (aba, opção): letra branca por cima */
+  --color-destaque: #C9B2DB;     /* botão principal, feito, [ ok ], [ ? ] aberto */
+  --color-barra: #E1688B;        /* barras de progresso, marca de hoje */
+  /* texto */
+  --color-tinta: #441900;        /* texto */
+  --color-tinta-suave: #87566A;  /* texto secundário */
+  --color-tinta-clara: #C8A2B6;  /* exemplo dentro do campo, desativado */
+  /* avisos: iguais em todos os temas */
+  --color-salmao: #FFB0B0;       /* atenção (atrasada, pendente) */
+  --color-perigo: #D2405F;       /* apagar, faltou dinheiro */
 }
 
 /* a moldura é um svg (url não lê variável de cor), então cada tema leva o seu com a cor da linha */
-:root { --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23E592B0' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E"); }
+:root { --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23EB9BBE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E"); }
 
-/* ===== temas (sempre pastel). o escolhido fica em <html data-tema="..."> ===== */
-:root[data-tema="lavanda"] {
-  --color-fundo: #E4DBFA; --color-claro: #F6F2FF; --color-destaque: #CDBDF5; --color-barra: #A68AE8; --color-forte: #6F4FBE;
-  --color-linha: #B39BE6; --color-sombra: #CBBAF0; --color-tinta: #3D3157; --color-tinta-suave: #776A93; --color-tinta-clara: #B4A8CB;
-  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23B39BE6' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+/* ===== temas. o escolhido fica em <html data-tema="...">; a prévia do seletor usa o mesmo atributo numa div,
+   por isso o rosa também tem bloco próprio (dentro de uma prévia ele precisa voltar pros valores dele) =====
+   rosa: rosa-claro, lavanda e fúcsia, texto castanho
+   framboesa: rosa-antigo, malva e framboesa escura, texto café
+   chocolate: caramelo, rosa-malva e laranja, forte e texto chocolate
+   morango: creme, rosa-morango e verde-folha, forte vermelho
+   mirtilo: lavanda-azulada, creme e azul royal, texto marinho
+   uva: lilás, roxo-azulado e roxo vivo, texto índigo
+   amora: rosa-metálico, pink e lilás, forte amora, texto roxo-escuro */
+[data-tema="rosa"] {
+  --color-fundo: #FFE4F5; --color-janela: #FFF7FC; --color-faixa: #F8BBD6; --color-linha: #EB9BBE; --color-sombra: #F5C6DA; --color-claro: #F3EAF8;
+  --color-forte: #CA217C; --color-destaque: #C9B2DB; --color-barra: #E1688B;
+  --color-tinta: #441900; --color-tinta-suave: #87566A; --color-tinta-clara: #C8A2B6;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23EB9BBE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
-:root[data-tema="menta"] {
-  --color-fundo: #CDEFE0; --color-claro: #EFFBF5; --color-destaque: #A6E2C8; --color-barra: #63C59D; --color-forte: #277A5C;
-  --color-linha: #86CDB0; --color-sombra: #A7DCC5; --color-tinta: #23443A; --color-tinta-suave: #5C7D71; --color-tinta-clara: #9AB7AC;
-  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%2386CDB0' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+[data-tema="framboesa"] {
+  --color-fundo: #F2DCEF; --color-janela: #FDF6FB; --color-faixa: #E6BCDA; --color-linha: #CF93BF; --color-sombra: #E2B8D6; --color-claro: #F8EAF5;
+  --color-forte: #7E2A53; --color-destaque: #DCA8CF; --color-barra: #BA71A2;
+  --color-tinta: #461D3A; --color-tinta-suave: #7A4E6E; --color-tinta-clara: #BFA0B8;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23CF93BF' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
-:root[data-tema="pessego"] {
-  --color-fundo: #FFDCC8; --color-claro: #FFF3EB; --color-destaque: #FFC2A3; --color-barra: #F59B74; --color-forte: #B0532C;
-  --color-linha: #EBA584; --color-sombra: #F4BFA3; --color-tinta: #563528; --color-tinta-suave: #8D695A; --color-tinta-clara: #C6A696;
-  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23EBA584' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+[data-tema="chocolate"] {
+  --color-fundo: #FCE9C4; --color-janela: #FFF9EE; --color-faixa: #F4BDC9; --color-linha: #E09AA9; --color-sombra: #EFC79E; --color-claro: #FFF0D9;
+  --color-forte: #7A3B2E; --color-destaque: #FDC59A; --color-barra: #F99256;
+  --color-tinta: #45151B; --color-tinta-suave: #80484D; --color-tinta-clara: #C8A08F;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23E09AA9' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
-:root[data-tema="ceu"] {
-  --color-fundo: #D2E6FA; --color-claro: #F0F7FF; --color-destaque: #B2D3F4; --color-barra: #78AEE6; --color-forte: #2C69AA;
-  --color-linha: #93BCE6; --color-sombra: #B4D1EE; --color-tinta: #253B56; --color-tinta-suave: #5F7792; --color-tinta-clara: #A1B4C9;
-  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%2393BCE6' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+[data-tema="morango"] {
+  --color-fundo: #FFF8D6; --color-janela: #FFFFF3; --color-faixa: #FFC9C2; --color-linha: #F0A098; --color-sombra: #F9CDB8; --color-claro: #F1FAE2;
+  --color-forte: #A30002; --color-destaque: #CDEFA4; --color-barra: #6CC92A;
+  --color-tinta: #4A1D12; --color-tinta-suave: #7C4A3E; --color-tinta-clara: #C9A99A;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23F0A098' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
-:root[data-tema="baunilha"] {
-  --color-fundo: #FAEFC2; --color-claro: #FFFBEA; --color-destaque: #F4E197; --color-barra: #E3C055; --color-forte: #846812;
-  --color-linha: #DBC67A; --color-sombra: #EBDCA2; --color-tinta: #483D1C; --color-tinta-suave: #827752; --color-tinta-clara: #BAAF8A;
-  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23DBC67A' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+[data-tema="mirtilo"] {
+  --color-fundo: #E2E5FB; --color-janela: #FAFAFF; --color-faixa: #C7D4F8; --color-linha: #9EB3EE; --color-sombra: #C0CCF3; --color-claro: #F3EFE6;
+  --color-forte: #1747BB; --color-destaque: #D0C5F4; --color-barra: #276CE4;
+  --color-tinta: #14285E; --color-tinta-suave: #4A5A8E; --color-tinta-clara: #A3ADD0;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%239EB3EE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="uva"] {
+  --color-fundo: #EBE4FD; --color-janela: #FBF9FF; --color-faixa: #D3C6F8; --color-linha: #ACA2E6; --color-sombra: #CEC6F2; --color-claro: #F3EEFF;
+  --color-forte: #7546E8; --color-destaque: #C2B4F4; --color-barra: #8E6CF0;
+  --color-tinta: #2D1C7F; --color-tinta-suave: #5A4E9C; --color-tinta-clara: #ADA4D8;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23ACA2E6' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="amora"] {
+  --color-fundo: #F8DCE6; --color-janela: #FFF5F8; --color-faixa: #EDABBE; --color-linha: #DC8DAE; --color-sombra: #EDB7C8; --color-claro: #F6EAF6;
+  --color-forte: #872D72; --color-destaque: #CBB8E4; --color-barra: #DE5C8F;
+  --color-tinta: #411E57; --color-tinta-suave: #74507F; --color-tinta-clara: #C4A3BC;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23DC8DAE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 
 /* moldura pixel: borda de 2px na cor da linha, com os cantos "comidos" (o canto arredondado da pixel art).
@@ -74,7 +111,7 @@
 html, body, #root { height: 100%; }
 body {
   margin: 0;
-  background: var(--color-fundo, #FFD1DC);
+  background: var(--color-fundo, #FFE4F5);
   color: var(--color-tinta);
   font-family: var(--font-mono);
   -webkit-font-smoothing: antialiased;

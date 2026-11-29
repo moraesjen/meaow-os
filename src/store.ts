@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { DayItem, DiaryEntry, DoneTask, FinanceState, Habit, HabitWeek, Meta, MoodId, Note, Profile, RoutineItem, Settings, Task, View } from './types'
+import type { DayItem, DiaryEntry, DoneTask, FinanceState, Habit, HabitWeek, Meta, MoodId, Note, PantryData, PetsData, Profile, RoutineItem, Settings, Task, View } from './types'
 import { calcFinance, currentEnd, migrateFinance, turnDue } from './finance'
+import { defaultDespensa, defaultPets, fixDespensa, fixPets } from './casa'
 import {
   addDays,
   dateKey,
@@ -98,6 +99,24 @@ function removeOldExamples() {
 }
 removeOldExamples()
 
+/**
+ * o nome padrão era "jennyfer" (o app começou sendo só dela), então quem instalava via "olá, jennyfer".
+ * agora começa sem nome ("olá, você"). só sai o nome que nunca foi editado (carimbo 0 ou sem carimbo):
+ * quem digitou o nome, ou tem ele salvo na nuvem, continua com ele
+ */
+function clearOldDefaultName() {
+  try {
+    const raw = localStorage.getItem('jos2:profile')
+    const stamp = localStorage.getItem('jos2@profile')
+    if (raw == null || (stamp != null && stamp !== '0')) return
+    const p = JSON.parse(raw) as Profile
+    if (p.name === 'jennyfer') localStorage.setItem('jos2:profile', JSON.stringify({ ...p, name: '' }))
+  } catch {
+    /* storage indisponível */
+  }
+}
+clearOldDefaultName()
+
 /** nota que nunca recebeu nada: sem título, sem texto, sem checklist e sem adesivo */
 const isEmptyNote = (n: Note) =>
   !n.title.trim() &&
@@ -181,6 +200,13 @@ export function useAppStore() {
   /** XP ganho em cada dia */
   const [xpLog, setXpLog] = usePersisted<Record<string, number>>('xpLog', {})
   const [settings, setSettings] = usePersisted<Settings>('settings', { testMode: false, lastfmUser: '', lastfmKey: '', tema: 'rosa' })
+  /** casa: o que tem em casa + lista do mercado (~/despensa) e os pets (~/pets). fixDespensa/fixPets completam dado de outra versão */
+  const [despensaRaw, setDespensaRaw] = usePersisted<PantryData>('despensa', defaultDespensa)
+  const despensa = useMemo(() => fixDespensa(despensaRaw), [despensaRaw])
+  const setDespensa = (v: PantryData | ((d: PantryData) => PantryData)) => setDespensaRaw((r) => (typeof v === 'function' ? v(fixDespensa(r)) : v))
+  const [petsRaw, setPetsRaw] = usePersisted<PetsData>('pets', defaultPets)
+  const pets = useMemo(() => fixPets(petsRaw), [petsRaw])
+  const setPets = (v: PetsData | ((p: PetsData) => PetsData)) => setPetsRaw((r) => (typeof v === 'function' ? v(fixPets(r)) : v))
 
   const [activeLogId, setActiveLogId] = useState<string | null>(null)
   const [activeNoteId, setActiveNoteId] = useState<string | null>(() => ui0.note ?? null)
@@ -664,6 +690,10 @@ export function useAppStore() {
     fin,
     setFin,
     finCalc,
+    despensa,
+    setDespensa,
+    pets,
+    setPets,
     settings,
     setSettings,
     // derivados

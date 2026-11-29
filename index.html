@@ -3,16 +3,21 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#FFD1DC" />
+    <meta name="theme-color" content="#FFE4F5" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" type="image/png" href="./icon-192.png" />
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <title>meaow</title>
     <script>
-      // tema de cor escolhido (fica nas configurações do app): aplica antes de desenhar a tela, sem piscar outra cor
-      try { var tema = JSON.parse(localStorage.getItem('jos2:settings') || '{}').tema; if (tema) document.documentElement.dataset.tema = tema } catch (e) {}
+      // tema de cor escolhido (fica nas configurações do app): aplica antes de desenhar a tela, sem piscar outra cor.
+      // os nomes antigos viram o tema parecido de agora (o mesmo mapa do temaDe, em src/data.ts)
+      try {
+        var tema = JSON.parse(localStorage.getItem('jos2:settings') || '{}').tema
+        tema = { lavanda: 'uva', menta: 'morango', pessego: 'chocolate', ceu: 'mirtilo', baunilha: 'chocolate' }[tema] || tema
+        if (tema) document.documentElement.dataset.tema = tema
+      } catch (e) {}
     </script>
-    <style>html, body { background: var(--color-fundo, #FFD1DC); margin: 0; }</style>
+    <style>html, body { background: var(--color-fundo, #FFE4F5); margin: 0; }</style>
   </head>
   <body>
     <div id="root"></div>

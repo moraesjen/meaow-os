@@ -1,13 +1,23 @@
-import type { Habit } from '../types'
+import type { Habit, View } from '../types'
 import { addDays, dateKey, dayStat, fmtIn, hm, parseKey, remainingDays, toMin, weekStart } from '../lib'
 import { DIAS_LETRA, MOODS } from '../data'
-import { BlockBtn, CARD, Emoticon, HpBar, PixelCard, ProfilePhoto, Tag, TxtBtn, WithHelp } from '../ui'
+import { BlockBtn, CARD, Emoticon, HpBar, Icone, PixelCard, ProfilePhoto, Tag, TxtBtn, WithHelp } from '../ui'
+import type { IconeId } from '../ui'
 import { useApp } from '../store'
 import { ItemRow, QuickAdd } from './agenda'
+import { CasaLembretes } from './Casa'
 
 /* ============================================================
-   ~/ — o dia de hoje: humor, to-do (rotina fixa + tarefas), hábitos
+   ~/ — o dia de hoje: humor, atalhos, to-do (rotina fixa + tarefas), hábitos
    ============================================================ */
+
+/** atalhos da área de trabalho: as telas que não têm aba própria */
+const ATALHOS: { v: View; label: string; icone: IconeId }[] = [
+  { v: 'perfil', label: 'perfil', icone: 'computador' },
+  { v: 'habitos', label: 'hábitos', icone: 'estrela' },
+  { v: 'despensa', label: 'despensa', icone: 'cesta' },
+  { v: 'pets', label: 'pets', icone: 'patinha' },
+]
 
 function HabitRow({ habit }: { habit: Habit }) {
   const app = useApp()
@@ -142,6 +152,21 @@ export function Dashboard() {
         </div>
       </section>
 
+      {/* ÁREA DE TRABALHO: atalhos em ícone pras telas que não têm aba, como num OS antigo */}
+      <nav aria-label="atalhos" className="grid grid-cols-4 gap-1">
+        {ATALHOS.map((a) => (
+          <button
+            key={a.v}
+            type="button"
+            onClick={() => app.setView(a.v)}
+            className="group flex min-h-[76px] flex-col items-center justify-center gap-1 active:translate-y-px"
+          >
+            <Icone id={a.icone} className="h-12 w-12 drop-shadow-[2px_2px_0_var(--color-sombra)]" />
+            <span className="px-1 text-[11px] font-bold leading-4 group-active:bg-forte group-active:text-white">{a.label}</span>
+          </button>
+        ))}
+      </nav>
+
       {/* HOJE: rotina fixa do dia + tarefas */}
       <PixelCard
         title="hoje"
@@ -176,6 +201,9 @@ export function Dashboard() {
         ))}
         <QuickAdd />
       </PixelCard>
+
+      {/* LEMBRETES da casa: mercado, saúde e ração dos pets (só aparece quando tem algo) */}
+      <CasaLembretes />
 
       {/* SUA SEMANA (atalho p/ ./stats) */}
       <WeekMini />
