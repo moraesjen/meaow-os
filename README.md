@@ -1,4 +1,4 @@
-# jennyfer.os
+# meaow
 
 App de gestão pessoal 8-bit — React + Tailwind v4 + Vite, mobile-first (PWA / Capacitor).
 
@@ -86,8 +86,9 @@ src/
     Notes.tsx        ./notas
     Stats.tsx        ./stats
     Finance.tsx      ./financas
-public/              emoticons (4 humores), estampas das notas, adesivos prontos, ícones PWA
-assets/logo.png      ícone e tela de abertura do APK
+public/              emoticons (4 humores), estampas das notas, adesivos prontos, ícone do gatinho (PWA)
+assets/logo.png      gatinho da tela de abertura do APK
+android-res/         ícone do APK (gatinho nítido em cada densidade do Android)
 capacitor.config.json    configuração do app Android (Capacitor)
 .github/workflows/android.yml   monta o APK no GitHub a cada push
 supabase/schema.sql  tabela e regras de acesso da nuvem
@@ -138,11 +139,11 @@ Ou crie um `.env` (veja `.env.example`) com `VITE_LASTFM_USER` e `VITE_LASTFM_AP
 
 ## Android (APK)
 
-O APK é montado sozinho pelo GitHub: a cada `git push`, o workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) gera o `jennyfer-os.apk` (Capacitor 7) e coloca na release **apk** do repositório. Ele também fica como artefato da execução, em **Actions → apk android**. Leva uns 10 minutos.
+O APK é montado sozinho pelo GitHub: a cada `git push`, o workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) gera o `meaow.apk` (Capacitor 7) e coloca na release **apk** do repositório. Ele também fica como artefato da execução, em **Actions → apk android**. Leva uns 10 minutos. O `jennyfer-os.apk` (nome antigo do app) continua sendo atualizado na mesma release, então o link antigo também baixa a versão nova.
 
 Instalar no celular:
 
-1. No celular, entre no GitHub com a sua conta (o repositório é privado), abra o repositório → **Releases** → **jennyfer.os (android)** e baixe `jennyfer-os.apk`. Ou baixe no PC e mande pro celular (Drive, WhatsApp, cabo).
+1. No celular, entre no GitHub com a sua conta (o repositório é privado), abra o repositório → **Releases** → **meaow (android)** e baixe `meaow.apk`. Ou baixe no PC e mande pro celular (Drive, WhatsApp, cabo).
 2. Abra o arquivo. Na 1ª vez o Android pede pra liberar "instalar apps desconhecidos" pro navegador ou gerenciador de arquivos: libere e toque em **Instalar**.
 3. Pra atualizar, baixe o APK novo e instale por cima. A chave de assinatura é sempre a mesma (`android-keystore/`, criada pelo próprio workflow na 1ª vez), então os dados continuam.
 
@@ -151,7 +152,8 @@ No APK:
 - os dados ficam no celular, separados do navegador do PC. Pra ter os mesmos dados nos dois, ligue a **nuvem** em `~/perfil` ou use o backup `.json`;
 - `[ exportar ]` do backup abre o "compartilhar" do Android (Drive, WhatsApp, arquivos...);
 - o botão "voltar" do Android volta uma tela (no `~/`, fecha o app);
-- ícone e tela de abertura saem de `assets/logo.png` (fundo rosa); as barras do sistema ficam rosa.
+- o ícone é o gatinho de `android-res/` (fundo branco; no Android 13+ com ícones temáticos, só a silhueta) e a tela de abertura é o gatinho de `assets/logo.png` no fundo rosa. Os dois saem do `scripts/gen-assets.ps1`. As barras do sistema ficam rosa;
+- o nome que aparece no celular é **meaow**. O identificador interno (`com.jennyfer.os`) não mudou de propósito: é ele que faz o APK novo instalar por cima do antigo sem perder os dados.
 
 Montar no próprio PC (opcional; precisa de Node 20+, JDK 21 e Android SDK):
 

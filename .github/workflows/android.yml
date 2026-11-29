@@ -1,5 +1,6 @@
-# Monta o APK do jennyfer.os a cada push (ou à mão, em Actions > apk android > Run workflow).
-# O APK fica na release "apk" do repositório (jennyfer-os.apk) e também como artefato da execução.
+# Monta o APK do meaow a cada push (ou à mão, em Actions > apk android > Run workflow).
+# O APK fica na release "apk" do repositório (meaow.apk) e também como artefato da execução.
+# O jennyfer-os.apk (nome antigo) continua sendo atualizado, pro link antigo seguir funcionando.
 name: apk android
 
 on:
@@ -38,15 +39,21 @@ jobs:
       - name: criar o projeto android
         run: |
           npx cap add android
-          # ícone e tela de abertura a partir de assets/logo.png, com fundo rosa
+          # tela de abertura: o gatinho de assets/logo.png no fundo rosa (os ícones gerados aqui ficam só de reserva)
           npx --yes @capacitor/assets@3 generate --android \
-            --iconBackgroundColor '#FFD1DC' --iconBackgroundColorDark '#FFD1DC' \
+            --iconBackgroundColor '#FFFFFF' --iconBackgroundColorDark '#FFFFFF' \
             --splashBackgroundColor '#FFD1DC' --splashBackgroundColorDark '#FFD1DC' \
             || echo "aviso: ícones não gerados, usando o padrão do Capacitor"
           # barras do sistema rosa com ícones escuros, e o app não passa por baixo delas
           STYLES=android/app/src/main/res/values/styles.xml
           sed -i 's|\(<style name="AppTheme.NoActionBar"[^>]*>\)|\1\n        <item name="android:statusBarColor">#FFD1DC</item>\n        <item name="android:navigationBarColor">#FFD1DC</item>\n        <item name="android:windowLightStatusBar">true</item>\n        <item name="android:windowLightNavigationBar">true</item>\n        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>|' "$STYLES"
           npx cap sync android
+          # ícone do app: o gatinho pixel-art de android-res/ (nítido em cada densidade; sai do scripts/gen-assets.ps1)
+          cp -r android-res/. android/app/src/main/res/
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's|@mipmap/ic_launcher_round"|@mipmap/meaow_icon_round"|g; s|@mipmap/ic_launcher"|@mipmap/meaow_icon"|g' "$MANIFEST"
+          grep -n 'android:icon\|android:roundIcon' "$MANIFEST" || true
+          grep -q '@mipmap/meaow_icon"' "$MANIFEST" || echo "aviso: ícone do gatinho não aplicado, fica o gerado a partir do logo"
 
       - name: chave fixa de assinatura (cada APK novo instala por cima do anterior, sem perder os dados)
         run: |
@@ -69,17 +76,20 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
 
       - name: dar nome ao arquivo
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk jennyfer-os.apk
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk meaow.apk
+          cp meaow.apk jennyfer-os.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: jennyfer-os-apk
-          path: jennyfer-os.apk
+          name: meaow-apk
+          path: meaow.apk
 
       - name: publicar na release "apk"
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk >/dev/null 2>&1 || gh release create apk --target "$GITHUB_SHA" --prerelease \
-            --title "jennyfer.os (android)" --notes "APK mais recente do jennyfer.os: baixe jennyfer-os.apk no celular e instale."
-          gh release upload apk jennyfer-os.apk --clobber
+          NOTES="APK mais recente do meaow: baixe meaow.apk no celular e instale (vai por cima da versão anterior, sem perder os dados)."
+          gh release view apk >/dev/null 2>&1 || gh release create apk --target "$GITHUB_SHA" --prerelease --title "meaow (android)" --notes "$NOTES"
+          gh release edit apk --title "meaow (android)" --notes "$NOTES" || echo "aviso: não consegui renomear a release"
+          gh release upload apk meaow.apk jennyfer-os.apk --clobber

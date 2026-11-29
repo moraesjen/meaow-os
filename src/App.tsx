@@ -17,7 +17,7 @@ import { NoteEditor, NotesArchive } from './screens/Notes'
 import { FinanceScreen } from './screens/Finance'
 
 /* =====================================================================
-   jennyfer.os — gestão pessoal 8-bit (React + Tailwind, mobile-first)
+   meaow — gestão pessoal 8-bit (React + Tailwind, mobile-first)
    Arquitetura:
    - store.ts: estado global único (useAppStore) compartilhado por contexto
    - roteamento por `view` (sem react-router), telas em tela cheia
@@ -51,7 +51,7 @@ function BootScreen({ onDone }: { onDone: () => void }) {
     >
       <div className={`${CARD} w-full max-w-xs p-4 text-left`}>
         <p className="text-sm font-bold">
-          jennyfer.os <span className="text-[11px] text-gray-500">v2.0</span>
+          meaow <span className="text-[11px] text-gray-500">v2.0</span>
         </p>
         <div className="mt-3 min-h-[88px] space-y-1 text-[11px]">
           {BOOT_LINES.slice(0, n).map((l) => (
@@ -232,7 +232,7 @@ function CloudLoading() {
     <div className="flex h-[100dvh] w-full items-center justify-center bg-rosa p-6 font-mono text-black">
       {slow && (
         <div className={`${CARD} w-full max-w-xs p-4`} role="status">
-          <p className="text-sm font-bold">jennyfer.os</p>
+          <p className="text-sm font-bold">meaow</p>
           <p className="mt-3 text-[11px]">
             <span className="bg-verde px-1 font-bold">[ .. ]</span> buscando seus dados na nuvem <Cursor />
           </p>

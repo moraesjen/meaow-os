@@ -92,8 +92,8 @@ export async function exportBackup() {
       /* chave corrompida: ignora */
     }
   }
-  const text = JSON.stringify({ app: 'jennyfer.os', version: 2, exportedAt: new Date().toISOString(), data }, null, 2)
-  const name = `jennyfer-os-backup-${todayKey()}.json`
+  const text = JSON.stringify({ app: 'meaow', version: 2, exportedAt: new Date().toISOString(), data }, null, 2)
+  const name = `meaow-backup-${todayKey()}.json`
   if (isNativeApp()) return shareTextFile(name, text)
   const blob = new Blob([text], { type: 'application/json' })
   const a = document.createElement('a')
@@ -108,7 +108,8 @@ export async function exportBackup() {
 /** restaura um backup exportado e recarrega o app */
 export async function importBackup(file: File) {
   const json = JSON.parse(await file.text()) as { app?: string; data?: Record<string, unknown> }
-  if (json.app !== 'jennyfer.os' || !json.data) throw new Error('esse arquivo não é um backup do jennyfer.os')
+  // backups de antes da troca de nome saíram como "jennyfer.os" e continuam valendo
+  if ((json.app !== 'meaow' && json.app !== 'jennyfer.os') || !json.data) throw new Error('esse arquivo não é um backup do meaow')
   // carimbo = agora: o que veio do backup conta como a versão mais nova (com a nuvem ligada, sobe e substitui a de lá)
   const now = String(Date.now())
   for (const [k, v] of Object.entries(json.data)) {
