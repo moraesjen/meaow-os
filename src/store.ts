@@ -180,7 +180,7 @@ export function useAppStore() {
   const [taskArchive, setTaskArchive] = usePersisted<DoneTask[]>('taskArchive', [])
   /** XP ganho em cada dia */
   const [xpLog, setXpLog] = usePersisted<Record<string, number>>('xpLog', {})
-  const [settings, setSettings] = usePersisted<Settings>('settings', { testMode: false, lastfmUser: '', lastfmKey: '' })
+  const [settings, setSettings] = usePersisted<Settings>('settings', { testMode: false, lastfmUser: '', lastfmKey: '', tema: 'rosa' })
 
   const [activeLogId, setActiveLogId] = useState<string | null>(null)
   const [activeNoteId, setActiveNoteId] = useState<string | null>(() => ui0.note ?? null)

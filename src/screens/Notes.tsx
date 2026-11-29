@@ -125,7 +125,7 @@ function NoteCard({ n }: { n: Note }) {
         style={look.patterned ? undefined : look.paper.style}
       >
         <b className="mb-1 block truncate text-sm">{n.title || 'sem título'}</b>
-        {preview || <span className="text-ameixa-clara">(vazia)</span>}
+        {preview || <span className="text-tinta-clara">(vazia)</span>}
       </span>
     </button>
   )
@@ -383,8 +383,8 @@ export function NoteEditor({ note }: { note: Note }) {
             const on = note.theme === t.id
             return (
               <button key={t.id} type="button" onClick={() => app.updateNote(note.id, { theme: t.id })} aria-pressed={on} className="flex shrink-0 flex-col items-center gap-1">
-                <span className={`pixelated block h-10 w-10 moldura ${on ? 'shadow-[0_0_0_3px_var(--color-chiclete-forte)]' : ''}`} style={themeLook(t.id).swatch} />
-                <span className={`px-0.5 text-[11px] font-bold ${on ? 'bg-framboesa text-white' : ''}`}>{t.label}</span>
+                <span className={`pixelated block h-10 w-10 moldura ${on ? 'shadow-[0_0_0_3px_var(--color-barra)]' : ''}`} style={themeLook(t.id).swatch} />
+                <span className={`px-0.5 text-[11px] font-bold ${on ? 'bg-forte text-white' : ''}`}>{t.label}</span>
               </button>
             )
           })}
@@ -407,7 +407,7 @@ export function NoteEditor({ note }: { note: Note }) {
         </div>
 
         {panel && (
-          <div className="border-b-2 border-linha bg-rosa-claro p-3">
+          <div className="border-b-2 border-linha bg-claro p-3">
             <WithHelp
               className="mb-2"
               help="png com fundo transparente vira adesivo. no papel: arraste pra mover · quadradinho rosa muda o tamanho · ↻ gira · x tira."
@@ -416,7 +416,7 @@ export function NoteEditor({ note }: { note: Note }) {
             </WithHelp>
             <div className="grid grid-cols-8 gap-1">
               {STICKER_PACK.map((p) => (
-                <button key={p.id} type="button" onClick={() => addSticker(p.src, true)} className="aspect-square moldura bg-white p-0.5 active:bg-chiclete" title={p.id}>
+                <button key={p.id} type="button" onClick={() => addSticker(p.src, true)} className="aspect-square moldura bg-white p-0.5 active:bg-destaque" title={p.id}>
                   <img src={p.src} alt={p.id} className="pixelated h-full w-full" draggable={false} />
                 </button>
               ))}
@@ -443,7 +443,7 @@ export function NoteEditor({ note }: { note: Note }) {
           value={note.title}
           onChange={(e) => app.updateNote(note.id, { title: e.target.value })}
           placeholder="título da nota"
-          className="min-h-[48px] border-b-2 border-linha px-4 text-base font-bold outline-none placeholder:text-ameixa-clara"
+          className="min-h-[48px] border-b-2 border-linha px-4 text-base font-bold outline-none placeholder:text-tinta-clara"
         />
 
         {/* moldura (estampa) > papel > texto + adesivos — a mesma estrutura em todos os temas */}
@@ -520,7 +520,7 @@ export function NoteEditor({ note }: { note: Note }) {
                       </span>
                       <span
                         onPointerDown={(e) => startGesture(e, s, 'resize')}
-                        className="absolute -bottom-3.5 -right-3.5 h-7 w-7 moldura bg-chiclete"
+                        className="absolute -bottom-3.5 -right-3.5 h-7 w-7 moldura bg-destaque"
                         role="button"
                         aria-label="mudar tamanho do adesivo"
                       />

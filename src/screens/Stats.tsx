@@ -42,7 +42,7 @@ const Tile = ({ label, value, sub }: { label: string; value: ReactNode; sub?: st
   <div className={`${CARD} p-3`}>
     <p className="text-[11px] font-bold leading-tight">{label}</p>
     <p className="mt-1 font-pixel text-3xl leading-none">{value}</p>
-    {sub && <p className="mt-1 text-[11px] text-ameixa-suave">{sub}</p>}
+    {sub && <p className="mt-1 text-[11px] text-tinta-suave">{sub}</p>}
   </div>
 )
 
@@ -94,7 +94,7 @@ function WeekView() {
         </TxtBtn>
         <div className="min-w-0 text-center">
           <p className="truncate font-pixel text-xl leading-none">{offset === 0 ? 'esta semana' : weekLabel(ws)}</p>
-          <p className="mt-0.5 text-[11px] text-ameixa-suave">
+          <p className="mt-0.5 text-[11px] text-tinta-suave">
             {shortDate(w.from)} a {shortDate(w.to)}
           </p>
         </div>
@@ -116,9 +116,9 @@ function WeekView() {
             const isToday = k === app.today
             return (
               <div key={k} className="flex flex-col items-center gap-1">
-                <span className={`px-0.5 text-[11px] font-bold ${isToday ? 'bg-framboesa text-white' : ''}`}>{DIAS[parseKey(k).getDay()]}</span>
+                <span className={`px-0.5 text-[11px] font-bold ${isToday ? 'bg-forte text-white' : ''}`}>{DIAS[parseKey(k).getDay()]}</span>
                 <div className={`flex h-24 w-full items-end moldura ${s ? 'bg-white' : 'border-dashed bg-transparent'}`}>
-                  {s && s.planned > 0 && <div className="w-full bg-chiclete-forte" style={{ height: `${Math.max(pct, 4)}%` }} />}
+                  {s && s.planned > 0 && <div className="w-full bg-barra" style={{ height: `${Math.max(pct, 4)}%` }} />}
                 </div>
                 <span className="text-[11px] font-bold">{s ? (s.planned ? `${pct}%` : '–') : '·'}</span>
                 <span className="flex h-4 items-center">{mood && <Emoticon id={mood} size="sm" />}</span>
@@ -150,14 +150,14 @@ function WeekView() {
 
       <PixelCard title="retrato do diário">
         {best ? (
-          <blockquote className="border-l-4 border-linha bg-rosa-claro p-3 text-sm leading-relaxed">
-            <p className="mb-1 flex items-center gap-1 text-[11px] font-bold text-ameixa-suave">
+          <blockquote className="border-l-4 border-linha bg-claro p-3 text-sm leading-relaxed">
+            <p className="mb-1 flex items-center gap-1 text-[11px] font-bold text-tinta-suave">
               {best.mood && <Emoticon id={best.mood} size="sm" />} melhor dia: {shortDate(best.date)}
             </p>
             <p className="whitespace-pre-wrap">{best.text.length > 200 ? `${best.text.slice(0, 200)}...` : best.text}</p>
           </blockquote>
         ) : (
-          <p className="text-sm text-ameixa-suave">// nada no diário nessa semana</p>
+          <p className="text-sm text-tinta-suave">// nada no diário nessa semana</p>
         )}
       </PixelCard>
     </>
@@ -168,8 +168,8 @@ function WeekView() {
 
 type Cell = 'hit' | 'part' | 'miss' | 'none'
 const CELL_CLASS: Record<Cell, string> = {
-  hit: 'bg-chiclete-forte',
-  part: 'bg-chiclete',
+  hit: 'bg-barra',
+  part: 'bg-destaque',
   miss: 'bg-white',
   none: 'border-dashed bg-transparent',
 }
@@ -188,10 +188,10 @@ function HabitsProgress() {
         help={
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-bold">
             <span className="flex items-center gap-1">
-              <span className="block h-4 w-4 moldura bg-chiclete-forte" /> meta batida
+              <span className="block h-4 w-4 moldura bg-barra" /> meta batida
             </span>
             <span className="flex items-center gap-1">
-              <span className="block h-4 w-4 moldura bg-chiclete" /> fez um pouco
+              <span className="block h-4 w-4 moldura bg-destaque" /> fez um pouco
             </span>
             <span className="flex items-center gap-1">
               <span className="block h-4 w-4 moldura bg-white" /> não fez
@@ -231,16 +231,16 @@ function HabitsProgress() {
               <b>
                 {h.checks}/{h.goal}
               </b>
-              <span className="text-ameixa-suave">esta semana</span>
-              {h.stars > 0 && <b className="bg-framboesa px-1 text-white">★ x{h.stars}</b>}
+              <span className="text-tinta-suave">esta semana</span>
+              {h.stars > 0 && <b className="bg-forte px-1 text-white">★ x{h.stars}</b>}
             </div>
             <p className="mt-3 text-[11px] font-bold">últimas 8 semanas</p>
             <div className="mt-1 flex gap-1">
               {cells.map((c, i) => (
-                <span key={i} className={`h-7 flex-1 moldura ${CELL_CLASS[c]} ${i === cells.length - 1 ? 'shadow-[inset_0_-3px_0_0_var(--color-framboesa)]' : ''}`} />
+                <span key={i} className={`h-7 flex-1 moldura ${CELL_CLASS[c]} ${i === cells.length - 1 ? 'shadow-[inset_0_-3px_0_0_var(--color-forte)]' : ''}`} />
               ))}
             </div>
-            <div className="mt-1 flex justify-between text-[11px] text-ameixa-suave">
+            <div className="mt-1 flex justify-between text-[11px] text-tinta-suave">
               <span>8 sem. atrás</span>
               <span>esta semana</span>
             </div>
@@ -268,7 +268,7 @@ function WeekRow({ ws }: { ws: Date }) {
     <div className="border-b-2 border-dashed border-linha py-3 first:pt-0 last:border-b-0 last:pb-0">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-bold">{weekLabel(ws)}</span>
-        <span className="text-[11px] text-ameixa-suave">
+        <span className="text-[11px] text-tinta-suave">
           {shortDate(w.from)} a {shortDate(w.to)}
         </span>
       </div>
@@ -278,7 +278,7 @@ function WeekRow({ ws }: { ws: Date }) {
             <HpBar value={w.done} max={Math.max(1, w.planned)} />
             <b>{pctOf(w.done, w.planned)}% feito</b>
           </div>
-          <p className="mt-1 text-xs text-ameixa">
+          <p className="mt-1 text-xs text-tinta">
             {w.tasksDone} tarefas · {w.goals.length ? `${w.goals.filter(Boolean).length}/${w.goals.length} metas` : 'sem metas'} · {w.xp} xp
           </p>
           {moods.length > 0 && (
@@ -292,7 +292,7 @@ function WeekRow({ ws }: { ws: Date }) {
           )}
         </>
       ) : (
-        <p className="mt-1 text-xs text-ameixa-clara">// sem dados</p>
+        <p className="mt-1 text-xs text-tinta-clara">// sem dados</p>
       )}
     </div>
   )
@@ -325,7 +325,7 @@ function ArchiveView() {
         action={<b className="text-sm">{done.length}</b>}
         help="tudo que você concluiu fica guardado aqui (as riscadas saem do to-do na virada do dia). marcou sem querer ou precisa refazer? [ reabrir ] devolve a tarefa pro to-do."
       >
-        {days.length === 0 && <p className="text-sm text-ameixa-suave">// nada concluído ainda</p>}
+        {days.length === 0 && <p className="text-sm text-tinta-suave">// nada concluído ainda</p>}
         {days.map((d) => (
           <div key={d}>
             <SubTitle>{d === app.today ? 'hoje' : shortDate(d)}</SubTitle>
@@ -333,7 +333,7 @@ function ArchiveView() {
               .filter((t) => t.doneAt === d)
               .map((t) => (
                 <div key={t.id} className="flex min-h-[40px] items-center gap-2 text-sm">
-                  <span className="shrink-0 bg-chiclete px-0.5 font-bold">[X]</span>
+                  <span className="shrink-0 bg-destaque px-0.5 font-bold">[X]</span>
                   <span className="min-w-0 flex-1 truncate">{t.title}</span>
                   <TxtBtn onClick={() => app.restoreTask(t.id)}>reabrir</TxtBtn>
                 </div>
@@ -344,7 +344,7 @@ function ArchiveView() {
 
       <PixelCard title="tags do mês">
         {topTags.length === 0 ? (
-          <p className="text-sm text-ameixa-suave">// nenhuma tag neste mês</p>
+          <p className="text-sm text-tinta-suave">// nenhuma tag neste mês</p>
         ) : (
           <div className="flex flex-wrap gap-1.5">
             {topTags.map(([t, n]) => (
@@ -359,7 +359,7 @@ function ArchiveView() {
       <PixelCard title="dinheiro do mês">
         {c ? (
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="moldura bg-chiclete p-2">
+            <div className="moldura bg-destaque p-2">
               entrou
               <p className="text-sm font-bold">{brl(c.entradas)}</p>
             </div>
@@ -373,7 +373,7 @@ function ArchiveView() {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-ameixa-suave">// finanças ainda não começaram</p>
+          <p className="text-sm text-tinta-suave">// finanças ainda não começaram</p>
         )}
       </PixelCard>
     </>

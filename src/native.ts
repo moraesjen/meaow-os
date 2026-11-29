@@ -5,11 +5,19 @@
 import { App as CapApp } from '@capacitor/app'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
+import { StatusBar as BarraDoSistema, Style as EstiloDaBarra } from '@capacitor/status-bar'
 
 /** está rodando dentro do APK? (o Capacitor deixa esse objeto na janela) */
 export function isNativeApp() {
   const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
   return Boolean(cap?.isNativePlatform?.())
+}
+
+/** pinta a barra de cima do Android (relógio, bateria) com a cor de fundo do tema; ícones escuros, que todo tema é claro */
+export function setStatusBarColor(color: string) {
+  if (!isNativeApp()) return
+  void BarraDoSistema.setBackgroundColor({ color }).catch(() => {})
+  void BarraDoSistema.setStyle({ style: EstiloDaBarra.Light }).catch(() => {})
 }
 
 /** botão "voltar" do Android: chama `handler` em vez de fechar o app. devolve a função que desliga */

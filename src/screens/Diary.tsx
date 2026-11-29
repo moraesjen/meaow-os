@@ -77,17 +77,17 @@ function ago(uts: number | null) {
 const Eq = () => (
   <span className="eq inline-flex h-3 items-end gap-[2px]" aria-hidden>
     {[0, 1, 2].map((i) => (
-      <span key={i} className="block w-[3px] bg-framboesa" />
+      <span key={i} className="block w-[3px] bg-forte" />
     ))}
   </span>
 )
 
 /** disquinho pixel quando a faixa não tem capa */
 const Vinyl = () => (
-  <svg viewBox="0 0 12 12" className="h-16 w-16 shrink-0 moldura bg-rosa-claro" shapeRendering="crispEdges" aria-hidden>
-    <path d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z" fill="#55303F" />
-    <path d="M5 5h2v2H5z" fill="#FFB0B0" />
-    <path d="M3 3h1v1H3z" fill="#8E6377" />
+  <svg viewBox="0 0 12 12" className="h-16 w-16 shrink-0 moldura bg-claro" shapeRendering="crispEdges" aria-hidden>
+    <path d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z" className="fill-tinta" />
+    <path d="M5 5h2v2H5z" className="fill-salmao" />
+    <path d="M3 3h1v1H3z" className="fill-tinta-suave" />
   </svg>
 )
 
@@ -230,7 +230,7 @@ function LastFmCard() {
           <TxtBtn onClick={() => setEditing(true)}>revisar conexão</TxtBtn>
         </div>
       ) : !data ? (
-        <p className="text-sm text-ameixa-suave">carregando músicas...</p>
+        <p className="text-sm text-tinta-suave">carregando músicas...</p>
       ) : (
         <>
           <div className="flex items-center gap-3">
@@ -248,7 +248,7 @@ function LastFmCard() {
                 )}
               </p>
               <p className="truncate text-sm font-bold">{shown?.name ?? '--'}</p>
-              <p className="truncate text-xs text-ameixa-suave">{shown?.artist}</p>
+              <p className="truncate text-xs text-tinta-suave">{shown?.artist}</p>
             </div>
             <div className="shrink-0 moldura px-2 py-1 text-center">
               <p className="font-pixel text-2xl leading-none">{data.total}</p>
@@ -259,7 +259,7 @@ function LastFmCard() {
             <ul className="mt-3 space-y-1 border-t-2 border-dashed border-linha pt-2 text-xs">
               {recent.map((t, i) => (
                 <li key={`${t.uts}-${i}`} className="flex gap-2">
-                  <span className="shrink-0 text-ameixa-suave">{t.uts ? hhmm(t.uts) : '--:--'}</span>
+                  <span className="shrink-0 text-tinta-suave">{t.uts ? hhmm(t.uts) : '--:--'}</span>
                   <span className="min-w-0 truncate">
                     <b>{t.name}</b> · {t.artist}
                   </span>
@@ -288,7 +288,7 @@ function AutoTextarea({ value, onChange, placeholder }: { value: string; onChang
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full resize-none overflow-hidden moldura p-3 text-[15px] leading-relaxed outline-none placeholder:text-ameixa-clara focus:bg-rosa-claro"
+      className="w-full resize-none overflow-hidden moldura p-3 text-[15px] leading-relaxed outline-none placeholder:text-tinta-clara focus:bg-claro"
     />
   )
 }
@@ -337,7 +337,7 @@ function TagInput({ tags, onChange }: { tags: string[]; onChange: (t: string[]) 
 const Rings = () => (
   <div className="absolute bottom-3 left-1.5 top-3 flex flex-col justify-around" aria-hidden>
     {[0, 1, 2].map((i) => (
-      <span key={i} className="block h-3 w-3 moldura bg-rosa" />
+      <span key={i} className="block h-3 w-3 moldura bg-fundo" />
     ))}
   </div>
 )
@@ -380,7 +380,7 @@ export function DiaryScreen() {
             <p className="mb-1 text-xs font-bold">humor (opcional)</p>
             <div className="flex justify-around">
               {MOODS.map((m) => (
-                <span key={m.id} className={`border-2 ${active.mood === m.id ? 'border-linha bg-chiclete' : 'border-transparent'}`}>
+                <span key={m.id} className={`border-2 ${active.mood === m.id ? 'border-linha bg-destaque' : 'border-transparent'}`}>
                   <Emoticon id={m.id} label={m.label} onClick={() => patch(active.id, { mood: active.mood === m.id ? null : m.id })} />
                 </span>
               ))}
@@ -410,7 +410,7 @@ export function DiaryScreen() {
         <PixelCard title="nova entrada">
           <div className="mb-2 flex min-h-5 flex-wrap items-center gap-1.5 text-xs">
             <span className="font-bold">humor de hoje:</span>
-            {todayCounts.length === 0 && <span className="text-ameixa-clara">nenhum ainda</span>}
+            {todayCounts.length === 0 && <span className="text-tinta-clara">nenhum ainda</span>}
             {todayCounts.map((c) => (
               <span key={c.id} className="flex items-center gap-0.5">
                 <Emoticon id={c.id} size="sm" />x{c.n}
@@ -433,7 +433,7 @@ export function DiaryScreen() {
       {grouped.length === 0 && !active && <p className="text-center text-sm">// nenhum log ainda</p>}
       {grouped.map(([date, list]) => (
         <section key={date} className="space-y-3">
-          <p className="inline-block bg-framboesa px-2 py-0.5 text-xs font-bold text-white">
+          <p className="inline-block bg-forte px-2 py-0.5 text-xs font-bold text-white">
             {date === app.today ? 'hoje' : date.split('-').reverse().join('/')}
           </p>
           {list.map((e) => (
@@ -441,8 +441,8 @@ export function DiaryScreen() {
               <Rings />
               <div className="flex items-start gap-2 p-4">
                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => editEntry(e.id)}>
-                  <p className="text-[11px] font-bold text-ameixa-suave">{e.time.slice(0, 5)}</p>
-                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{e.text || <span className="text-ameixa-clara">(sem texto)</span>}</p>
+                  <p className="text-[11px] font-bold text-tinta-suave">{e.time.slice(0, 5)}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{e.text || <span className="text-tinta-clara">(sem texto)</span>}</p>
                   {e.tags.length > 0 && (
                     <span className="mt-2 flex flex-wrap gap-1">
                       {e.tags.map((t) => (

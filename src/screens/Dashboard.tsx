@@ -21,21 +21,21 @@ function HabitRow({ habit }: { habit: Habit }) {
     <div className="border-b-2 border-dashed border-linha py-2 last:border-b-0">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-sm font-bold">{habit.name}</span>
-        <span className="shrink-0 text-[11px] text-ameixa-suave">
+        <span className="shrink-0 text-[11px] text-tinta-suave">
           {habit.category && `${habit.category} // `}
           {habit.goal}x/sem
         </span>
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
         {habit.stars > 0 ? (
-          <span className="moldura bg-framboesa px-2 py-0.5 text-sm font-bold text-white">★ x{habit.stars}</span>
+          <span className="moldura bg-forte px-2 py-0.5 text-sm font-bold text-white">★ x{habit.stars}</span>
         ) : (
           Array.from({ length: habit.goal }, (_, i) => (
             <button
               key={i}
               type="button"
               onClick={() => app.habitBox(habit.id, i)}
-              className={`min-h-[36px] text-sm font-bold ${i < habit.checks ? 'bg-chiclete' : ''}`}
+              className={`min-h-[36px] text-sm font-bold ${i < habit.checks ? 'bg-destaque' : ''}`}
               aria-label={`${habit.name} ${i + 1}/${habit.goal}`}
             >
               {i < habit.checks ? '[X]' : '[ ]'}
@@ -46,7 +46,7 @@ function HabitRow({ habit }: { habit: Habit }) {
           <button
             type="button"
             onClick={() => app.habitExtra(habit.id)}
-            className="ml-auto min-h-[36px] moldura bg-chiclete px-2 text-[11px] font-bold shadow-[2px_2px_0px_0px_var(--color-sombra)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+            className="ml-auto min-h-[36px] moldura bg-destaque px-2 text-[11px] font-bold shadow-[2px_2px_0px_0px_var(--color-sombra)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
           >
             [ + EXECUTAR EXTRA ]
           </button>
@@ -55,7 +55,7 @@ function HabitRow({ habit }: { habit: Habit }) {
       {(urgent || locked) && (
         <p className="mt-1 flex flex-wrap gap-1 text-[11px] font-bold">
           {urgent && <Tag tone="salmao">! {left <= 1 ? 'vence hoje' : `vence em ${left}d`} // faltam {needs}</Tag>}
-          {locked && <span className="text-ameixa-suave">// marcado hoje</span>}
+          {locked && <span className="text-tinta-suave">// marcado hoje</span>}
         </p>
       )}
     </div>
@@ -79,14 +79,14 @@ function WeekMini() {
           return (
             <div key={k} className="flex flex-col items-center gap-1">
               <div className={`flex h-10 w-full items-end moldura ${s ? 'bg-white' : 'border-dashed'}`}>
-                {s && s.planned > 0 && <div className="w-full bg-chiclete-forte" style={{ height: `${Math.max(pct, 6)}%` }} />}
+                {s && s.planned > 0 && <div className="w-full bg-barra" style={{ height: `${Math.max(pct, 6)}%` }} />}
               </div>
-              <span className={`px-0.5 text-[11px] font-bold ${k === app.today ? 'bg-framboesa text-white' : ''}`}>{DIAS_LETRA[parseKey(k).getDay()]}</span>
+              <span className={`px-0.5 text-[11px] font-bold ${k === app.today ? 'bg-forte text-white' : ''}`}>{DIAS_LETRA[parseKey(k).getDay()]}</span>
             </div>
           )
         })}
       </div>
-      <p className="mt-2 text-xs text-ameixa-suave">
+      <p className="mt-2 text-xs text-tinta-suave">
         {planned ? `${Math.round((done / planned) * 100)}% do planejado feito até agora` : '// nada marcado ainda'}
       </p>
     </PixelCard>
@@ -116,11 +116,11 @@ export function Dashboard() {
           </button>
           <div className="min-w-0 flex-1">
             <p className="break-words font-pixel text-[22px] leading-tight">&gt;_ olá, {app.profile.name || 'você'}</p>
-            <p className="mt-1.5 text-xs text-ameixa-suave">{date}</p>
+            <p className="mt-1.5 text-xs text-tinta-suave">{date}</p>
             <div className="mt-1 flex min-h-4 flex-wrap items-center gap-1">
-              <span className="text-xs text-ameixa-suave">humor hoje:</span>
+              <span className="text-xs text-tinta-suave">humor hoje:</span>
               {app.todayMoods.length === 0 ? (
-                <span className="text-[11px] text-ameixa-clara">--</span>
+                <span className="text-[11px] text-tinta-clara">--</span>
               ) : (
                 app.todayMoods.map((m, i) => <Emoticon key={i} id={m} size="sm" />)
               )}
@@ -132,7 +132,7 @@ export function Dashboard() {
         </div>
         <div className="mt-4 border-t-2 border-dashed border-linha pt-3">
           <WithHelp help="toque num humor pra abrir um log novo no diário, já com ele.">
-            <p className="text-xs font-bold">como você está?</p>
+            <p className="text-xs font-bold">qual o humor agora?</p>
           </WithHelp>
           <div className="mt-3 flex justify-around">
             {MOODS.map((m) => (
@@ -156,11 +156,11 @@ export function Dashboard() {
           </b>
         </div>
         {total > 0 && (
-          <p className="mb-1 truncate text-xs text-ameixa-suave">
+          <p className="mb-1 truncate text-xs text-tinta-suave">
           {next?.time ? (
             <>
               próximo:{' '}
-              <b className="text-ameixa">
+              <b className="text-tinta">
                 {next.time} {next.title}
               </b>{' '}
               · {fmtIn(toMin(next.time) - toMin(hm(app.now)))}
@@ -170,7 +170,7 @@ export function Dashboard() {
           )}
           </p>
         )}
-        {total === 0 && <p className="py-2 text-xs text-ameixa-suave">// dia livre</p>}
+        {total === 0 && <p className="py-2 text-xs text-tinta-suave">// dia livre</p>}
         {app.todayItems.map((i) => (
           <ItemRow key={i.key} item={i} date={app.today} />
         ))}
@@ -189,12 +189,12 @@ export function Dashboard() {
           weekend ? 'no fim de semana aparecem só os hábitos de fim de semana.' : 'de seg a sex aparecem só os hábitos de seg a sex.'
         } [ editar ] cria e muda os hábitos.`}
       >
-        {app.todayHabits.length === 0 && <p className="py-3 text-xs text-ameixa-suave">// sem hábitos {weekend ? 'de fim de semana' : 'de seg a sex'}</p>}
+        {app.todayHabits.length === 0 && <p className="py-3 text-xs text-tinta-suave">// sem hábitos {weekend ? 'de fim de semana' : 'de seg a sex'}</p>}
         {app.todayHabits.map((h) => (
           <HabitRow key={h.id} habit={h} />
         ))}
         {app.allHabitsDone && (
-          <p className="-mx-4 -mb-1 mt-1 border-t-2 border-linha bg-chiclete px-4 py-2.5 text-xs font-bold">
+          <p className="-mx-4 -mb-1 mt-1 border-t-2 border-linha bg-destaque px-4 py-2.5 text-xs font-bold">
             [ OK ] metas da semana batidas! extras valem XP em dobro.
           </p>
         )}
@@ -211,7 +211,7 @@ export function Dashboard() {
           value={app.quickNote}
           onChange={(e) => app.setQuickNote(e.target.value)}
           placeholder=">_ despejo mental..."
-          className="h-28 w-full resize-none moldura p-3 text-[15px] leading-relaxed outline-none placeholder:text-ameixa-clara focus:bg-rosa-claro"
+          className="h-28 w-full resize-none moldura p-3 text-[15px] leading-relaxed outline-none placeholder:text-tinta-clara focus:bg-claro"
         />
         {app.quickNote.trim() && <TxtBtn onClick={app.archiveQuickNote}>salvar como nota</TxtBtn>}
       </PixelCard>

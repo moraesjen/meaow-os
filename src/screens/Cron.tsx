@@ -94,13 +94,13 @@ function DayView({ sel, setSel }: { sel: string; setSel: (k: string) => void }) 
                 type="button"
                 onClick={() => pick(k)}
                 aria-pressed={on}
-                className={`flex flex-col items-center gap-0.5 moldura py-1.5 ${on ? 'bg-framboesa text-white' : 'bg-white'} ${
-                  k === app.today && !on ? 'shadow-[inset_0_-4px_0_0_var(--color-chiclete-forte)]' : ''
+                className={`flex flex-col items-center gap-0.5 moldura py-1.5 ${on ? 'bg-forte text-white' : 'bg-white'} ${
+                  k === app.today && !on ? 'shadow-[inset_0_-4px_0_0_var(--color-barra)]' : ''
                 }`}
               >
                 <span className="text-[11px] font-bold">{DIAS[kd.getDay()]}</span>
                 <span className="font-pixel text-xl leading-none">{kd.getDate()}</span>
-                <span className={`text-[11px] ${on ? '' : 'text-ameixa-suave'}`}>{n || '·'}</span>
+                <span className={`text-[11px] ${on ? '' : 'text-tinta-suave'}`}>{n || '·'}</span>
               </button>
             )
           })}
@@ -122,20 +122,20 @@ function DayView({ sel, setSel }: { sel: string; setSel: (k: string) => void }) 
         bodyClass=""
         help="toque num horário vazio pra adicionar algo naquela hora. toque num item pra editar ou excluir."
       >
-        <button type="button" onClick={() => setNight((v) => !v)} className="w-full border-b-2 border-dashed border-linha/25 py-2 text-xs font-bold text-ameixa-suave">
+        <button type="button" onClick={() => setNight((v) => !v)} className="w-full border-b-2 border-dashed border-linha/25 py-2 text-xs font-bold text-tinta-suave">
           [ {night ? '- esconder' : '+ mostrar'} madrugada 00h–05h ]
         </button>
         {hours.map((h) => {
           const list = byHour.get(h) ?? []
           const cur = isToday && h === curH
           return (
-            <div key={h} ref={cur ? nowRef : undefined} className={`flex border-b-2 border-dashed border-linha/50 last:border-b-0 ${cur ? 'bg-rosa-claro' : ''}`}>
+            <div key={h} ref={cur ? nowRef : undefined} className={`flex border-b-2 border-dashed border-linha/50 last:border-b-0 ${cur ? 'bg-claro' : ''}`}>
               <button
                 type="button"
                 onClick={() => setAdding(adding === h ? null : h)}
                 title={`adicionar às ${pad(h)}:00`}
                 className={`w-14 shrink-0 border-r-2 border-linha py-3 text-center font-pixel text-lg leading-none ${
-                  cur ? 'text-ameixa underline decoration-chiclete-forte decoration-4 underline-offset-4' : 'text-ameixa-suave'
+                  cur ? 'text-tinta underline decoration-barra decoration-4 underline-offset-4' : 'text-tinta-suave'
                 }`}
               >
                 {pad(h)}h
@@ -153,7 +153,7 @@ function DayView({ sel, setSel }: { sel: string; setSel: (k: string) => void }) 
                     <button
                       type="button"
                       onClick={() => setAdding(h)}
-                      className="block min-h-[44px] w-full text-left text-sm text-ameixa-clara active:text-ameixa"
+                      className="block min-h-[44px] w-full text-left text-sm text-tinta-clara active:text-tinta"
                       aria-label={`adicionar às ${pad(h)}h`}
                     >
                       +
@@ -182,7 +182,7 @@ function FixedItem({ r }: { r: RoutineItem }) {
   const [editing, setEditing] = useState(false)
   if (editing) {
     return (
-      <div className="-mx-4 border-b border-dashed border-linha/25 bg-rosa-claro px-4 py-3 last:border-b-0">
+      <div className="-mx-4 border-b border-dashed border-linha/25 bg-claro px-4 py-3 last:border-b-0">
         <ItemEditor routine={r} onDone={() => setEditing(false)} onDelete={() => app.removeRoutine(r.id)} />
       </div>
     )
@@ -191,7 +191,7 @@ function FixedItem({ r }: { r: RoutineItem }) {
     <button
       type="button"
       onClick={() => setEditing(true)}
-      className="flex w-full items-center gap-3 border-b border-dashed border-linha/25 py-2.5 text-left last:border-b-0 active:bg-rosa-claro"
+      className="flex w-full items-center gap-3 border-b border-dashed border-linha/25 py-2.5 text-left last:border-b-0 active:bg-claro"
     >
       <span className="w-[62px] shrink-0 font-pixel text-2xl leading-none">{r.time}</span>
       <span className="min-w-0 flex-1">
@@ -230,7 +230,7 @@ function FixedEditor() {
           </>
         }
       >
-        {sorted.length === 0 && <p className="py-3 text-sm text-ameixa-suave">// nenhum item fixo ainda</p>}
+        {sorted.length === 0 && <p className="py-3 text-sm text-tinta-suave">// nenhum item fixo ainda</p>}
         {sorted.map((r) => (
           <FixedItem key={r.id} r={r} />
         ))}
