@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
 import type { MoodId, Profile } from './types'
 import { DAY_PRESETS, DIAS, DIAS_LETRA, moodSrc, NEON, SEMANA } from './data'
@@ -193,23 +193,25 @@ export function Emoticon({ id, onClick, size = 'md', label }: { id: MoodId; onCl
 /** Cursor de bloco piscando (referência sutil de terminal) */
 export const Cursor = () => <span className="cursor-blink" aria-hidden>█</span>
 
+/** "digita" o texto só ao entrar na tela; se ele mudar depois (ex.: título da nota), aparece na hora, sem piscar */
 function useTypewriter(text: string, speed = 16) {
-  const [n, setN] = useState(text.length)
+  const [n, setN] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? -1 : 0))
+  const len = useRef(text.length)
+  len.current = text.length
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      setN(text.length)
-      return
-    }
+    if (n < 0) return
     let i = 0
-    setN(0)
     const t = setInterval(() => {
       i += 1
-      setN(i)
-      if (i >= text.length) clearInterval(t)
+      if (i >= len.current) {
+        clearInterval(t)
+        setN(-1)
+      } else setN(i)
     }, speed)
     return () => clearInterval(t)
-  }, [text, speed])
-  return text.slice(0, n)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return n < 0 ? text : text.slice(0, n)
 }
 
 /**

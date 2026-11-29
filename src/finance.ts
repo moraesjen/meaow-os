@@ -1,4 +1,4 @@
-import type { Bill, Entry, FinanceState, Leftover, Limit, Purchase, Receivable } from './types'
+import type { Bill, Entry, EntryOrigin, FinanceState, Leftover, Limit, Purchase, Receivable } from './types'
 import { MESES, addDays, dateKey, norm, parseKey, sum, uid } from './lib'
 
 /* ============================================================
@@ -29,8 +29,20 @@ export function nextCycleStart(start: Date, payDay: number) {
   const ny = start.getMonth() === 11 ? start.getFullYear() + 1 : start.getFullYear()
   return new Date(ny, nm, Math.min(payDay, daysInMonth(ny, nm)))
 }
-/** fim do mês financeiro (exclusivo) = o próximo dia de pagamento */
-export const cycleEnd = (startKey: string, payDay: number) => dateKey(nextCycleStart(parseKey(startKey), payDay))
+/**
+ * fim do mês financeiro (exclusivo) = o próximo dia de pagamento.
+ * se o mês começou uns dias ANTES do dia (o salário caiu adiantado), ele é o mês daquele pagamento:
+ * termina no pagamento seguinte (ex.: pagamento dia 2, salário caiu 29/11 → mês de 29/11 a 01/01)
+ */
+export function cycleEnd(startKey: string, payDay: number) {
+  const nominal = dueOnOrAfter(startKey, payDay)
+  const diasAntes = Math.round((parseKey(nominal).getTime() - parseKey(startKey).getTime()) / 86_400_000)
+  const adiantado = diasAntes > 0 && diasAntes <= SALARIO_ANTES_DIAS
+  return dateKey(nextCycleStart(parseKey(adiantado ? nominal : startKey), payDay))
+}
+/** fim do mês atual: o escolhido ao mudar o dia do pagamento ou o calculado */
+export const currentEnd = (f: FinanceState) =>
+  f.fimMes && f.cycleStart && f.fimMes > f.cycleStart ? f.fimMes : cycleEnd(f.cycleStart, f.diaPagamento)
 export const prevCycleStart = (startKey: string, payDay: number) => dateKey(cycleStartFor(addDays(parseKey(startKey), -1), payDay))
 export const cycleLabel = (startKey: string) => {
   const s = parseKey(startKey)
@@ -72,7 +84,9 @@ export function advanceBill(b: Bill): Bill | null {
 
 /* ---------------- lançamentos ---------------- */
 
-export const balanceOf = (f: FinanceState) => round2(sum(f.entries.map((e) => (e.kind === 'entrada' ? e.valor : -e.valor))))
+const signedValue = (e: Entry) => (e.kind === 'entrada' ? e.valor : -e.valor)
+
+export const balanceOf = (f: FinanceState) => round2(sum(f.entries.map(signedValue)))
 
 /** lançamento novo (fica no topo da lista). `id` opcional p/ achar o lançamento depois (ex.: editar/desfazer logo após lançar) */
 export const addEntry = (f: FinanceState, e: Omit<Entry, 'id'> & { id?: string }): FinanceState => ({ ...f, entries: [{ ...e, id: e.id ?? uid() }, ...f.entries] })
@@ -100,18 +114,31 @@ export function canUndoPayment(f: FinanceState, e: Entry) {
   return !!cur && cur.vence === next.vence && cur.parcelaAtual === next.parcelaAtual
 }
 
-/** apaga um lançamento. se era pagamento de conta, a conta volta pro vencimento de antes */
+/**
+ * apaga um lançamento e desfaz o que ele tinha feito:
+ * - pagamento de conta: a conta volta pro vencimento de antes
+ * - "recebi" de um "a receber": ele volta pra lista de a receber
+ * - salário que abriu o mês antes do dia: o mês volta a ser o anterior (e a sobra que ele guardou sai)
+ */
 export function removeEntry(f: FinanceState, id: string): FinanceState {
   const e = f.entries.find((x) => x.id === id)
   if (!e) return f
-  let bills = f.bills
+  let { bills, receivables, leftovers, cycleStart } = f
   if (e.origem?.tipo === 'conta' && canUndoPayment(f, e)) {
     const snap = e.origem.bill
     bills = bills.some((b) => b.id === snap.id)
       ? bills.map((b) => (b.id === snap.id ? { ...b, vence: snap.vence, parcelaAtual: snap.parcelaAtual } : b))
       : [...bills, snap]
   }
-  return { ...f, bills, entries: f.entries.filter((x) => x.id !== id) }
+  // veio do "a receber" (inclusive salário atrasado): volta pra lista com o valor de antes
+  const item = e.origem?.tipo === 'receber' || e.origem?.tipo === 'salario' ? e.origem.item : undefined
+  if (item) receivables = receivables.some((r) => r.id === item.id) ? receivables.map((r) => (r.id === item.id ? item : r)) : [...receivables, item]
+  if (e.origem?.tipo === 'salario' && e.origem.reabre && f.cycleStart === e.date) {
+    const { reabre } = e.origem
+    cycleStart = reabre.cycleStart
+    if (reabre.leftover) leftovers = leftovers.filter((l) => l.id !== reabre.leftover)
+  }
+  return { ...f, bills, receivables, leftovers, cycleStart, entries: f.entries.filter((x) => x.id !== id) }
 }
 
 /** "ajustar saldo": lança a diferença p/ o saldo em conta ficar igual ao do banco */
@@ -121,45 +148,56 @@ export function adjustBalance(f: FinanceState, real: number, date: string, desc 
   return addEntry(f, { kind: diff > 0 ? 'entrada' : 'gasto', date, desc, categoria: 'ajuste', valor: Math.abs(diff), origem: { tipo: 'ajuste' } })
 }
 
-/** marcou "recebi": sai de "a receber" e vira entrada */
-export function receiveMoney(f: FinanceState, id: string, valor: number, date: string): FinanceState {
+/**
+ * marcou "recebi": sai de "a receber" e vira entrada.
+ * recebeu menos e o resto ainda vem (`restoVem`): o resto continua na lista.
+ * salário que atrasou: entra como o salário do mês
+ */
+export function receiveMoney(f: FinanceState, id: string, valor: number, date: string, restoVem = false): FinanceState {
   const r = f.receivables.find((x) => x.id === id)
   if (!r) return f
-  return addEntry(
-    { ...f, receivables: f.receivables.filter((x) => x.id !== id) },
-    { kind: 'entrada', date, desc: `recebido: ${r.desc}`, categoria: 'a receber', valor, origem: { tipo: 'receber' } },
-  )
+  const resto = round2(r.valor - valor)
+  const receivables = restoVem && resto > 0.005 ? f.receivables.map((x) => (x.id === id ? { ...x, valor: resto } : x)) : f.receivables.filter((x) => x.id !== id)
+  if (r.salario) return addEntry({ ...f, receivables }, { kind: 'entrada', date, desc: r.desc, categoria: 'salário', valor, origem: { tipo: 'salario', item: r } })
+  return addEntry({ ...f, receivables }, { kind: 'entrada', date, desc: `recebido: ${r.desc}`, categoria: 'a receber', valor, origem: { tipo: 'receber', item: r } })
 }
 
 /* ---------------- configuração ---------------- */
 
-/** primeira vez: saldo de hoje + dia do pagamento + salário (opcional) */
-export function setupFinance(f: FinanceState, o: { saldo: number; dia: number; renda: number; today: string }): FinanceState {
-  const base: FinanceState = { ...f, renda: o.renda, diaPagamento: o.dia, cycleStart: dateKey(cycleStartFor(parseKey(o.today), o.dia)), inicio: o.today }
+/**
+ * primeira vez: saldo de hoje + dia do pagamento + salário (opcional).
+ * jaCaiu: o salário do próximo pagamento já caiu (dias antes) e está nesse saldo: o mês começa hoje e no dia não entra outro
+ */
+export function setupFinance(f: FinanceState, o: { saldo: number; dia: number; renda: number; today: string; jaCaiu?: boolean }): FinanceState {
+  const cycleStart = o.jaCaiu ? o.today : dateKey(cycleStartFor(parseKey(o.today), o.dia))
+  const base: FinanceState = { ...f, renda: o.renda, diaPagamento: o.dia, cycleStart, inicio: o.today }
   return adjustBalance(base, o.saldo, o.today, 'saldo inicial')
+}
+
+/** mudou o dia do pagamento: as duas datas possíveis pro próximo salário (o 1º dia novo depois de hoje e o do mês seguinte) */
+export function nextPaydayOptions(dia: number, today: string): [string, string] {
+  const a = dueOnOrAfter(dateKey(addDays(parseKey(today), 1)), dia)
+  return [a, nextMonthDue(a, dia)]
+}
+
+/** pra qual das duas datas o app iria sozinho (o calculado pelo dia novo, se ainda não passou) */
+export function defaultNextPayday(f: FinanceState, dia: number, today: string) {
+  const opts = nextPaydayOptions(dia, today)
+  if (!f.cycleStart) return opts[0]
+  const calc = dia === f.diaPagamento ? currentEnd(f) : cycleEnd(f.cycleStart, dia)
+  return opts.includes(calc) ? calc : opts[0]
 }
 
 /**
  * muda o dia do pagamento / o salário (o saldo não muda).
- * o mês atual passa a começar em outro dia: o que estava marcado pro mês atual
- * ("já gastou antes de anotar", sobra liberada, comprado antes de anotar) continua valendo nele.
+ * o mês atual continua começando onde começou (nada do que já foi lançado muda de mês);
+ * `proximo`: quando cai o próximo salário (vira o fim do mês atual)
  */
-export function changeConfig(f: FinanceState, dia: number, renda: number, today: string): FinanceState {
-  const cycleStart = dateKey(cycleStartFor(parseKey(today), dia))
-  const old = f.cycleStart
-  if (!old || old === cycleStart) return { ...f, diaPagamento: dia, renda, cycleStart }
-  return {
-    ...f,
-    diaPagamento: dia,
-    renda,
-    cycleStart,
-    limits: f.limits.map((l) => ({
-      ...l,
-      ...(l.liberado === old ? { liberado: cycleStart } : {}),
-      ...(l.antes?.ciclo === old ? { antes: { ...l.antes, ciclo: cycleStart } } : {}),
-    })),
-    purchases: f.purchases.map((p) => (p.compradoAntes === old ? { ...p, compradoAntes: cycleStart } : p)),
-  }
+export function changeConfig(f: FinanceState, dia: number, renda: number, proximo?: string): FinanceState {
+  if (!f.cycleStart) return { ...f, diaPagamento: dia, renda }
+  const calc = cycleEnd(f.cycleStart, dia)
+  const fimMes = proximo && proximo > f.cycleStart && proximo !== calc ? proximo : undefined
+  return { ...f, diaPagamento: dia, renda, fimMes }
 }
 
 /* ---------------- o cálculo do mês ---------------- */
@@ -217,7 +255,7 @@ const countsForLimit = (e: Entry) => e.kind === 'gasto' && !e.origem
 
 export function calcFinance(f: FinanceState, today: string): FinanceCalc {
   const start = f.cycleStart || today
-  const end = cycleEnd(start, f.diaPagamento)
+  const end = f.cycleStart ? currentEnd(f) : cycleEnd(start, f.diaPagamento)
   const inCycle = (d: string) => d >= start && d < end
   const emConta = balanceOf(f)
   const guardado = round2(sum(f.leftovers.filter((l) => !l.resgatado).map((l) => l.valor)))
@@ -283,16 +321,123 @@ export function calcFinance(f: FinanceState, today: string): FinanceCalc {
  * - limites e compras do mês recomeçam sozinhos (são contados por mês)
  * - o salário entra sozinho e banca o cofre do mês novo (se vier diferente, é só editar no extrato)
  */
-export function closeCycle(f: FinanceState, newStart: string): FinanceState {
+export function closeCycle(f: FinanceState, start: string): FinanceState {
   const guardado = sum(f.leftovers.filter((l) => !l.resgatado).map((l) => l.valor))
-  const overdue = sum(f.bills.filter((b) => b.vence < newStart).map((b) => b.valor))
-  const sobra = round2(balanceOf(f) - overdue - guardado)
+  const overdue = sum(f.bills.filter((b) => b.vence < start).map((b) => b.valor))
+  // só o que entrou/saiu ATÉ a véspera é do mês que acabou (o salário e os gastos do dia da virada já são do mês novo)
+  const ateVespera = round2(sum(f.entries.filter((e) => e.date < start).map(signedValue)))
+  const sobra = round2(ateVespera - overdue - guardado)
+  const ate = dateKey(addDays(parseKey(start), -1))
   const leftovers: Leftover[] =
-    sobra > 0.005 && f.cycleStart ? [{ id: uid(), ciclo: cycleLabel(f.cycleStart), valor: sobra, resgatado: false }, ...f.leftovers] : f.leftovers
-  const base: FinanceState = { ...f, cycleStart: newStart, leftovers, dismissed: [] }
-  const jaEntrou = f.entries.some((e) => e.origem?.tipo === 'salario' && e.date === newStart)
-  if (f.renda <= 0 || jaEntrou) return base
-  return addEntry(base, { kind: 'entrada', date: newStart, desc: `salário de ${cycleLabel(newStart)}`, categoria: 'salário', valor: f.renda, origem: { tipo: 'salario' } })
+    sobra > 0.005 && f.cycleStart
+      ? [{ id: uid(), ciclo: cycleLabel(f.cycleStart), valor: sobra, resgatado: false, de: f.cycleStart, ate }, ...f.leftovers]
+      : f.leftovers
+  // o fim escolhido à mão (ao mudar o dia do pagamento) era só pro mês que acabou
+  return { ...f, cycleStart: start, leftovers, dismissed: [], fimMes: undefined, virada: undefined }
+}
+
+/** a sobra que a virada acabou de guardar (0 se o mês não deixou sobra) */
+const newLeftover = (before: FinanceState, after: FinanceState) => (after.leftovers.length > before.leftovers.length ? after.leftovers[0] : undefined)
+
+/* ---------------- salário: no dia, antes ou depois ---------------- */
+
+/** o salário pode cair até 10 dias antes do dia do pagamento: aí o mês novo já começa no dia em que ele caiu */
+export const SALARIO_ANTES_DIAS = 10
+
+/** é um lançamento de salário? (o automático, ou um "recebi" do tipo salário) */
+export const isSalary = (e: Entry) => e.kind === 'entrada' && (e.origem?.tipo === 'salario' || (!e.origem && norm(e.categoria) === 'salário'))
+
+/** primeiro dia da janela em que um salário que cai é o do mês que vem (até 10 dias antes do pagamento) */
+export const salaryWindowStart = (payday: string) => dateKey(addDays(parseKey(payday), -SALARIO_ANTES_DIAS))
+
+/**
+ * Virada automática no dia do pagamento (`nominal`).
+ * Se o salário já tinha caído nos dias antes (lançado como "recebi" do tipo salário), o mês novo começa no dia dele
+ * e não entra outro. Senão, o salário do cadastro entra sozinho no dia do pagamento.
+ */
+export function turnMonth(f: FinanceState, nominal: string): FinanceState {
+  const from = salaryWindowStart(nominal)
+  const early = f.entries
+    .filter((e) => e.date >= from && e.date < nominal && e.date >= f.cycleStart)
+    .filter((e) => isSalary(e) || (e.kind === 'entrada' && !e.origem && /sal[aá]rio/i.test(e.desc)))
+    .sort((a, b) => a.date.localeCompare(b.date))[0]
+  if (early) {
+    const next = closeCycle(f, early.date)
+    const left = newLeftover(f, next)
+    const origem: EntryOrigin = { tipo: 'salario', reabre: { cycleStart: f.cycleStart, leftover: left?.id } }
+    return {
+      ...next,
+      virada: { em: early.date, sobra: left?.valor ?? 0, antes: true },
+      entries: next.entries.map((e) => (e.id === early.id ? { ...e, categoria: 'salário', origem } : e)),
+    }
+  }
+  const next = closeCycle(f, nominal)
+  const sobra = newLeftover(f, next)?.valor ?? 0
+  const jaEntrou = f.entries.some((e) => e.origem?.tipo === 'salario' && e.date === nominal)
+  if (f.renda <= 0 || jaEntrou) return { ...next, virada: { em: nominal, sobra } }
+  const id = uid()
+  return addEntry(
+    { ...next, virada: { em: nominal, salario: id, sobra } },
+    { id, kind: 'entrada', date: nominal, desc: `salário de ${cycleLabel(nominal)}`, categoria: 'salário', valor: f.renda, origem: { tipo: 'salario' } },
+  )
+}
+
+/** vira todos os meses que já começaram (o app pode ter ficado dias ou meses sem abrir: cada salário entra no seu dia) */
+export function turnDue(f: FinanceState, today: string): FinanceState {
+  let g = f
+  for (let i = 0; i < 36 && g.cycleStart; i++) {
+    const payday = currentEnd(g)
+    if (payday > today) break
+    g = turnMonth(g, payday)
+  }
+  return g
+}
+
+/** o salário que entrou sozinho ainda não caiu: sai do extrato e fica em "a receber" até cair */
+export function salaryNotYet(f: FinanceState, id: string): FinanceState {
+  const e = f.entries.find((x) => x.id === id)
+  if (!e) return f
+  const r: Receivable = { id: uid(), desc: e.desc, valor: e.valor, salario: true }
+  return { ...f, virada: undefined, entries: f.entries.filter((x) => x.id !== id), receivables: [r, ...f.receivables] }
+}
+
+/** o que acontece ao lançar um salário que caiu em `date` (o app mostra antes de salvar) */
+export type SalaryPlan =
+  | { modo: 'abre'; payday: string } // caiu antes do dia: começa o mês novo agora
+  | { modo: 'corrige'; entry: Entry } // o mês atual já tem salário: corrige valor/data dele
+  | { modo: 'soma' } // mês sem salário ainda (atrasou, ou renda variável): só entra
+
+export function salaryPlan(f: FinanceState, date: string): SalaryPlan {
+  const end = currentEnd(f)
+  // o pagamento a que esse salário pertence: o fim do mês atual (caiu nos 10 dias antes dele) ou o dia de pagamento seguinte
+  const payday = date < end && date >= salaryWindowStart(end) ? end : dueOnOrAfter(date, f.diaPagamento)
+  if (date > f.cycleStart && payday > f.cycleStart && date <= payday && date >= salaryWindowStart(payday)) return { modo: 'abre', payday }
+  const atual = f.entries.find((e) => e.origem?.tipo === 'salario' && e.date >= f.cycleStart && e.date < end)
+  return atual ? { modo: 'corrige', entry: atual } : { modo: 'soma' }
+}
+
+/** lança (ou corrige) o salário que caiu em `date`. devolve o estado novo e o id do lançamento */
+export function receiveSalary(f: FinanceState, valor: number, date: string, desc = '', id = uid()): { fin: FinanceState; id: string } {
+  const plan = salaryPlan(f, date)
+  if (plan.modo === 'corrige') {
+    return { fin: { ...f, entries: f.entries.map((e) => (e.id === plan.entry.id ? { ...e, valor, date } : e)) }, id: plan.entry.id }
+  }
+  if (plan.modo === 'abre') {
+    const next = closeCycle(f, date)
+    const leftover = next.leftovers.length > f.leftovers.length ? next.leftovers[0].id : undefined
+    const fin = addEntry(next, {
+      id,
+      kind: 'entrada',
+      date,
+      desc: desc.trim() || `salário de ${cycleLabel(plan.payday)}`,
+      categoria: 'salário',
+      valor,
+      origem: { tipo: 'salario', reabre: { cycleStart: f.cycleStart, leftover } },
+    })
+    return { fin, id }
+  }
+  const fin = addEntry(f, { id, kind: 'entrada', date, desc: desc.trim() || `salário de ${cycleLabel(f.cycleStart)}`, categoria: 'salário', valor, origem: { tipo: 'salario' } })
+  return { fin, id }
 }
 
 /* ---------------- versão anterior -> atual ---------------- */
@@ -314,11 +459,40 @@ type LegacyFinance = Partial<{
 export const isFinanceV2 = (f: unknown): f is FinanceState => !!f && typeof f === 'object' && (f as { v?: unknown }).v === 2
 
 /**
+ * Conserto (roda ao abrir, só age uma vez): a versão anterior lançava o salário automático no dia do pagamento
+ * mesmo quando ele já tinha caído uns dias antes e sido lançado à mão ("salário"). Aí o dinheiro contava 2x.
+ * Junta os dois: fica o que caiu antes, o mês começa no dia dele e a sobra do mês anterior é recalculada.
+ */
+function repairEarlySalary(f: FinanceState): FinanceState {
+  const start = f.cycleStart
+  if (!start || f.renda <= 0) return f
+  const auto = f.entries.find((e) => e.origem?.tipo === 'salario' && !e.origem.reabre && e.date === start && Math.abs(e.valor - f.renda) < 0.01)
+  if (!auto) return f
+  const from = salaryWindowStart(start)
+  const early = f.entries.find(
+    (e) => e.kind === 'entrada' && !e.origem && e.date >= from && e.date < start && (norm(e.categoria) === 'salário' || /sal[aá]rio/i.test(e.desc)),
+  )
+  if (!early) return f
+  const prev = prevCycleStart(start, f.diaPagamento)
+  const left = f.leftovers.find((l) => !l.resgatado && l.ciclo === cycleLabel(prev))
+  const outras = sum(f.leftovers.filter((l) => !l.resgatado && l !== left).map((l) => l.valor))
+  const entries = f.entries.filter((e) => e.id !== auto.id)
+  const ateVespera = round2(sum(entries.filter((e) => e.date < early.date).map(signedValue)))
+  const overdue = sum(f.bills.filter((b) => b.vence < early.date).map((b) => b.valor))
+  const sobra = round2(ateVespera - overdue - outras)
+  const fica = !!left && sobra > 0.005
+  const leftovers = left ? (fica ? f.leftovers.map((l) => (l === left ? { ...l, valor: sobra } : l)) : f.leftovers.filter((l) => l !== left)) : f.leftovers
+  const origem: EntryOrigin = { tipo: 'salario', reabre: { cycleStart: prev, leftover: fica ? left?.id : undefined } }
+  return { ...f, cycleStart: early.date, leftovers, entries: entries.map((e) => (e.id === early.id ? { ...e, categoria: 'salário', origem } : e)) }
+}
+
+/**
  * Converte as finanças da versão anterior (salário somado no dia 1, contas só com "dia")
  * sem mudar o "em conta" que aparecia antes. IDs fixos: rodar 2x dá o mesmo resultado.
+ * Dados já na versão atual só passam pelos consertos (que não fazem nada se não precisar).
  */
 export function migrateFinance(raw: unknown, today: string): FinanceState {
-  if (isFinanceV2(raw)) return raw
+  if (isFinanceV2(raw)) return repairEarlySalary(raw)
   const o = (raw && typeof raw === 'object' ? raw : {}) as LegacyFinance
   const renda = o.renda ?? 0
   const dia = o.diaPagamento ?? 5

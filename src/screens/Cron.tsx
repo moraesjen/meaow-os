@@ -183,14 +183,7 @@ function FixedItem({ r }: { r: RoutineItem }) {
   if (editing) {
     return (
       <div className="-mx-4 border-b border-dashed border-black/25 bg-rosa-claro px-4 py-3 last:border-b-0">
-        <ItemEditor
-          routine={r}
-          onDone={() => setEditing(false)}
-          onDelete={() => {
-            app.removeRoutine(r.id)
-            app.log('[ ok ] removido do cronograma fixo')
-          }}
-        />
+        <ItemEditor routine={r} onDone={() => setEditing(false)} onDelete={() => app.removeRoutine(r.id)} />
       </div>
     )
   }

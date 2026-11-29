@@ -26,6 +26,10 @@ npm run dev
 
 Fora do `~/`, toda tela tem `[ < ]` no topo, que volta pro `~/` (no editor de nota, volta pra lista de notas). O cabeçalho fica preso no topo ao rolar, então o botão está sempre à mão; o `~/` da barra de baixo também leva pra home. Sem foto de perfil, aparece um avatar 8-bit padrão (silhueta sem rosto). As explicações de como cada parte funciona ficam escondidas atrás de um `[ ? ]`: toque pra abrir ali mesmo, toque de novo pra fechar.
 
+**Tudo se desfaz**: cada ação mostra um aviso logo acima da barra de abas (nada de pop-up). Quando ela apaga ou muda algo (tarefa, item fixo, hábito, entrada do diário, nota, adesivo, foto, conta, limite, compra, lançamento, sobra, salário, finanças inteiras...), o aviso traz `[ desfazer ]` por 10 segundos. Tocar no texto fecha o aviso.
+
+No celular, a barra de abas some enquanto o teclado está aberto (mais espaço pra escrever). Se o Android fechar o app no meio do caminho (ex.: ao escolher uma foto), ele volta na mesma tela.
+
 ## Onde ficam os dados
 
 Tudo fica salvo **no próprio aparelho** (`localStorage`, prefixo `jos2:`), então o app funciona offline. Para os dados não ficarem presos num aparelho só:
@@ -92,13 +96,15 @@ scripts/gen-assets.ps1   regenera os PNGs (npm run assets, Windows)
 
 ## Regras principais
 
-**Cronograma fixo → to-do**: cada item fixo tem horário e dias da semana; aparece sozinho no to-do do dia certo e em "ver o dia". Em qualquer linha: `[ ]` conclui; tocar no nome abre editar/excluir (item fixo: excluir só hoje ou de todos os dias).
+**Cronograma fixo → to-do**: cada item fixo tem horário e dias da semana; aparece sozinho no to-do do dia certo e em "ver o dia" (a partir do dia em que foi criado). Em qualquer linha: `[ ]` conclui; tocar no nome abre editar/excluir. Item fixo: excluir só naquele dia ou de todos os dias; editar vale pra **todos os dias** ou **só aquele dia** (ex.: academia mais tarde hoje: o fixo sai só de hoje e entra uma tarefa avulsa no lugar).
 
-**Tarefas**: criadas no to-do (horário opcional) ou num dia do `./cron`. Não feitas continuam aparecendo com "desde dd/mm". Concluídas vão pro arquivo na virada do dia.
+**Tarefas**: criadas no to-do (horário opcional) ou num dia do `./cron`. Não feitas continuam aparecendo com "desde dd/mm". Tarefa de outro dia dá pra concluir adiantado (conta como feita hoje). Concluídas vão pro arquivo na virada do dia; em `./stats → arquivo`, `[ reabrir ]` devolve uma tarefa pro to-do (marcou sem querer ou precisa refazer).
 
 **Status e nível**: +10 XP por item concluído, +20 por hábito, nível a cada 1000 XP. `otimizado` = tudo do dia feito; `pendente` = depois das 20h com mais da metade em aberto.
 
-**Hábitos**: meta semanal em quadradinhos, separados em seg a sex / fim de semana. Meta batida → `[ + EXECUTAR EXTRA ]` → `★ x1`, `★ x2`... Regra "1 marcação por dia" pode ser desligada para testar. Tags do diário usadas 3x+ no mês viram sugestão de hábito. Em `~/habitos` cada hábito é uma linha (meta, categoria, dias); toque pra editar.
+**Hábitos**: meta semanal em quadradinhos, separados em seg a sex / fim de semana. Meta batida → `[ + EXECUTAR EXTRA ]` → `★ x1`, `★ x2`... Regra "1 marcação por dia" pode ser desligada para testar. Tags do diário usadas 3x+ no mês viram sugestão de hábito. Em `~/habitos` cada hábito é uma linha (meta, categoria, dias); toque pra editar. Na edição, **esta semana** mostra os dias do hábito: toque num dia pra marcar ou desmarcar (esqueceu de marcar ontem, marcou no dia errado); `[ tirar 1 ★ ]` tira uma extra marcada sem querer. Mudar a meta não perde o que já foi feito (o que passar dela vira ★). `[ arquivar e zerar a semana agora ]` pede confirmação e se desfaz.
+
+**Diário**: o log aberto salva sozinho; dá pra mudar o **dia e a hora** (esqueceu de escrever na hora) e apagar a entrada.
 
 **Notas**: estampas no fundo inteiro com o texto num contêiner translúcido; adesivos prontos ou PNG do celular (arrastar, girar, mudar tamanho), sempre dentro do papel da nota (até os salvos num aparelho de tela maior). A lista mostra só o papel com o título e o começo do texto; arquivar (tira da lista sem apagar) e apagar ficam dentro da nota. Nota criada e deixada vazia some sozinha ao sair.
 
@@ -111,17 +117,22 @@ scripts/gen-assets.ps1   regenera os PNGs (npm run assets, Windows)
   - **compras do mês**: o preço previsto; `[ comprei ]` pergunta quanto custou e a diferença volta pro livre.
 - **Gastar com o que está no cofre não mexe no saldo livre**: o valor já estava separado. Ex.: salário R$ 2.500, cofre R$ 1.600 → livre R$ 900; R$ 200 no mercado (limite) ou a luz paga → livre continua R$ 900; R$ 100 de lanche (fora do cofre) → livre R$ 800.
 - **O saldo livre nunca fica negativo.** Se os gastos fora do cofre passarem dele, aparece "o livre acabou" + quanto foi usado das sobras guardadas ou "faltam R$ X pro cofre", e as contas descobertas ficam marcadas "sem saldo" (as que vencem primeiro têm prioridade).
-- **Começou no meio do mês?** O que já saiu da conta antes de anotar no app não conta de novo: "já estava paga" (conta) e "comprei antes de anotar" (compra do mês) só marcam, sem lançar gasto; no limite, "já gastou algo disso neste mês" desconta só do limite. Não use `[ + gasto ]` pra isso: ele lança um gasto novo e tira o valor de novo do "em conta". Trocar o dia do pagamento no meio do mês mantém essas marcações.
-- **Virada do mês** (dia do pagamento): o saldo livre que sobrou vai pras **sobras guardadas** (resgatáveis), limites e compras recomeçam e o **salário entra sozinho** (se vier diferente ou não vier, edite ou apague no extrato).
+- **Começou no meio do mês?** O que já saiu da conta antes de anotar no app não conta de novo: "já estava paga" (conta) e "comprei antes de anotar" (compra do mês) só marcam, sem lançar gasto; no limite, "já gastou algo disso neste mês" desconta só do limite. Não use `[ + gasto ]` pra isso: ele lança um gasto novo e tira o valor de novo do "em conta". Ao começar nos dias antes do pagamento, dá pra marcar que o salário já caiu (aí ele não entra de novo no dia). O dia do pagamento não vem preenchido: precisa dizer qual é.
+- **Virada do mês** (dia do pagamento): o que sobrou em conta até a véspera (menos contas atrasadas) vai pras **sobras guardadas**, limites e compras recomeçam e o **salário entra sozinho**. Se o app ficou fechado por mais de um mês, cada mês vira no seu dia. Na aba saldo aparece o card **mês novo** dizendo o que aconteceu e perguntando se o salário caiu mesmo: `[ caiu ]`, `[ outro valor ]`, `[ ainda não caiu ]` ou `já tinha lançado / já estava no saldo`. As sobras aparecem com o período ("29/10 a 28/11"), se resgatam, se editam (toque no nome) e o resgate se desfaz.
+- **Salário caiu antes do dia?** (fim de semana, feriado, adiantamento) Nos 10 dias antes do pagamento, o card do saldo mostra `pagamento em N dias [ o salário já caiu ]`. Ou registre em `+ recebi (entrada)` com o tipo **salário**. O mês novo começa no dia em que caiu, o cofre do mês novo passa a valer e no dia do pagamento **não entra outro salário**. Se o salário tiver sido lançado como uma entrada comum com "salário" na descrição, a virada também reconhece e não duplica (e dados que já ficaram duplicados na versão anterior são consertados sozinhos ao abrir).
+- **Salário atrasou?** `[ ainda não caiu ]` (no card mês novo) ou `[ não caiu ]` (em **mês financeiro**) tira o salário do saldo e deixa ele em **a receber**, marcado "salário que ainda não caiu". Quando cair, `[ recebi ]` lança como o salário do mês. Veio outro valor ou em outro dia? `[ corrigir ]`. Lançar de novo com o tipo salário corrige o do mês em vez de duplicar. Apagar um salário que abriu o mês antes do dia volta tudo pro mês anterior.
+- **Mudou o dia do pagamento?** Em **mês financeiro → editar**, o app pergunta quando cai o próximo salário (as duas datas possíveis). O mês atual continua começando onde começou e vai até esse dia: nada do que já foi lançado muda de mês.
+- **Pagou uma conta ou fez uma compra do mês pelo "registrar"?** Se o nome bate com uma conta do cofre ou uma compra do mês em aberto, o app avisa e oferece `[ pagar a conta ]` / `[ marcar comprei ]` (como gasto solto, o valor continuaria separado no cofre e contaria 2x).
+- **A receber**: recebeu só uma parte? O resto pode continuar na lista ("o resto ainda vem").
 - **Entrou dinheiro sem esperar?** No card "registrar", escolha `+ recebi (entrada)`, diga de onde veio (pix da tia, reembolso, venda...) e, se quiser, o tipo (presente, reembolso, venda, pix, extra; sem escolher fica "extra"). Vai pro "em conta" e pro saldo livre e aparece com + verde. No extrato, cada dia mostra o **saldo no fim do dia**, como no app do banco.
-- **Lançou errado?** Logo depois de lançar aparece `lançado: … [ editar ] [ desfazer ]` no card "registrar"; a aba saldo mostra os **últimos 5 lançamentos** e o extrato mostra todos (toque em qualquer um pra mudar valor, descrição, categoria ou data, ou apagar). O saldo se corrige na hora. Contas, limites, compras e "a receber" também se editam tocando no nome. Valores são formatados enquanto você digita (1200 → 1.200).
+- **Lançou errado?** Logo depois de lançar aparece `lançado: … [ editar ] [ desfazer ]` no card "registrar"; a aba saldo mostra os **últimos 5 lançamentos** e o extrato mostra todos (toque em qualquer um pra mudar valor, descrição, categoria ou data, ou apagar). O saldo se corrige na hora, e apagar desfaz o que o lançamento tinha feito (conta paga volta pro cofre, compra volta pra lista, "recebi" volta pro a receber). Lançou um gasto que era entrada (ou o contrário)? Na edição dá pra trocar o lado. Contas, limites, compras, "a receber" e sobras também se editam tocando no nome (não dá pra ter dois limites com o mesmo nome). Valores são formatados enquanto você digita (1200 → 1.200).
 - Dados da versão anterior são convertidos sozinhos, mantendo o mesmo saldo.
 
 ## Last.fm (opcional)
 
 1. Entre no Last.fm e crie uma chave em https://www.last.fm/api/account/create (qualquer nome de aplicação).
 2. Copie a **API key** (o "shared secret" não é necessário — não compartilhe).
-3. No app, abra `./diario`, toque em `[ conectar ]` no card last.fm, preencha usuário e API key e toque em `[ conectar ]` (a conexão é testada antes de salvar).
+3. No app, abra `./diario`, toque em `[ conectar ]` no card last.fm, preencha usuário e API key e toque em `[ conectar ]` (a conexão é testada antes de salvar). A chave fica nas configurações do app e, com a nuvem ligada, vai junto pros outros aparelhos.
 
 Ou crie um `.env` (veja `.env.example`) com `VITE_LASTFM_USER` e `VITE_LASTFM_API_KEY`.
 

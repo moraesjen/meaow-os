@@ -95,7 +95,7 @@ const byTime = (a: DayItem, b: DayItem) => {
 export function itemsForDate(routine: RoutineItem[], tasks: Task[], dateK: string, todayK: string, includeSkipped = false): DayItem[] {
   const dow = parseKey(dateK).getDay()
   const fromRoutine: DayItem[] = routine
-    .filter((r) => r.title.trim() && r.days.includes(dow) && (includeSkipped || !r.skip.includes(dateK)))
+    .filter((r) => r.title.trim() && r.days.includes(dow) && (!r.createdAt || dateK >= r.createdAt) && (includeSkipped || !r.skip.includes(dateK)))
     .map((r) => ({
       key: `r:${r.id}`,
       kind: 'rotina',
@@ -180,7 +180,7 @@ export function rollWeek(habits: Habit[], prevWeekStart: string): { habits: Habi
         id: uid(),
         weekStart: prevWeekStart,
         label: weekLabel(parseKey(prevWeekStart)),
-        items: live.map(({ name, category, period, goal, checks, stars }) => ({ name, category, period, goal, checks, stars })),
+        items: live.map(({ id, name, category, period, goal, checks, stars }) => ({ id, name, category, period, goal, checks, stars })),
       }
     : null
   return {
@@ -256,8 +256,19 @@ export function usePersisted<T>(key: string, initial: T | (() => T)) {
 export function useNow(intervalMs = 30_000) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), intervalMs)
-    return () => clearInterval(t)
+    const tick = () => setNow(new Date())
+    const t = setInterval(tick, intervalMs)
+    // voltou pro app (celular desbloqueado, aba de novo na frente): atualiza na hora, sem esperar o próximo tique
+    const onShow = () => {
+      if (!document.hidden) tick()
+    }
+    document.addEventListener('visibilitychange', onShow)
+    window.addEventListener('focus', tick)
+    return () => {
+      clearInterval(t)
+      document.removeEventListener('visibilitychange', onShow)
+      window.removeEventListener('focus', tick)
+    }
   }, [intervalMs])
   return now
 }

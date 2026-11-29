@@ -130,7 +130,7 @@ function LastFmConnect({ onDone, canCancel }: { onDone: () => void; canCancel: b
           <li>
             copie a <b>API key</b>. o &quot;shared secret&quot; não precisa.
           </li>
-          <li>cole aqui com o seu usuário e toque em conectar. a chave fica salva só neste aparelho.</li>
+          <li>cole aqui com o seu usuário e toque em conectar. a chave fica salva no app (e vai junto pra nuvem, se ela estiver ligada).</li>
         </ol>
       }
     >
@@ -374,7 +374,7 @@ export function DiaryScreen() {
             </TxtBtn>
           }
           bodyClass="p-4 space-y-4"
-          help="salva sozinho enquanto você escreve. o humor é opcional: toque de novo no mesmo pra tirar. tags que se repetem 3x ou mais no mês viram sugestão de hábito."
+          help="salva sozinho enquanto você escreve. o humor é opcional: toque de novo no mesmo pra tirar. tags que se repetem 3x ou mais no mês viram sugestão de hábito. esqueceu de escrever na hora? mude o dia e a hora lá embaixo."
         >
           <div>
             <p className="mb-1 text-xs font-bold">humor (opcional)</p>
@@ -390,6 +390,21 @@ export function DiaryScreen() {
           <Labeled label="o que você fez hoje? (tags)">
             <TagInput tags={active.tags} onChange={(tags) => patch(active.id, { tags })} />
           </Labeled>
+          <div className="flex items-end gap-3 border-t-2 border-dashed border-black pt-3">
+            <Labeled label="dia" className="min-w-0 flex-1">
+              <Field type="date" value={active.date} max={app.today} onChange={(e) => e.target.value && patch(active.id, { date: e.target.value })} />
+            </Labeled>
+            <Labeled label="hora" className="w-[112px] shrink-0">
+              <Field
+                type="time"
+                value={active.time.slice(0, 5)}
+                onChange={(e) => e.target.value && patch(active.id, { time: `${e.target.value}:${active.time.slice(6, 8) || '00'}` })}
+              />
+            </Labeled>
+          </div>
+          <div className="flex justify-end">
+            <ConfirmDelete label="apagar entrada" onConfirm={() => app.removeDiary(active.id)} />
+          </div>
         </PixelCard>
       ) : (
         <PixelCard title="nova entrada">
@@ -437,7 +452,7 @@ export function DiaryScreen() {
                   )}
                 </button>
                 {e.mood && <Emoticon id={e.mood} />}
-                <ConfirmDelete label="x" onConfirm={() => app.setDiary((p) => p.filter((x) => x.id !== e.id))} />
+                <ConfirmDelete label="x" onConfirm={() => app.removeDiary(e.id)} />
               </div>
             </article>
           ))}

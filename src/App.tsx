@@ -71,7 +71,7 @@ function BootScreen({ onDone }: { onDone: () => void }) {
   )
 }
 
-/** topo esquerdo: status // nível. à direita: barra de XP ou a última linha de log */
+/** topo esquerdo: status // nível. à direita: barra de XP */
 function StatusBar() {
   const app = useApp()
   const chip = app.status === 'otimizado' ? 'bg-black px-1 text-verde-neon' : app.status === 'pendente' ? 'bg-salmao px-1' : ''
@@ -80,20 +80,86 @@ function StatusBar() {
       <span className="shrink-0 whitespace-nowrap">
         status: <span className={chip}>{app.status}</span> // nv: {pad(app.level)}
       </span>
-      {app.sysLog ? (
-        <span className="min-w-0 truncate bg-black px-1 text-verde-neon" role="status">
-          {app.sysLog}
+      <span className="flex shrink-0 items-center gap-1" title={`${app.xp} xp total`}>
+        <span className="relative block h-3 w-16 border-2 border-black bg-white">
+          <span className="absolute inset-y-0 left-0 bg-verde-barra" style={{ width: `${(app.xpInLevel / XP_PER_LEVEL) * 100}%` }} />
         </span>
-      ) : (
-        <span className="flex shrink-0 items-center gap-1" title={`${app.xp} xp total`}>
-          <span className="relative block h-3 w-16 border-2 border-black bg-white">
-            <span className="absolute inset-y-0 left-0 bg-verde-barra" style={{ width: `${(app.xpInLevel / XP_PER_LEVEL) * 100}%` }} />
-          </span>
-          {app.xpInLevel}xp
-        </span>
-      )}
+        {app.xpInLevel}xp
+      </span>
     </div>
   )
+}
+
+/**
+ * aviso logo acima da barra de abas (nada de pop-up): o que acabou de acontecer + [ desfazer ] quando dá.
+ * tocar no texto fecha
+ */
+function ToastBar({ low }: { low: boolean }) {
+  const app = useApp()
+  const t = app.toast
+  if (!t) return null
+  const m = /^\[ (ok|!!) \]\s*/.exec(t.msg)
+  const text = m ? t.msg.slice(m[0].length) : t.msg
+  return (
+    <div
+      className="pointer-events-none fixed left-1/2 z-[60] w-full max-w-md -translate-x-1/2 px-3"
+      style={{ bottom: low ? 'calc(0.75rem + env(safe-area-inset-bottom))' : 'calc(4.75rem + env(safe-area-inset-bottom))' }}
+    >
+      <div key={t.id} role="status" aria-live="polite" className={`${CARD} toast-in pointer-events-auto flex items-stretch text-xs font-bold`}>
+        <button type="button" onClick={app.dismissToast} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left" aria-label={`${text} (tocar fecha)`}>
+          {m && <span className={`shrink-0 px-1 ${m[1] === 'ok' ? 'bg-verde' : 'bg-salmao'}`}>[ {m[1]} ]</span>}
+          <span className="min-w-0">{text}</span>
+        </button>
+        {t.undo && (
+          <button type="button" onClick={app.undoToast} className="shrink-0 border-l-[3px] border-black bg-verde px-3 active:bg-verde-barra">
+            [ desfazer ]
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** campos que abrem o teclado (checkbox, data e botão não contam) */
+const TEXT_INPUTS = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number'])
+const opensKeyboard = (el: Element | null) =>
+  el instanceof HTMLElement && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el instanceof HTMLInputElement && TEXT_INPUTS.has(el.type)))
+
+/**
+ * teclado do celular aberto: um campo de texto em foco E a área visível encolheu.
+ * (no computador a altura não muda, então a barra nunca some; fechar o teclado pelo "voltar" também devolve a barra)
+ */
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const vv = window.visualViewport
+    const height = () => vv?.height ?? window.innerHeight
+    let full = height()
+    const update = () => {
+      const h = height()
+      if (h > full) full = h
+      setOpen(opensKeyboard(document.activeElement) && h < full - 120)
+    }
+    const later = () => setTimeout(update, 50)
+    const onRotate = () =>
+      setTimeout(() => {
+        full = height()
+        update()
+      }, 400)
+    vv?.addEventListener('resize', update)
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', onRotate)
+    document.addEventListener('focusin', later)
+    document.addEventListener('focusout', later)
+    return () => {
+      vv?.removeEventListener('resize', update)
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', onRotate)
+      document.removeEventListener('focusin', later)
+      document.removeEventListener('focusout', later)
+    }
+  }, [])
+  return open
 }
 
 const TABS: { v: View; label: string; match: View[] }[] = [
@@ -105,9 +171,10 @@ const TABS: { v: View; label: string; match: View[] }[] = [
   { v: 'financas', label: './financas', match: ['financas'] },
 ]
 
-/** bottom tab bar: só texto estilo caminho de diretório, sem emojis */
-function TabBar() {
+/** bottom tab bar: só texto estilo caminho de diretório, sem emojis. some enquanto o teclado está aberto */
+function TabBar({ hidden }: { hidden: boolean }) {
   const app = useApp()
+  if (hidden) return null
   return (
     <nav
       className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-[3px] border-black bg-white pb-[env(safe-area-inset-bottom)]"
@@ -178,6 +245,7 @@ function CloudLoading() {
 function Shell() {
   const app = useApp()
   useCloudLog(app.log)
+  const keyboard = useKeyboardOpen()
   // APK: o "voltar" do Android volta uma tela (nota -> lista de notas, resto -> ~/); no ~/ fecha o app
   const viewRef = useRef(app.view)
   viewRef.current = app.view
@@ -240,7 +308,8 @@ function Shell() {
             {screen}
           </div>
         </main>
-        <TabBar />
+        <ToastBar low={keyboard} />
+        <TabBar hidden={keyboard} />
       </div>
       {app.showBoot && <BootScreen onDone={app.finishBoot} />}
     </div>
