@@ -121,11 +121,11 @@ function NoteCard({ n }: { n: Note }) {
       style={look.patterned ? look.frame?.style : undefined}
     >
       <span
-        className={`block h-full overflow-hidden p-2.5 ${look.patterned ? 'glass-text border-2 border-black bg-white/55' : look.paper.className}`}
+        className={`block h-full overflow-hidden p-2.5 ${look.patterned ? 'glass-text moldura bg-white/55' : look.paper.className}`}
         style={look.patterned ? undefined : look.paper.style}
       >
         <b className="mb-1 block truncate text-sm">{n.title || 'sem título'}</b>
-        {preview || <span className="text-gray-400">(vazia)</span>}
+        {preview || <span className="text-ameixa-clara">(vazia)</span>}
       </span>
     </button>
   )
@@ -378,20 +378,20 @@ export function NoteEditor({ note }: { note: Note }) {
       />
       <div className={`${CARD} flex min-h-[65vh] flex-col`}>
         {/* papel de parede */}
-        <div className="flex flex-wrap gap-x-2.5 gap-y-2 border-b-[3px] border-black p-3">
+        <div className="flex flex-wrap gap-x-2.5 gap-y-2 border-b-2 border-linha p-3">
           {NOTE_THEMES.map((t) => {
             const on = note.theme === t.id
             return (
               <button key={t.id} type="button" onClick={() => app.updateNote(note.id, { theme: t.id })} aria-pressed={on} className="flex shrink-0 flex-col items-center gap-1">
-                <span className={`pixelated block h-10 w-10 border-2 border-black ${on ? 'shadow-[0_0_0_3px_#7FDB6A]' : ''}`} style={themeLook(t.id).swatch} />
-                <span className={`px-0.5 text-[11px] font-bold ${on ? 'bg-black text-verde-neon' : ''}`}>{t.label}</span>
+                <span className={`pixelated block h-10 w-10 moldura ${on ? 'shadow-[0_0_0_3px_var(--color-chiclete-forte)]' : ''}`} style={themeLook(t.id).swatch} />
+                <span className={`px-0.5 text-[11px] font-bold ${on ? 'bg-framboesa text-white' : ''}`}>{t.label}</span>
               </button>
             )
           })}
         </div>
 
         {/* formatação (preventDefault no mousedown: os botões não roubam o foco do texto) */}
-        <div className="flex flex-wrap items-center gap-1 border-b-[3px] border-black px-2 py-1.5" onMouseDown={(e) => e.preventDefault()}>
+        <div className="flex flex-wrap items-center gap-1 border-b-2 border-linha px-2 py-1.5" onMouseDown={(e) => e.preventDefault()}>
           <TxtBtn onClick={() => cmd('bold')} title="negrito">
             <b>B</b>
           </TxtBtn>
@@ -407,16 +407,16 @@ export function NoteEditor({ note }: { note: Note }) {
         </div>
 
         {panel && (
-          <div className="border-b-[3px] border-black bg-rosa-claro p-3">
+          <div className="border-b-2 border-linha bg-rosa-claro p-3">
             <WithHelp
               className="mb-2"
-              help="png com fundo transparente vira adesivo. no papel: arraste pra mover · quadradinho verde muda o tamanho · ↻ gira · x tira."
+              help="png com fundo transparente vira adesivo. no papel: arraste pra mover · quadradinho rosa muda o tamanho · ↻ gira · x tira."
             >
               <p className="text-xs font-bold">adesivos prontos</p>
             </WithHelp>
             <div className="grid grid-cols-8 gap-1">
               {STICKER_PACK.map((p) => (
-                <button key={p.id} type="button" onClick={() => addSticker(p.src, true)} className="aspect-square border-2 border-black bg-white p-0.5 active:bg-verde" title={p.id}>
+                <button key={p.id} type="button" onClick={() => addSticker(p.src, true)} className="aspect-square moldura bg-white p-0.5 active:bg-chiclete" title={p.id}>
                   <img src={p.src} alt={p.id} className="pixelated h-full w-full" draggable={false} />
                 </button>
               ))}
@@ -443,7 +443,7 @@ export function NoteEditor({ note }: { note: Note }) {
           value={note.title}
           onChange={(e) => app.updateNote(note.id, { title: e.target.value })}
           placeholder="título da nota"
-          className="min-h-[48px] border-b-[3px] border-black px-4 text-base font-bold outline-none placeholder:text-gray-400"
+          className="min-h-[48px] border-b-2 border-linha px-4 text-base font-bold outline-none placeholder:text-ameixa-clara"
         />
 
         {/* moldura (estampa) > papel > texto + adesivos — a mesma estrutura em todos os temas */}
@@ -453,7 +453,7 @@ export function NoteEditor({ note }: { note: Note }) {
             onPointerDown={(e) => {
               if (!(e.target as HTMLElement).closest('[data-sticker]')) setSel(null)
             }}
-            className={`relative flex-1 ${look.patterned ? 'border-2 border-black shadow-[3px_3px_0px_0px_#000000]' : ''} ${look.paper.className}`}
+            className={`relative flex-1 ${look.patterned ? 'moldura shadow-[3px_3px_0px_0px_var(--color-sombra)]' : ''} ${look.paper.className}`}
             style={look.paper.style}
           >
             <div
@@ -500,19 +500,19 @@ export function NoteEditor({ note }: { note: Note }) {
                   />
                   {on && (
                     <>
-                      <span className="pointer-events-none absolute -inset-1.5 border-2 border-dashed border-black" />
+                      <span className="pointer-events-none absolute -inset-1.5 border-2 border-dashed border-linha" />
                       <button
                         type="button"
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={() => removeSticker(s.id)}
-                        className="absolute -left-3.5 -top-3.5 h-7 w-7 border-2 border-black bg-salmao text-xs font-bold"
+                        className="absolute -left-3.5 -top-3.5 h-7 w-7 moldura bg-salmao text-xs font-bold"
                         aria-label="tirar adesivo"
                       >
                         x
                       </button>
                       <span
                         onPointerDown={(e) => startGesture(e, s, 'rotate')}
-                        className="absolute -top-10 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center border-2 border-black bg-white text-sm font-bold"
+                        className="absolute -top-10 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center moldura bg-white text-sm font-bold"
                         role="button"
                         aria-label="girar adesivo"
                       >
@@ -520,7 +520,7 @@ export function NoteEditor({ note }: { note: Note }) {
                       </span>
                       <span
                         onPointerDown={(e) => startGesture(e, s, 'resize')}
-                        className="absolute -bottom-3.5 -right-3.5 h-7 w-7 border-2 border-black bg-verde"
+                        className="absolute -bottom-3.5 -right-3.5 h-7 w-7 moldura bg-chiclete"
                         role="button"
                         aria-label="mudar tamanho do adesivo"
                       />

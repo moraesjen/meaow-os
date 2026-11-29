@@ -46,24 +46,24 @@ function BootScreen({ onDone }: { onDone: () => void }) {
     <button
       type="button"
       onClick={() => done.current()}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-rosa p-6 font-mono text-black"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-rosa p-6 font-mono text-ameixa"
       aria-label="pular inicialização"
     >
       <div className={`${CARD} w-full max-w-xs p-4 text-left`}>
         <p className="text-sm font-bold">
-          meaow <span className="text-[11px] text-gray-500">v2.0</span>
+          meaow <span className="text-[11px] text-ameixa-suave">v2.0</span>
         </p>
         <div className="mt-3 min-h-[88px] space-y-1 text-[11px]">
           {BOOT_LINES.slice(0, n).map((l) => (
             <p key={l}>
-              <span className="bg-verde px-1 font-bold">[ ok ]</span> {l}...
+              <span className="bg-chiclete px-1 font-bold">[ ok ]</span> {l}...
             </p>
           ))}
         </div>
         <p className="mt-2 whitespace-pre text-[11px] font-bold">
           [{bar}] {pct}%
         </p>
-        <p className="mt-2 text-[11px] text-gray-500">
+        <p className="mt-2 text-[11px] text-ameixa-suave">
           toque para pular <Cursor />
         </p>
       </div>
@@ -74,15 +74,15 @@ function BootScreen({ onDone }: { onDone: () => void }) {
 /** topo esquerdo: status // nível. à direita: barra de XP */
 function StatusBar() {
   const app = useApp()
-  const chip = app.status === 'otimizado' ? 'bg-black px-1 text-verde-neon' : app.status === 'pendente' ? 'bg-salmao px-1' : ''
+  const chip = app.status === 'otimizado' ? 'bg-framboesa px-1 text-white' : app.status === 'pendente' ? 'bg-salmao px-1' : ''
   return (
     <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] text-xs font-bold">
       <span className="shrink-0 whitespace-nowrap">
         status: <span className={chip}>{app.status}</span> // nv: {pad(app.level)}
       </span>
       <span className="flex shrink-0 items-center gap-1" title={`${app.xp} xp total`}>
-        <span className="relative block h-3 w-16 border-2 border-black bg-white">
-          <span className="absolute inset-y-0 left-0 bg-verde-barra" style={{ width: `${(app.xpInLevel / XP_PER_LEVEL) * 100}%` }} />
+        <span className="relative block h-3 w-16 moldura bg-white">
+          <span className="absolute inset-y-0 left-0 bg-chiclete-forte" style={{ width: `${(app.xpInLevel / XP_PER_LEVEL) * 100}%` }} />
         </span>
         {app.xpInLevel}xp
       </span>
@@ -107,11 +107,11 @@ function ToastBar({ low }: { low: boolean }) {
     >
       <div key={t.id} role="status" aria-live="polite" className={`${CARD} toast-in pointer-events-auto flex items-stretch text-xs font-bold`}>
         <button type="button" onClick={app.dismissToast} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left" aria-label={`${text} (tocar fecha)`}>
-          {m && <span className={`shrink-0 px-1 ${m[1] === 'ok' ? 'bg-verde' : 'bg-salmao'}`}>[ {m[1]} ]</span>}
+          {m && <span className={`shrink-0 px-1 ${m[1] === 'ok' ? 'bg-chiclete' : 'bg-salmao'}`}>[ {m[1]} ]</span>}
           <span className="min-w-0">{text}</span>
         </button>
         {t.undo && (
-          <button type="button" onClick={app.undoToast} className="shrink-0 border-l-[3px] border-black bg-verde px-3 active:bg-verde-barra">
+          <button type="button" onClick={app.undoToast} className="shrink-0 border-l-2 border-linha bg-chiclete px-3 active:bg-chiclete-forte">
             [ desfazer ]
           </button>
         )}
@@ -177,8 +177,8 @@ function TabBar({ hidden }: { hidden: boolean }) {
   if (hidden) return null
   return (
     <nav
-      className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-[3px] border-black bg-white pb-[env(safe-area-inset-bottom)]"
-      style={{ boxShadow: '0 -4px 0 0 #000' }}
+      className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-2 border-linha bg-white pb-[env(safe-area-inset-bottom)]"
+      style={{ boxShadow: '0 -3px 0 0 var(--color-sombra)' }}
     >
       <div className="flex items-stretch justify-between gap-0.5 px-1 py-1">
         {TABS.map((t) => {
@@ -189,7 +189,7 @@ function TabBar({ hidden }: { hidden: boolean }) {
               type="button"
               onClick={() => app.setView(t.v)}
               aria-current={on ? 'page' : undefined}
-              className={`min-h-[48px] flex-auto whitespace-nowrap px-1 text-[11px] font-bold ${on ? 'bg-black text-verde-neon' : 'active:bg-verde'}`}
+              className={`min-h-[48px] flex-auto whitespace-nowrap px-1 text-[11px] font-bold ${on ? 'cantos bg-framboesa text-white' : 'active:bg-chiclete'}`}
             >
               {on ? `[${t.label}]` : t.label}
             </button>
@@ -229,12 +229,12 @@ function CloudLoading() {
     return () => clearTimeout(t)
   }, [])
   return (
-    <div className="flex h-[100dvh] w-full items-center justify-center bg-rosa p-6 font-mono text-black">
+    <div className="flex h-[100dvh] w-full items-center justify-center bg-rosa p-6 font-mono text-ameixa">
       {slow && (
         <div className={`${CARD} w-full max-w-xs p-4`} role="status">
           <p className="text-sm font-bold">meaow</p>
           <p className="mt-3 text-[11px]">
-            <span className="bg-verde px-1 font-bold">[ .. ]</span> buscando seus dados na nuvem <Cursor />
+            <span className="bg-chiclete px-1 font-bold">[ .. ]</span> buscando seus dados na nuvem <Cursor />
           </p>
         </div>
       )}
@@ -298,7 +298,7 @@ function Shell() {
   }
 
   return (
-    <div className="flex h-[100dvh] w-full justify-center overflow-hidden bg-rosa font-mono text-black">
+    <div className="flex h-[100dvh] w-full justify-center overflow-hidden bg-rosa font-mono text-ameixa">
       <div className="relative flex h-full w-full max-w-md flex-col">
         <StatusBar />
         <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2">
