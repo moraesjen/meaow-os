@@ -1,6 +1,6 @@
 # Monta o APK do meaow a cada push (ou à mão, em Actions > apk android > Run workflow).
 # O APK fica na release "apk" do repositório (meaow.apk) e também como artefato da execução.
-# O jennyfer-os.apk (nome antigo) continua sendo atualizado, pro link antigo seguir funcionando.
+# A cópia com o nome antigo (jennyfer-os.apk) saiu: a release fica só com o meaow.apk.
 name: apk android
 
 on:
@@ -76,9 +76,7 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
 
       - name: dar nome ao arquivo
-        run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk meaow.apk
-          cp meaow.apk jennyfer-os.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk meaow.apk
 
       - uses: actions/upload-artifact@v4
         with:
@@ -92,4 +90,6 @@ jobs:
           NOTES="APK mais recente do meaow: baixe meaow.apk no celular e instale (vai por cima da versão anterior, sem perder os dados)."
           gh release view apk >/dev/null 2>&1 || gh release create apk --target "$GITHUB_SHA" --prerelease --title "meaow (android)" --notes "$NOTES"
           gh release edit apk --title "meaow (android)" --notes "$NOTES" || echo "aviso: não consegui renomear a release"
-          gh release upload apk meaow.apk jennyfer-os.apk --clobber
+          gh release upload apk meaow.apk --clobber
+          # apaga a cópia com o nome antigo que ficou de versões anteriores (se já não existir, segue normal)
+          gh release delete-asset apk jennyfer-os.apk --yes || echo "jennyfer-os.apk já não estava na release"

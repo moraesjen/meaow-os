@@ -141,7 +141,7 @@ Ou crie um `.env` (veja `.env.example`) com `VITE_LASTFM_USER` e `VITE_LASTFM_AP
 
 ## Android (APK)
 
-O APK é montado sozinho pelo GitHub: a cada `git push`, o workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) gera o `meaow.apk` (Capacitor 7) e coloca na release **apk** do repositório. Ele também fica como artefato da execução, em **Actions → apk android**. Leva uns 10 minutos. O `jennyfer-os.apk` (nome antigo do app) continua sendo atualizado na mesma release, então o link antigo também baixa a versão nova.
+O APK é montado sozinho pelo GitHub: a cada `git push`, o workflow [`.github/workflows/android.yml`](.github/workflows/android.yml) gera o `meaow.apk` (Capacitor 7) e coloca na release **apk** do repositório. Ele também fica como artefato da execução, em **Actions → apk android**. Leva uns 10 minutos. A release tem só o `meaow.apk`: a cópia com o nome antigo (`jennyfer-os.apk`) saiu, e o workflow apaga ela se ainda estiver lá.
 
 Instalar no celular:
 
