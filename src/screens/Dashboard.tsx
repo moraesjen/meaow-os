@@ -11,19 +11,19 @@ import { CasaLembretes } from './Casa'
    ~/ — o dia de hoje: humor, atalhos, to-do (rotina fixa + tarefas), hábitos
    ============================================================ */
 
-/** atalhos da área de trabalho: as telas que não têm aba própria */
+/** atalhos do "meu computador": todas as telas do app, com os ícones desenhados pro app */
 const ATALHOS: { v: View; label: string; icone: IconeId }[] = [
   // você e o seu dia
   { v: 'perfil', label: 'perfil', icone: 'computador' },
   { v: 'cron', label: 'cronograma', icone: 'calendario' },
-  { v: 'habitos', label: 'hábitos', icone: 'estrela' },
+  { v: 'habitos', label: 'hábitos', icone: 'prancheta' },
   // o que você escreve e acompanha
   { v: 'diario', label: 'diário', icone: 'envelope' },
   { v: 'notas', label: 'notas', icone: 'notas' },
   { v: 'stats', label: 'progresso', icone: 'grafico' },
   // a casa
   { v: 'financas', label: 'finanças', icone: 'porquinho' },
-  { v: 'despensa', label: 'despensa', icone: 'cesta' },
+  { v: 'despensa', label: 'despensa', icone: 'geladeira' },
   { v: 'pets', label: 'pets', icone: 'patinha' },
 ]
 
@@ -165,7 +165,10 @@ export function Dashboard() {
       <PixelCard title="meu computador" bodyClass="">
         <p className="flex items-center gap-2 border-b-2 border-linha px-3 py-1.5 text-[11px]">
           <span className="font-bold text-tinta-suave">endereço</span>
-          <span className="min-w-0 flex-1 truncate moldura bg-campo px-1.5 font-bold">C:\meaow\</span>
+          {/* a "pasta" de quem usa: C:\meaow\nome\ (sem nome, só C:\meaow\) */}
+          <span className="min-w-0 flex-1 truncate moldura bg-campo px-1.5 font-bold">
+            {`C:\\meaow\\${app.profile.name.trim() ? `${app.profile.name.trim()}\\` : ''}`}
+          </span>
         </p>
         <nav aria-label="todas as telas" className="grid grid-cols-3 gap-y-1 px-2 py-2">
           {ATALHOS.map((a) => (
@@ -173,9 +176,10 @@ export function Dashboard() {
               key={a.v}
               type="button"
               onClick={() => app.setView(a.v)}
-              className="group flex min-h-[80px] flex-col items-center justify-center gap-1 active:translate-y-px"
+              className="group flex min-h-[60px] flex-col items-center justify-center gap-1.5 active:translate-y-px"
             >
-              <Icone id={a.icone} className="h-12 w-12 drop-shadow-[2px_2px_0_var(--color-sombra)]" />
+              {/* todos os ícones têm a mesma caixa de 30px (grade 15x15, 2px por pixel), então os nomes ficam alinhados */}
+              <Icone id={a.icone} />
               {/* tocar seleciona o nome, como no windows */}
               <span className="px-1 text-[11px] font-bold leading-4 group-active:bg-forte group-active:text-white">{a.label}</span>
             </button>

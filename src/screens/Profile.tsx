@@ -3,12 +3,13 @@ import { exportBackup, importBackup, processPhoto } from '../device'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
-import { BlockBtn, Coracao, Coracoes, Field, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
+import { BlockBtn, Coracao, Coracoes, Field, HpBar, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
-import { TEMAS, temaDe } from '../data'
+import { ABAS, ABAS_PADRAO, abasDe, ARCANOS, cartaDoNivel, MAX_ABAS, TEMAS, temaDe, XP, XP_PER_LEVEL } from '../data'
+import type { View } from '../types'
 
 /* ============================================================
-   ~/perfil — foto (do aparelho), nome, nuvem e backup dos dados
+   ~/perfil — foto (do aparelho), nome, jornada (os níveis), tema, barra de baixo, nuvem e backup dos dados
    ============================================================ */
 
 export function ProfileScreen() {
@@ -110,7 +111,9 @@ export function ProfileScreen() {
         </BlockBtn>
       </PixelCard>
 
-      <PixelCard title="tema" help="muda as cores do app todo. cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). nos escuros o fundo é preto e a letra é clara, mas o papel das notas continua claro. vale na hora e vai junto pra nuvem, se ela estiver ligada. os humores e o ícone continuam iguais.">
+      <JornadaCard />
+
+      <PixelCard title="tema" help="muda as cores do app todo. cada tema tem o nome da cor principal e o código dela (o # da cor, como num computador). cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). nos escuros o fundo é preto e a letra é clara, mas o papel das notas continua claro. vale na hora e vai junto pra nuvem, se ela estiver ligada. os ícones e os humores trocam de cor junto.">
         {[
           { nome: 'claros', lista: TEMAS.filter((t) => !t.escuro) },
           { nome: 'escuros', lista: TEMAS.filter((t) => t.escuro) },
@@ -144,7 +147,10 @@ export function ProfileScreen() {
                     </span>
                   </span>
                 </span>
-                <span>{on ? `[${t.label}]` : t.label}</span>
+                <span className="leading-tight">
+                  {on ? `[${t.label}]` : t.label}
+                  <span className={`block text-[10px] font-normal ${on ? '' : 'text-tinta-suave'}`}>{t.cor}</span>
+                </span>
               </button>
             )
           })}
@@ -152,6 +158,8 @@ export function ProfileScreen() {
         </div>
         ))}
       </PixelCard>
+
+      <BarraCard />
 
       <CloudCard />
 
@@ -208,6 +216,117 @@ export function ProfileScreen() {
         )}
       </PixelCard>
     </div>
+  )
+}
+
+/* ---------------- jornada: cada nível é uma carta do tarô ---------------- */
+
+/** "pro mago", "pra papisa", "pros amantes"... (do nv 22 em diante a carta não muda: diz o número do próximo nível) */
+function praProxima(nivel: number) {
+  if (nivel >= ARCANOS.length) return `pro nv ${pad(nivel + 1)}`
+  const nome = cartaDoNivel(nivel + 1).nome
+  if (nome.startsWith('os ')) return `pros ${nome.slice(3)}`
+  if (nome.startsWith('as ')) return `pras ${nome.slice(3)}`
+  if (nome.startsWith('o ')) return `pro ${nome.slice(2)}`
+  if (nome.startsWith('a ')) return `pra ${nome.slice(2)}`
+  return `pra ${nome}`
+}
+
+/** o nível de agora com a carta dos arcanos maiores, quanto falta pra próxima e as 22 cartas */
+function JornadaCard() {
+  const app = useApp()
+  const nivel = app.level
+  const carta = cartaDoNivel(nivel)
+  const atual = Math.min(nivel, ARCANOS.length) // do nv 22 em diante fica o mundo
+  return (
+    <PixelCard
+      title="jornada"
+      help={`cada tarefa feita vale ${XP.tarefa} xp e cada hábito ${XP.habito} (os extras valem o dobro quando todos os hábitos do período já estão batidos). a cada ${XP_PER_LEVEL} xp você sobe um nível e ganha a próxima carta dos arcanos maiores do tarô, na ordem da jornada do louco: do 0, o louco, ao XXI, o mundo. os níveis não acabam: do nv 22 em diante o mundo fica com você pra sempre. no topo, o nome da carta fica na cor forte quando tudo de hoje está feito, e salmão depois das 20h se mais da metade ainda estiver pendente.`}
+      bodyClass="p-4"
+    >
+      <p className="text-xs font-bold text-tinta-suave">
+        nv {pad(nivel)} · carta {carta.numeral}
+      </p>
+      <p className="font-pixel text-2xl leading-tight">{carta.cheio ?? carta.nome}</p>
+      <p className="mt-0.5 text-xs text-tinta-suave">{carta.sobre}</p>
+      <div className="mt-3 flex items-center gap-2">
+        <HpBar value={app.xpInLevel} max={XP_PER_LEVEL} />
+        <span className="text-xs font-bold">
+          {app.xpInLevel}/{XP_PER_LEVEL} xp
+        </span>
+      </div>
+      <p className="mt-1 text-xs text-tinta-suave">
+        faltam {XP_PER_LEVEL - app.xpInLevel} xp {praProxima(nivel)}
+      </p>
+      <ol className="mt-3 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[11px]" aria-label="as cartas da jornada">
+        {ARCANOS.map((c, i) => {
+          const n = i + 1
+          const agora = n === atual
+          const feita = n < atual
+          return (
+            <li
+              key={c.nome}
+              aria-current={agora ? 'step' : undefined}
+              className={`whitespace-nowrap px-1 py-0.5 ${agora ? 'cantos bg-forte font-bold text-white' : feita ? '' : 'text-tinta-clara'}`}
+            >
+              {feita ? '[x]' : agora ? '[>]' : '[ ]'} {n === ARCANOS.length ? `${n}+` : pad(n)} {c.nome}
+            </li>
+          )
+        })}
+      </ol>
+    </PixelCard>
+  )
+}
+
+/* ---------------- barra de baixo ---------------- */
+
+/** escolhe os atalhos da barra de baixo (até MAX_ABAS, além do ~/). a grade tem a mesma ordem do meu computador */
+function BarraCard() {
+  const app = useApp()
+  const [cheiaAviso, setCheiaAviso] = useState(false)
+  const escolhidas = abasDe(app.settings.abas).map((a) => a.v)
+  const cheia = escolhidas.length >= MAX_ABAS
+  const salvar = (lista: View[]) => {
+    setCheiaAviso(false)
+    app.setSettings((s) => ({ ...s, abas: lista }))
+  }
+  const alternar = (v: View) => {
+    if (escolhidas.includes(v)) salvar(escolhidas.filter((x) => x !== v))
+    else if (cheia) setCheiaAviso(true)
+    else salvar(ABAS.map((a) => a.v).filter((x) => x === v || escolhidas.includes(x)))
+  }
+  const ehPadrao = escolhidas.join() === abasDe(ABAS_PADRAO).map((a) => a.v).join()
+  return (
+    <PixelCard
+      title="barra de baixo"
+      help={`a barra de baixo tem o ~/ (a tela inicial: lá o meu computador abre qualquer tela) e até ${MAX_ABAS} atalhos. toque numa tela pra pôr ou tirar da barra. ela segue a mesma ordem do meu computador e vai junto pra nuvem, se ela estiver ligada.`}
+      bodyClass="p-4"
+    >
+      <div className="grid grid-cols-3 gap-2">
+        {ABAS.map((a) => {
+          const on = escolhidas.includes(a.v)
+          return (
+            <button
+              key={a.v}
+              type="button"
+              aria-pressed={on}
+              onClick={() => alternar(a.v)}
+              className={`flex min-h-[44px] items-center justify-center whitespace-nowrap px-1 text-xs font-bold ${
+                on ? 'cantos bg-forte text-white' : `moldura bg-campo active:bg-claro ${cheia ? 'text-tinta-clara' : ''}`
+              }`}
+            >
+              {a.label}
+            </button>
+          )
+        })}
+      </div>
+      <div className="mt-3 flex min-h-9 items-center justify-between gap-2 text-xs font-bold">
+        <span className={cheiaAviso ? 'bg-salmao px-1' : 'text-tinta-suave'} aria-live="polite">
+          {cheiaAviso ? `já tem ${MAX_ABAS}: tire um antes` : `na barra: ${escolhidas.length} de ${MAX_ABAS}`}
+        </span>
+        {!ehPadrao && <TxtBtn onClick={() => salvar(ABAS_PADRAO)}>padrão</TxtBtn>}
+      </div>
+    </PixelCard>
   )
 }
 
