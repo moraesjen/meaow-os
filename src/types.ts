@@ -15,7 +15,7 @@ export type View =
   | 'despensa' // ~/despensa: o que tem em casa e a lista do mercado
   | 'pets' // ~/pets: cada pet, ração, coisas, compras e saúde
 
-/** 5 humores (carinhas rosa em pixel art) */
+/** 5 humores (carinhas desenhadas nas cores do tema) */
 export type MoodId = 'feliz' | 'raiva' | 'triste' | 'calma' | 'entediada'
 
 /* ---------------- cronograma + to-do ---------------- */
@@ -270,6 +270,8 @@ export interface Settings {
   lastfmKey: string
   /** tema de cor escolhido em ~/perfil (sem nada = rosa) */
   tema?: TemaId
+  /** atalhos da barra de baixo, escolhidos em ~/perfil (sem nada = os padrão; o ~/ fica sempre) */
+  abas?: View[]
 }
 
 /* ---------------- casa: despensa ---------------- */

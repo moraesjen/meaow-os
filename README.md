@@ -2,7 +2,7 @@
 
 App de gestão pessoal em pixel art fofo — React + Tailwind v4 + Vite, mobile-first (PWA / Capacitor).
 
-Visual: OS antigo fofo em pixel art. Cada card é uma janelinha com barra de título e três coraçõezinhos, a barra de abas embaixo é uma barra de tarefas com ícones pixel, e o `~/` tem a janela **meu computador**, como num explorador de arquivos antigo: barra de endereço, as 9 telas do app em ícone numa grade 3x3 e o contador de objetos. Os ícones (`Icone` em `src/ui.tsx`) são desenhados letra a letra e trocam de cor junto com o tema. Borda fina de cantos de pixel (`moldura`) e sombra suave. Em `~/perfil → tema` dá pra escolher a paleta, cada uma mostrada como uma janelinha, uma pra cada paleta de referência. Claros: rosa (padrão), algodão, amora, framboesa, cereja, figo, uva, hortênsia, mirtilo, morango, outono e chocolate. Escuros: preto (só tons de preto e cinza), noite e brasa. Cada paleta vai do bem claro ao bem escuro: fundo e janelas, a barra de título, uma cor forte pro que está escolhido, uma de destaque (botão principal, o que já foi feito, barras) e o tom mais escuro (ou o mais claro, nos escuros) no texto. Campos, botões e caixinhas usam a cor `campo` (branca nos claros, cinza-escura nos escuros), e nos escuros o papel das notas continua claro (classe `papel`). Quem tinha escolhido um tema antigo (lavanda, menta, pêssego, céu, baunilha) passa pro parecido de agora. As cores ficam em `src/index.css` com nome de papel (fundo, janela, faixa, forte, destaque, tinta...), e cada tema troca só os valores. Os humores são carinhas em pixel art: alegria, raiva, tristeza, calma e tédio.
+Visual: OS antigo fofo em pixel art. Cada card é uma janelinha com barra de título e três coraçõezinhos, a barra de abas embaixo é uma barra de tarefas (o `~/` na ponta, feito o botão iniciar, e até 4 atalhos com o caminho), e o `~/` tem a janela **meu computador**, como num explorador de arquivos antigo: barra de endereço, as 9 telas do app em ícone numa grade 3x3 e o contador de objetos. Os ícones (`Icone` em `src/ui.tsx`) são versões minimalistas dos desenhos de referência, todos na mesma grade de 15x15 e do mesmo tamanho (30px): cada letra vira uma cor do tema (`--color-ic-*` em `src/index.css`), então eles trocam de cor junto com o tema. O endereço mostra `C:\meaow\<nome>\`. Borda fina de cantos de pixel (`moldura`) e sombra suave. Em `~/perfil → tema` dá pra escolher a paleta, cada uma mostrada como uma janelinha, uma pra cada paleta de referência. Cada tema tem o nome da cor principal e o código dela, como num computador. Claros: rosa `#ca217c` (padrão), vinho `#7e2a53`, púrpura `#872d72`, violeta `#7546e8`, marinho `#2f3a6e`, azul `#1747bb`, azul-aço `#477698`, vermelho `#a30002`, bordô `#781727`, castanho `#724e4d`, marrom `#7a3b2e` e bege `#dcc8a4`. Escuros: preto `#0e0e12` (só tons de preto e cinza), azul-noite `#0f1328` e escarlate `#bb040b`. A cor principal é a forte do tema, menos no bege (as janelas), no preto (o fundo) e no azul-noite (as janelas). Por dentro cada tema guarda o id antigo (rosa, framboesa, amora, uva, hortensia, mirtilo, algodao, morango, cereja, figo, chocolate, outono, preto, noite, brasa), que é o que fica salvo, então ninguém perde o tema escolhido. Cada paleta vai do bem claro ao bem escuro: fundo e janelas, a barra de título, uma cor forte pro que está escolhido, uma de destaque (botão principal, o que já foi feito, barras) e o tom mais escuro (ou o mais claro, nos escuros) no texto. Campos, botões e caixinhas usam a cor `campo` (branca nos claros, cinza-escura nos escuros), e nos escuros o papel das notas continua claro (classe `papel`). Quem tinha escolhido um tema antigo (lavanda, menta, pêssego, céu, baunilha) passa pro parecido de agora. As cores ficam em `src/index.css` com nome de papel (fundo, janela, faixa, forte, destaque, tinta...), e cada tema troca só os valores. Os humores (alegria, raiva, tristeza, calma e tédio) são carinhas desenhadas em vetor (`Emoticon` em `src/ui.tsx`), de traço macio, com brilho e bochechas esfumadas, e cada uma puxa uma cor do tema (classes `.humor-*` em `src/index.css`): alegria o pastel, raiva a cor forte, tristeza o destaque, calma a cor das barras e tédio um pastel apagado. Assim elas mudam junto com o tema, inclusive nos escuros.
 
 ## Rodar
 
@@ -25,6 +25,8 @@ npm run dev
 | `./notas` | notas com rich text, 7 papéis de parede, adesivos (PNG) e arquivo |
 | `./stats` | progresso: semana dia a dia, hábitos nas últimas 8 semanas, semanas e tarefas arquivadas |
 | `./financas` | saldo · cofre · extrato |
+
+A barra de baixo mostra o `~/` e até 4 atalhos (no começo: `./cron`, `./diario`, `./notas` e `./financas`). Em `~/perfil → barra de baixo` dá pra escolher quais telas ficam nela, na mesma ordem do meu computador. As outras (perfil, hábitos, stats, despensa, pets...) abrem pelo **meu computador**, no `~/`, que fica aceso na barra quando a tela aberta não tem atalho.
 
 Fora do `~/`, toda tela tem `[ < ]` no topo, que volta pro `~/` (no editor de nota, volta pra lista de notas). O cabeçalho fica preso no topo ao rolar, então o botão está sempre à mão; o `~/` da barra de baixo também leva pra home. Sem foto de perfil, aparece um avatar 8-bit padrão (silhueta sem rosto). As explicações de como cada parte funciona ficam escondidas atrás de um `[ ? ]`: toque pra abrir ali mesmo, toque de novo pra fechar.
 
@@ -88,7 +90,7 @@ src/
     Notes.tsx        ./notas
     Stats.tsx        ./stats
     Finance.tsx      ./financas
-public/              humores (5 carinhas), estampas das notas, adesivos prontos, ícone do gatinho (PWA)
+public/              estampas das notas, adesivos prontos, ícone do gatinho (PWA)
 assets/logo.png      gatinho da tela de abertura do APK
 android-res/         ícone do APK (gatinho nítido em cada densidade do Android)
 capacitor.config.json    configuração do app Android (Capacitor)
@@ -103,7 +105,7 @@ scripts/gen-assets.ps1   regenera os PNGs (npm run assets, Windows)
 
 **Tarefas**: criadas no to-do (horário opcional) ou num dia do `./cron`. Não feitas continuam aparecendo com "desde dd/mm". Tarefa de outro dia dá pra concluir adiantado (conta como feita hoje). Concluídas vão pro arquivo na virada do dia; em `./stats → arquivo`, `[ reabrir ]` devolve uma tarefa pro to-do (marcou sem querer ou precisa refazer).
 
-**Status e nível**: +10 XP por item concluído, +20 por hábito, nível a cada 1000 XP. `otimizado` = tudo do dia feito; `pendente` = depois das 20h com mais da metade em aberto.
+**Status e nível**: +10 XP por item concluído, +20 por hábito, nível a cada 1000 XP. Cada nível é uma carta dos arcanos maiores do tarô, na ordem da jornada do louco, e o status no topo mostra o nome dela: 01 o louco, 02 o mago, 03 a papisa, 04 a imperatriz, 05 o imperador, 06 o hierofante, 07 os amantes, 08 o carro, 09 a força, 10 o eremita, 11 a roda (da fortuna), 12 a justiça, 13 o enforcado, 14 a morte, 15 a temperança, 16 o diabo, 17 a torre, 18 a estrela, 19 a lua, 20 o sol, 21 o julgamento e 22 o mundo (`ARCANOS` em `src/data.ts`; os nomes têm até 12 letras pra caber no topo de um celular de 360px). Os níveis não acabam: do nv 22 em diante o nome fica "o mundo" pra sempre, e só o número continua subindo. A cor do nome mostra o dia: forte = tudo do dia feito (`otimizado`); salmão = depois das 20h com mais da metade em aberto (`pendente`). Tocar no status abre `~/perfil`, onde o card **jornada** mostra a carta (com o numeral e o que ela quer dizer), quanto falta pra próxima e as 22 cartas.
 
 **Hábitos**: meta semanal em quadradinhos, separados em seg a sex / fim de semana. Meta batida → `[ + EXECUTAR EXTRA ]` → `★ x1`, `★ x2`... Regra "1 marcação por dia" pode ser desligada para testar. Tags do diário usadas 3x+ no mês viram sugestão de hábito. Em `~/habitos` cada hábito é uma linha (meta, categoria, dias); toque pra editar. Na edição, **esta semana** mostra os dias do hábito: toque num dia pra marcar ou desmarcar (esqueceu de marcar ontem, marcou no dia errado); `[ tirar 1 ★ ]` tira uma extra marcada sem querer. Mudar a meta não perde o que já foi feito (o que passar dela vira ★). `[ arquivar e zerar a semana agora ]` pede confirmação e se desfaz.
 
@@ -138,6 +140,17 @@ scripts/gen-assets.ps1   regenera os PNGs (npm run assets, Windows)
 3. No app, abra `./diario`, toque em `[ conectar ]` no card last.fm, preencha usuário e API key e toque em `[ conectar ]` (a conexão é testada antes de salvar). A chave fica nas configurações do app e, com a nuvem ligada, vai junto pros outros aparelhos.
 
 Ou crie um `.env` (veja `.env.example`) com `VITE_LASTFM_USER` e `VITE_LASTFM_API_KEY`.
+
+### Collage da semana
+
+No card last.fm, `[ collage da semana ]` abre ali mesmo (sem pop-up) uma collage com as capas dos álbuns que você mais ouviu nos **últimos 7 dias**, do mais ouvido pro menos (no empate, o que tocou por último vem antes):
+
+- o app conta os seus **scrobbles das últimas 168 horas até agora**, um por um (`user.getrecenttracks`, 200 por página, no máximo 3 páginas ao mesmo tempo). O ranking pronto do Last.fm (`user.gettopalbums`) fica em cache e demora pra atualizar, por isso não bate com o perfil e não é usado. Não contam a faixa tocando agora (ainda não virou scrobble) nem faixa sem álbum; o mesmo álbum escrito com maiúsculas ou espaços diferentes conta como um só (artista + álbum);
+- escolha a grade (3x3, 4x4 ou 5x5) e se os **nomes** vão em cima das capas (álbum, artista e quantas vezes tocou), e toque em `[ montar collage ]`;
+- a imagem é um PNG com 300 px por capa e um rodapé nas cores do tema (os três coraçõezinhos, seu usuário e a janela contada, ex.: 22/11 a 29/11). Álbum sem capa no Last.fm vira o disquinho do card. Se a semana teve menos álbuns que a grade, os quadrados que sobram ficam vazios e o app avisa;
+- `[ salvar imagem ]` baixa o `meaow-lastfm-AAAA-MM-DD.png` no navegador; no APK, abre o compartilhar do Android (galeria, WhatsApp, Drive...).
+
+A chamada da API e o desenho da collage ficam em `src/lastfm.ts`.
 
 ## Android (APK)
 

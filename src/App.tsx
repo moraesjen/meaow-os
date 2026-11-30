@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { View } from './types'
 import { pad } from './lib'
-import { temaDe, XP_PER_LEVEL } from './data'
-import { CARD, Coracoes, Cursor, Icone } from './ui'
-import type { IconeId } from './ui'
+import { abasDe, cartaDoNivel, temaDe, XP_PER_LEVEL } from './data'
+import { CARD, Coracoes, Cursor } from './ui'
 import { AppContext, useApp, useAppStore } from './store'
 import { cloudSignedIn, initialSync, startCloud, useCloudStatus } from './cloud'
 import { exitApp, onBackButton, setStatusBarColor } from './native'
@@ -78,15 +77,27 @@ function BootScreen({ onDone }: { onDone: () => void }) {
   )
 }
 
-/** topo esquerdo: status // nível. à direita: barra de XP */
+/**
+ * topo esquerdo: status // nível. o status é o nome da carta do tarô do nível (arcanos maiores; muda a cada nível)
+ * e a cor dele mostra como está o dia: forte = tudo de hoje feito, salmão = depois das 20h com mais da metade pendente.
+ * tocar abre o ~/perfil, onde estão todas as cartas. à direita: barra de XP
+ */
 function StatusBar() {
   const app = useApp()
+  const carta = cartaDoNivel(app.level).nome
   const chip = app.status === 'otimizado' ? 'bg-forte px-1 text-white' : app.status === 'pendente' ? 'bg-salmao px-1' : ''
+  const dia = app.status === 'otimizado' ? 'tudo de hoje feito' : app.status === 'pendente' ? 'mais da metade de hoje pendente' : 'dia em andamento'
   return (
     <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] text-xs font-bold">
-      <span className="shrink-0 whitespace-nowrap">
-        status: <span className={chip}>{app.status}</span> // nv: {pad(app.level)}
-      </span>
+      <button
+        type="button"
+        onClick={() => app.setView('perfil')}
+        title={`hoje: ${dia}`}
+        aria-label={`status: ${carta}, nível ${app.level}, hoje: ${dia}. abre a jornada no perfil`}
+        className="shrink-0 whitespace-nowrap text-left"
+      >
+        status: <span className={chip}>{carta}</span> // nv: {pad(app.level)}
+      </button>
       <span className="flex shrink-0 items-center gap-1" title={`${app.xp} xp total`}>
         <span className="relative block h-3 w-16 moldura bg-campo">
           <span className="absolute inset-y-0 left-0 bg-barra" style={{ width: `${(app.xpInLevel / XP_PER_LEVEL) * 100}%` }} />
@@ -169,41 +180,35 @@ function useKeyboardOpen() {
   return open
 }
 
-const TABS: { v: View; label: string; icone: IconeId; match: View[] }[] = [
-  { v: 'dashboard', label: '~/', icone: 'gato', match: ['dashboard', 'perfil', 'habitos', 'despensa', 'pets'] },
-  { v: 'cron', label: './cron', icone: 'calendario', match: ['cron'] },
-  { v: 'diario', label: './diario', icone: 'envelope', match: ['diario'] },
-  { v: 'notas', label: './notas', icone: 'notas', match: ['notas', 'nota_editor'] },
-  { v: 'stats', label: './stats', icone: 'grafico', match: ['stats'] },
-  { v: 'financas', label: './financas', icone: 'porquinho', match: ['financas'] },
-]
-
-/** barra de abas embaixo, como a barra de tarefas de um OS antigo: ícone pixel + caminho. some enquanto o teclado está aberto */
+/**
+ * barra de abas embaixo, como a barra de tarefas de um OS antigo: o ~/ na ponta, feito o botão iniciar (a tela inicial,
+ * onde o meu computador tem todas as telas), e até 4 atalhos escolhidos em ~/perfil, só com o caminho.
+ * o ~/ tem largura fixa e os atalhos dividem o resto em partes iguais. o ~/ fica aceso nas telas que não têm atalho.
+ * some enquanto o teclado está aberto
+ */
 function TabBar({ hidden }: { hidden: boolean }) {
   const app = useApp()
   if (hidden) return null
+  const abas = abasDe(app.settings.abas)
+  const acesa = abas.find((a) => a.match.includes(app.view))
+  const itens = [{ v: 'dashboard' as View, label: '~/', on: !acesa }, ...abas.map((a) => ({ v: a.v, label: a.label, on: a === acesa }))]
   return (
     <nav
       className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-2 border-linha bg-janela pb-[env(safe-area-inset-bottom)]"
       style={{ boxShadow: '0 -3px 0 0 var(--color-sombra)' }}
     >
-      <div className="flex items-stretch justify-between gap-0.5 px-1 py-1">
-        {TABS.map((t) => {
-          const on = t.match.includes(app.view)
-          return (
-            <button
-              key={t.v}
-              type="button"
-              onClick={() => app.setView(t.v)}
-              aria-current={on ? 'page' : undefined}
-              className={`flex min-h-[52px] flex-auto flex-col items-center justify-center gap-0.5 whitespace-nowrap px-1 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'active:bg-destaque'}`}
-            >
-              {/* na aba escolhida o ícone fica branco, por cima da cor forte */}
-              <Icone id={t.icone} mono={on} className="h-5 w-5" />
-              {on ? `[${t.label}]` : t.label}
-            </button>
-          )
-        })}
+      <div className="grid gap-1 px-1 py-1" style={{ gridTemplateColumns: abas.length ? `3rem repeat(${abas.length}, minmax(0, 1fr))` : '3rem' }}>
+        {itens.map((t) => (
+          <button
+            key={t.v}
+            type="button"
+            onClick={() => app.setView(t.v)}
+            aria-current={t.on ? 'page' : undefined}
+            className={`flex min-h-[48px] min-w-0 items-center justify-center whitespace-nowrap text-[11px] font-bold tracking-[-0.02em] ${t.on ? 'cantos bg-forte text-white' : 'active:bg-destaque'}`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
     </nav>
   )

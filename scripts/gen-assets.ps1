@@ -1,4 +1,4 @@
-# Gera os assets pixel-art do app: humores (carinhas rosa), estampas das notas, adesivos prontos e o ícone
+# Gera os assets pixel-art do app: estampas das notas, adesivos prontos e o ícone
 # do gatinho (PWA em public/, tela de abertura em assets/logo.png e ícone do APK em android-res/).
 # Uso (Windows PowerShell):  powershell -ExecutionPolicy Bypass -File scripts/gen-assets.ps1
 $ErrorActionPreference = 'Stop'
@@ -46,64 +46,6 @@ public class Px {
 public static class Gen {
   // tinta dos traços: ameixa (o app não usa preto)
   static Color K = Px.C("#55303F"), Wt = Color.White;
-
-  // =================== HUMORES (32x32): carinhas rosa fofas, traços ameixa ===================
-  static readonly Color Traco = Px.C("#4E2B3B"), Bochecha = Px.C("#F59AB4"), Lagrima = Px.C("#8CC8F0"), Lingua = Px.C("#F0708C");
-  static int Esp(int c) { return 31 - c; } // espelho: o rosto é centralizado em 16
-  static void Run(Px p, Color c, int y, int x0, int x1) { for (int x = x0; x <= x1; x++) p.S(x, y, c); }
-  static void Dots(Px p, Color c, int y, params int[] xs) { foreach (int x in xs) p.S(x, y, c); }
-  // desenha do lado esquerdo e repete espelhado no direito
-  static void Sym(Px p, Color c, int y, int x0, int x1) { Run(p, c, y, x0, x1); Run(p, c, y, Esp(x1), Esp(x0)); }
-  static void SymDots(Px p, Color c, int y, params int[] xs) { foreach (int x in xs) { p.S(x, y, c); p.S(Esp(x), y, c); } }
-  // rosto: círculo de pele com contorno de 1px um tom mais escuro
-  static Px Rosto(string pele, string contorno) {
-    Px p = new Px(32, 32);
-    bool[,] m = new bool[32, 32];
-    for (int x = 0; x < 32; x++) for (int y = 0; y < 32; y++) { double dx = x + .5 - 16, dy = y + .5 - 16; m[x, y] = dx * dx + dy * dy <= 14.5 * 14.5; }
-    Color cp = Px.C(pele), cc = Px.C(contorno);
-    for (int x = 1; x < 31; x++) for (int y = 1; y < 31; y++) {
-      if (!m[x, y]) continue;
-      bool borda = !m[x - 1, y] || !m[x + 1, y] || !m[x, y - 1] || !m[x, y + 1];
-      p.S(x, y, borda ? cc : cp);
-    }
-    return p;
-  }
-
-  public static void Humores(string dir) {
-    Px p;
-    // feliz: olhos ◠ rindo, boca aberta, bochechas
-    p = Rosto("#FDD5E0", "#EBA0B8");
-    Sym(p, Traco, 15, 9, 11); SymDots(p, Traco, 16, 8, 12);
-    Run(p, Traco, 20, 14, 17); Dots(p, Traco, 21, 14, 17); Dots(p, Lingua, 21, 15, 16); Dots(p, Traco, 22, 15, 16);
-    Sym(p, Bochecha, 18, 5, 7); Sym(p, Bochecha, 19, 5, 7);
-    p.Save(dir + "/humor-feliz.png", 1);
-    // raiva: sobrancelhas franzidas, olhos meia-lua, boca ^ e a veia de bravo
-    p = Rosto("#FBC3CE", "#E58CA4");
-    Sym(p, Traco, 12, 5, 7); Sym(p, Traco, 13, 8, 10); Sym(p, Traco, 14, 11, 13);
-    Sym(p, Traco, 15, 9, 10); Sym(p, Traco, 16, 8, 12); Sym(p, Traco, 17, 8, 12); Sym(p, Traco, 18, 8, 12); Sym(p, Traco, 19, 9, 11);
-    Dots(p, Traco, 21, 15, 16); Dots(p, Traco, 22, 14, 17); Dots(p, Traco, 23, 13, 18);
-    Dots(p, Traco, 6, 22, 24); Dots(p, Traco, 7, 21, 22, 24, 25); Dots(p, Traco, 9, 21, 22, 24, 25); Dots(p, Traco, 10, 22, 24);
-    p.Save(dir + "/humor-raiva.png", 1);
-    // triste: sobrancelhas preocupadas, olhos com brilho, lágrima
-    p = Rosto("#ECDCF4", "#C3A9D6");
-    SymDots(p, Traco, 11, 11, 12); SymDots(p, Traco, 12, 9, 10); SymDots(p, Traco, 13, 7, 8);
-    Sym(p, Traco, 15, 9, 11); Sym(p, Traco, 16, 8, 12); Sym(p, Traco, 17, 8, 12); Sym(p, Traco, 18, 9, 11);
-    p.S(9, 16, Wt); p.S(20, 16, Wt);
-    Run(p, Traco, 22, 14, 17); Dots(p, Traco, 23, 13, 18);
-    Dots(p, Lagrima, 19, 8); Dots(p, Lagrima, 20, 7, 8); Dots(p, Lagrima, 21, 7, 8);
-    p.Save(dir + "/humor-triste.png", 1);
-    // calma: olhos fechados ◡, sorrisinho, bochechas
-    p = Rosto("#FCE1D8", "#EDB09E");
-    SymDots(p, Traco, 16, 8, 12); Sym(p, Traco, 17, 9, 11);
-    Dots(p, Traco, 21, 14, 17); Dots(p, Traco, 22, 15, 16);
-    Sym(p, Bochecha, 19, 5, 7); Sym(p, Bochecha, 20, 5, 7);
-    p.Save(dir + "/humor-calma.png", 1);
-    // entediada: pálpebra caída e boca reta
-    p = Rosto("#EEDFE5", "#C9AEBA");
-    Sym(p, Traco, 16, 8, 12); Sym(p, Traco, 17, 9, 11);
-    Run(p, Traco, 22, 14, 17);
-    p.Save(dir + "/humor-entediada.png", 1);
-  }
 
   // =================== PATTERNS / ÍCONES ===================
   public static void Patterns(string dir) {
@@ -529,15 +471,16 @@ public static class Gen {
 
 Add-Type -TypeDefinition $src -ReferencedAssemblies System.Drawing
 
-# limpa assets de versões antigas (criador de avatar e os emoticons msn, trocados pelos humores fofos)
+# limpa assets de versões antigas: o criador de avatar, os emoticons msn e as carinhas de humor em png
+# (os humores agora são desenhados no próprio app, nas cores do tema: Emoticon em src/ui.tsx)
 $oldAvatar = Join-Path $pub 'avatar'
 if (Test-Path $oldAvatar) { Remove-Item $oldAvatar -Recurse -Force }
 foreach ($old in 'apaixonada', 'cool', 'piscada', 'sono', 'surpresa', 'feliz', 'triste', 'calma', 'raiva') { $f = Join-Path $pub "msn-$old.png"; if (Test-Path $f) { Remove-Item $f -Force } }
+foreach ($old in 'feliz', 'raiva', 'triste', 'calma', 'entediada') { $f = Join-Path $pub "humor-$old.png"; if (Test-Path $f) { Remove-Item $f -Force } }
 
 $stk = Join-Path $pub 'stickers'
 New-Item -ItemType Directory -Force $stk | Out-Null
 
-[Gen]::Humores($pub)
 [Gen]::Patterns($pub)
 [Gen]::Stickers($stk)
 [Gen]::Icons($pub, $root)

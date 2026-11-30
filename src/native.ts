@@ -33,6 +33,13 @@ export function exitApp() {
   if (isNativeApp()) void CapApp.exitApp()
 }
 
+/** salva uma imagem (png em base64) e abre o "compartilhar" do Android (galeria, WhatsApp, Drive...) */
+export async function shareImageFile(fileName: string, base64: string) {
+  // sem encoding, o Filesystem entende o texto como base64 e grava o arquivo binário
+  const { uri } = await Filesystem.writeFile({ path: fileName, data: base64, directory: Directory.Cache })
+  await Share.share({ title: fileName, files: [uri], dialogTitle: 'salvar imagem' })
+}
+
 /** salva um arquivo de texto e abre o "compartilhar" do Android (Drive, WhatsApp, e-mail, arquivos...) */
 export async function shareTextFile(fileName: string, text: string) {
   const { uri } = await Filesystem.writeFile({ path: fileName, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 })

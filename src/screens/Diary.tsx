@@ -1,39 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DiaryEntry } from '../types'
-import { norm, pad } from '../lib'
+import { norm, pad, todayKey } from '../lib'
 import { MOODS } from '../data'
-import { Badge, BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Coracoes, Emoticon, Field, Labeled, PixelCard, ScreenHeader, TxtBtn } from '../ui'
+import { LF_NO_IMAGE, lastfm, montarCollage, salvarImagem } from '../lastfm'
+import type { LadoCollage } from '../lastfm'
+import { Badge, BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Coracoes, Emoticon, Field, HelpBox, Labeled, PixelCard, QBtn, ScreenHeader, TxtBtn } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
    ~/diario — logs com horário, humor opcional, tags e last.fm
+   (a chamada da API e a collage da semana ficam em src/lastfm.ts)
    ============================================================ */
 
 // last.fm: dá pra configurar dentro do app ou no .env (VITE_LASTFM_USER / VITE_LASTFM_API_KEY)
 const ENV_USER = (import.meta.env.VITE_LASTFM_USER as string | undefined) ?? ''
 const ENV_KEY = (import.meta.env.VITE_LASTFM_API_KEY as string | undefined) ?? ''
-
-const LF_ERRORS: Record<number, string> = {
-  6: 'usuário não encontrado: confira o nome do perfil',
-  10: 'api key inválida: copie a "API key" (não o "shared secret")',
-  26: 'essa api key foi suspensa pelo last.fm',
-  29: 'muitas consultas seguidas: tente de novo em 1 minuto',
-}
-
-/** chama a API pública do last.fm (ela aceita requisições direto do app) */
-async function lastfm(params: Record<string, string>, key: string) {
-  const qs = new URLSearchParams({ ...params, api_key: key, format: 'json' })
-  let res: Response
-  try {
-    res = await fetch(`https://ws.audioscrobbler.com/2.0/?${qs.toString()}`)
-  } catch {
-    throw new Error('sem conexão com o last.fm')
-  }
-  const json = await res.json().catch(() => null)
-  if (!json) throw new Error('resposta estranha do last.fm')
-  if (json.error) throw new Error(LF_ERRORS[json.error as number] ?? json.message ?? 'erro no last.fm')
-  return json
-}
 
 interface LfTrack {
   name: string
@@ -42,8 +23,6 @@ interface LfTrack {
   playing: boolean
   uts: number | null
 }
-
-const LF_NO_IMAGE = '2a96cbd8b46e442fc41c2b86b821562f' // estrela cinza padrão do last.fm
 
 function parseTracks(json: any): LfTrack[] {
   const raw = json?.recenttracks?.track
@@ -162,6 +141,112 @@ function LastFmConnect({ onDone, canCancel }: { onDone: () => void; canCancel: b
   )
 }
 
+const LADOS_COLLAGE: LadoCollage[] = [3, 4, 5]
+
+/**
+ * collage das capas mais ouvidas nos últimos 7 dias. abre dentro do próprio card do last.fm (sem pop-up):
+ * escolhe a grade e os nomes, monta a imagem ali mesmo e salva (baixa no navegador, compartilha no APK)
+ */
+function CollageSemana({ user, apiKey }: { user: string; apiKey: string }) {
+  const app = useApp()
+  const [aberta, setAberta] = useState(false)
+  const [ajuda, setAjuda] = useState(false)
+  const [lado, setLado] = useState<LadoCollage>(3)
+  const [nomes, setNomes] = useState(true)
+  const [montando, setMontando] = useState(false)
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const [img, setImg] = useState<{ url: string; albuns: number; lado: LadoCollage; nomes: boolean } | null>(null)
+  // a imagem montada só aparece enquanto as opções marcadas forem as dela (voltou pra elas, ela volta sem buscar de novo)
+  const atual = img && img.lado === lado && img.nomes === nomes ? img : null
+
+  if (!aberta) {
+    return (
+      <div className="mt-3 border-t-2 border-dashed border-linha pt-2">
+        <TxtBtn onClick={() => setAberta(true)}>collage da semana</TxtBtn>
+      </div>
+    )
+  }
+
+  const montar = async () => {
+    setMontando(true)
+    setErro(null)
+    try {
+      const feita = await montarCollage(user, apiKey, lado, nomes)
+      setImg({ ...feita, lado, nomes })
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'não deu pra montar a collage')
+    } finally {
+      setMontando(false)
+    }
+  }
+
+  const salvar = async () => {
+    if (!atual) return
+    setSalvando(true)
+    try {
+      const como = await salvarImagem(`meaow-lastfm-${todayKey()}.png`, atual.url)
+      if (como === 'baixada') app.log('[ ok ] collage baixada')
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : ''
+      // fechou a janela de compartilhar sem escolher nada: não é erro
+      if (!/cancel/i.test(msg)) app.log(`[ !! ] ${msg || 'não deu pra salvar a imagem'}`)
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  return (
+    <div className="mt-3 space-y-2.5 border-t-2 border-dashed border-linha pt-2">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1">
+          <p className="truncate text-xs font-bold">collage da semana</p>
+          <QBtn open={ajuda} onClick={() => setAjuda((o) => !o)} />
+        </div>
+        <TxtBtn onClick={() => setAberta(false)}>fechar</TxtBtn>
+      </div>
+      {ajuda && (
+        <HelpBox>
+          junta as capas dos álbuns que você mais ouviu: o app conta os seus scrobbles das últimas 168 horas (7 dias) até agora, um por um, então
+          entra até o que acabou de tocar. fica do mais ouvido pro menos (no empate, o que tocou por último vem antes), da esquerda pra direita. a
+          grade 3x3 usa os 9 primeiros, a 4x4 os 16 e a 5x5 os 25. com os nomes ligados, cada capa mostra o álbum, o artista e quantas vezes tocou.
+          faixa sem álbum e a que está tocando agora não contam. álbum sem capa no last.fm vira um disquinho. as bordas e o rodapé saem nas cores do
+          tema. no app, [ salvar imagem ] abre o compartilhar do android (galeria, whatsapp, drive...); no navegador, baixa o png.
+        </HelpBox>
+      )}
+      <div className="flex flex-wrap items-center gap-1" role="group" aria-label="tamanho da grade">
+        <span className="mr-1 text-xs font-bold">grade</span>
+        {LADOS_COLLAGE.map((n) => (
+          <TxtBtn key={n} active={lado === n} onClick={() => setLado(n)}>
+            {`${n}x${n}`}
+          </TxtBtn>
+        ))}
+      </div>
+      <button type="button" onClick={() => setNomes((v) => !v)} aria-pressed={nomes} className="flex min-h-9 items-center gap-2 text-xs">
+        <span className={`shrink-0 font-bold ${nomes ? 'bg-destaque' : ''}`}>{nomes ? '[X]' : '[ ]'}</span>
+        nomes nas capas
+      </button>
+      <BlockBtn tone="neon" className="w-full" disabled={montando} onClick={montar}>
+        {montando ? '[ montando... ]' : atual ? '[ montar de novo ]' : '[ montar collage ]'}
+      </BlockBtn>
+      {erro && <p className="moldura bg-salmao p-2 text-xs font-bold">{erro}</p>}
+      {atual && (
+        <>
+          <img src={atual.url} alt={`collage ${atual.lado}x${atual.lado} dos álbuns mais ouvidos nos últimos 7 dias`} className="block w-full moldura" />
+          {atual.albuns < atual.lado * atual.lado && (
+            <p className="text-[11px] leading-snug text-tinta-suave">
+              a semana teve só {atual.albuns} {atual.albuns === 1 ? 'álbum' : 'álbuns'}: os quadrados que sobraram ficaram vazios
+            </p>
+          )}
+          <BlockBtn className="w-full" disabled={salvando} onClick={salvar}>
+            {salvando ? '[ salvando... ]' : '[ salvar imagem ]'}
+          </BlockBtn>
+        </>
+      )}
+    </div>
+  )
+}
+
 function LastFmCard() {
   const app = useApp()
   const user = app.settings.lastfmUser || ENV_USER
@@ -272,6 +357,7 @@ function LastFmCard() {
           )}
         </>
       )}
+      <CollageSemana user={user} apiKey={key} />
     </PixelCard>
   )
 }

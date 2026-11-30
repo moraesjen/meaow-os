@@ -33,6 +33,7 @@ import {
   defaultProfile,
   defaultRoutine,
   defaultTasks,
+  cartaDoNivel,
 } from './data'
 
 /* ============================================================
@@ -321,7 +322,7 @@ export function useAppStore() {
   const xpInLevel = xp % XP_PER_LEVEL
   const prevLevel = useRef(level)
   useEffect(() => {
-    if (level > prevLevel.current) log(`[ ok ] nv ${pad(level)} alcançado`)
+    if (level > prevLevel.current) log(`[ ok ] nv ${pad(level)}: ${cartaDoNivel(level).nome}`)
     prevLevel.current = level
   }, [level])
   const gainXp = (delta: number) => {
