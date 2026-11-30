@@ -3,7 +3,7 @@ import { exportBackup, importBackup, processPhoto } from '../device'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
-import { BlockBtn, Coracao, Coracoes, Field, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, Tag, TxtBtn } from '../ui'
+import { BlockBtn, Coracao, Coracoes, Field, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
 import { TEMAS, temaDe } from '../data'
 
@@ -110,9 +110,15 @@ export function ProfileScreen() {
         </BlockBtn>
       </PixelCard>
 
-      <PixelCard title="tema" help="muda as cores do app todo. cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). vale na hora e vai junto pra nuvem, se ela estiver ligada. os humores e o ícone continuam iguais.">
+      <PixelCard title="tema" help="muda as cores do app todo. cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). nos escuros o fundo é preto e a letra é clara, mas o papel das notas continua claro. vale na hora e vai junto pra nuvem, se ela estiver ligada. os humores e o ícone continuam iguais.">
+        {[
+          { nome: 'claros', lista: TEMAS.filter((t) => !t.escuro) },
+          { nome: 'escuros', lista: TEMAS.filter((t) => t.escuro) },
+        ].map((grupo) => (
+        <div key={grupo.nome}>
+        <SubTitle>{grupo.nome}</SubTitle>
         <div className="grid grid-cols-3 gap-2">
-          {TEMAS.map((t) => {
+          {grupo.lista.map((t) => {
             const on = temaDe(app.settings.tema).id === t.id
             return (
               <button
@@ -129,7 +135,7 @@ export function ProfileScreen() {
                       <Coracoes tamanho="h-[6px] w-[7px]" />
                     </span>
                     <span className="flex items-center gap-1 px-1 py-1.5">
-                      <span className="h-2 flex-1 border border-linha bg-white">
+                      <span className="h-2 flex-1 border border-linha bg-campo">
                         <span className="block h-full w-3/5 bg-barra" />
                       </span>
                       <span className="flex h-4 w-5 items-center justify-center moldura bg-destaque">
@@ -143,6 +149,8 @@ export function ProfileScreen() {
             )
           })}
         </div>
+        </div>
+        ))}
       </PixelCard>
 
       <CloudCard />

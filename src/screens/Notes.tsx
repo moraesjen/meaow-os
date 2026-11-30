@@ -24,7 +24,7 @@ export function themeLook(t: NoteTheme): ThemeLook {
     patterned: true,
     frame: { className: 'pixelated', style: { backgroundColor: bg, backgroundImage: `url('/${file}')`, backgroundSize: '64px 64px' } },
     // vidro fosco: dá pra ver a estampa, mas ela fica suave atrás das letras
-    paper: { className: 'bg-white/55 backdrop-blur-[1.5px]' },
+    paper: { className: 'bg-campo/55 backdrop-blur-[1.5px]' },
     swatch: { backgroundColor: bg, backgroundImage: `url('/${file}')`, backgroundSize: '32px 32px' },
   })
   switch (t) {
@@ -53,7 +53,7 @@ export function themeLook(t: NoteTheme): ThemeLook {
     case 'pessego':
       return pattern('pattern-pessego.png', '#FFEDE4')
     default:
-      return { patterned: false, paper: { className: 'bg-white' }, swatch: { backgroundColor: '#ffffff' } }
+      return { patterned: false, paper: { className: 'bg-campo' }, swatch: { backgroundColor: '#ffffff' } }
   }
 }
 
@@ -121,7 +121,7 @@ function NoteCard({ n }: { n: Note }) {
       style={look.patterned ? look.frame?.style : undefined}
     >
       <span
-        className={`block h-full overflow-hidden p-2.5 ${look.patterned ? 'glass-text moldura bg-white/55' : look.paper.className}`}
+        className={`papel block h-full overflow-hidden p-2.5 ${look.patterned ? 'glass-text moldura bg-campo/55' : look.paper.className}`}
         style={look.patterned ? undefined : look.paper.style}
       >
         <b className="mb-1 block truncate text-sm">{n.title || 'sem título'}</b>
@@ -417,7 +417,7 @@ export function NoteEditor({ note }: { note: Note }) {
             {/* 6 por linha: 18 adesivos fecham 3 linhas e cada um fica grande o bastante pro dedo */}
             <div className="grid grid-cols-6 gap-1.5">
               {STICKER_PACK.map((p) => (
-                <button key={p.id} type="button" onClick={() => addSticker(p.src, true)} className="aspect-square moldura bg-white p-0.5 active:bg-destaque" title={p.id}>
+                <button key={p.id} type="button" onClick={() => addSticker(p.src, true)} className="aspect-square moldura bg-campo p-0.5 active:bg-destaque" title={p.id}>
                   <img src={p.src} alt={p.id} className="pixelated h-full w-full" draggable={false} />
                 </button>
               ))}
@@ -454,7 +454,7 @@ export function NoteEditor({ note }: { note: Note }) {
             onPointerDown={(e) => {
               if (!(e.target as HTMLElement).closest('[data-sticker]')) setSel(null)
             }}
-            className={`relative flex-1 ${look.patterned ? 'moldura shadow-[3px_3px_0px_0px_var(--color-sombra)]' : ''} ${look.paper.className}`}
+            className={`papel relative flex-1 ${look.patterned ? 'moldura shadow-[3px_3px_0px_0px_var(--color-sombra)]' : ''} ${look.paper.className}`}
             style={look.paper.style}
           >
             <div
@@ -513,7 +513,7 @@ export function NoteEditor({ note }: { note: Note }) {
                       </button>
                       <span
                         onPointerDown={(e) => startGesture(e, s, 'rotate')}
-                        className="absolute -top-10 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center moldura bg-white text-sm font-bold"
+                        className="absolute -top-10 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center moldura bg-campo text-sm font-bold"
                         role="button"
                         aria-label="girar adesivo"
                       >

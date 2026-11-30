@@ -117,7 +117,7 @@ function WeekView() {
             return (
               <div key={k} className="flex flex-col items-center gap-1">
                 <span className={`px-0.5 text-[11px] font-bold ${isToday ? 'bg-forte text-white' : ''}`}>{DIAS[parseKey(k).getDay()]}</span>
-                <div className={`flex h-24 w-full items-end moldura ${s ? 'bg-white' : 'border-dashed bg-transparent'}`}>
+                <div className={`flex h-24 w-full items-end moldura ${s ? 'bg-campo' : 'border-dashed bg-transparent'}`}>
                   {s && s.planned > 0 && <div className="w-full bg-barra" style={{ height: `${Math.max(pct, 4)}%` }} />}
                 </div>
                 <span className="text-[11px] font-bold">{s ? (s.planned ? `${pct}%` : '–') : '·'}</span>
@@ -170,7 +170,7 @@ type Cell = 'hit' | 'part' | 'miss' | 'none'
 const CELL_CLASS: Record<Cell, string> = {
   hit: 'bg-barra',
   part: 'bg-destaque',
-  miss: 'bg-white',
+  miss: 'bg-campo',
   none: 'border-dashed bg-transparent',
 }
 
@@ -194,7 +194,7 @@ function HabitsProgress() {
               <span className="block h-4 w-4 moldura bg-destaque" /> fez um pouco
             </span>
             <span className="flex items-center gap-1">
-              <span className="block h-4 w-4 moldura bg-white" /> não fez
+              <span className="block h-4 w-4 moldura bg-campo" /> não fez
             </span>
             <span className="flex items-center gap-1">
               <span className="block h-4 w-4 border-2 border-dashed border-linha" /> não existia

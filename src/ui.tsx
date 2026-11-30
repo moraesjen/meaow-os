@@ -104,7 +104,7 @@ export function BlockBtn({ children, onClick, tone = 'white', size = 'md', class
   className?: string
   disabled?: boolean
 }) {
-  const bg = tone === 'neon' ? 'bg-destaque' : tone === 'salmao' ? 'bg-salmao' : 'bg-white'
+  const bg = tone === 'neon' ? 'bg-destaque' : tone === 'salmao' ? 'bg-salmao' : 'bg-campo'
   const sz = size === 'sm' ? 'min-h-[38px] px-2.5 py-1' : 'min-h-[46px] px-3 py-2'
   return (
     <button
@@ -126,7 +126,7 @@ export function Segmented<T extends string>({ options, value, onChange, flat }: 
   flat?: boolean
 }) {
   return (
-    <div className={`flex bg-white ${flat ? 'moldura' : CARD}`} role="tablist">
+    <div className={`flex bg-campo ${flat ? 'moldura' : CARD}`} role="tablist">
       {options.map((o, i) => (
         <button
           key={o.id}
@@ -171,7 +171,7 @@ export function DayChips({ value, onChange }: { value: number[]; onChange: (d: n
             aria-label={DIAS[d]}
             title={DIAS[d]}
             onClick={() => toggle(d)}
-            className={`h-10 w-10 moldura text-xs font-bold ${value.includes(d) ? 'bg-forte text-white' : 'bg-white'}`}
+            className={`h-10 w-10 moldura text-xs font-bold ${value.includes(d) ? 'bg-forte text-white' : 'bg-campo'}`}
           >
             {DIAS_LETRA[d]}
           </button>
@@ -195,7 +195,7 @@ export function DaysView({ days }: { days: number[] }) {
       {SEMANA.map((d) => (
         <span
           key={d}
-          className={`flex h-5 w-5 items-center justify-center border border-linha text-[10px] font-bold leading-none ${days.includes(d) ? 'bg-forte text-white' : 'bg-white text-tinta-clara'}`}
+          className={`flex h-5 w-5 items-center justify-center border border-linha text-[10px] font-bold leading-none ${days.includes(d) ? 'bg-forte text-white' : 'bg-campo text-tinta-clara'}`}
         >
           {DIAS_LETRA[d]}
         </span>
@@ -300,7 +300,7 @@ export function Field({ className = '', ...rest }: InputHTMLAttributes<HTMLInput
   return (
     <input
       {...rest}
-      className={`min-h-[44px] min-w-0 moldura bg-white px-2.5 text-sm outline-none placeholder:text-tinta-clara focus:bg-claro ${hasWidth ? '' : 'w-full'} ${className}`}
+      className={`min-h-[44px] min-w-0 moldura bg-campo px-2.5 text-sm outline-none placeholder:text-tinta-clara focus:bg-claro ${hasWidth ? '' : 'w-full'} ${className}`}
     />
   )
 }
@@ -315,7 +315,7 @@ export function MoneyField({ value, onChange, placeholder = '0,00', autoFocus, o
   label?: string
 }) {
   return (
-    <div className="flex min-h-[44px] min-w-0 items-stretch moldura bg-white focus-within:bg-claro">
+    <div className="flex min-h-[44px] min-w-0 items-stretch moldura bg-campo focus-within:bg-claro">
       <span className="flex items-center border-r-2 border-linha bg-claro px-2 text-xs font-bold">R$</span>
       <input
         inputMode="decimal"
@@ -437,7 +437,7 @@ export function ConfirmDelete({ onConfirm, label = 'excluir' }: { onConfirm: () 
 /** [-] 3x [+] */
 export function Stepper({ value, min, max, onChange, suffix = '' }: { value: number; min: number; max: number; onChange: (v: number) => void; suffix?: string }) {
   return (
-    <div className="flex min-h-[44px] items-stretch moldura bg-white">
+    <div className="flex min-h-[44px] items-stretch moldura bg-campo">
       <button type="button" onClick={() => onChange(Math.max(min, value - 1))} className="w-10 border-r-2 border-linha font-bold active:bg-destaque" aria-label="menos">
         -
       </button>
@@ -481,9 +481,9 @@ export function HpBar({ value, max, segments = 10, color = BARRA, over = 'var(--
   const ratio = max > 0 ? value / max : 0
   const filled = Math.min(segments, Math.round(ratio * segments))
   return (
-    <span className="inline-flex shrink-0 gap-[2px] moldura bg-white p-[2px]" aria-label={`${Math.round(ratio * 100)}%`}>
+    <span className="inline-flex shrink-0 gap-[2px] moldura bg-campo p-[2px]" aria-label={`${Math.round(ratio * 100)}%`}>
       {Array.from({ length: segments }, (_, i) => (
-        <span key={i} className="block h-2.5 w-2" style={{ background: i < filled ? (ratio > 1 ? over : color) : 'color-mix(in oklab, var(--color-linha) 28%, white)' }} />
+        <span key={i} className="block h-2.5 w-2" style={{ background: i < filled ? (ratio > 1 ? over : color) : 'color-mix(in oklab, var(--color-linha) 28%, var(--color-campo))' }} />
       ))}
     </span>
   )

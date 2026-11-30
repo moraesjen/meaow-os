@@ -13,8 +13,16 @@ import { CasaLembretes } from './Casa'
 
 /** atalhos da área de trabalho: as telas que não têm aba própria */
 const ATALHOS: { v: View; label: string; icone: IconeId }[] = [
+  // você e o seu dia
   { v: 'perfil', label: 'perfil', icone: 'computador' },
+  { v: 'cron', label: 'cronograma', icone: 'calendario' },
   { v: 'habitos', label: 'hábitos', icone: 'estrela' },
+  // o que você escreve e acompanha
+  { v: 'diario', label: 'diário', icone: 'envelope' },
+  { v: 'notas', label: 'notas', icone: 'notas' },
+  { v: 'stats', label: 'progresso', icone: 'grafico' },
+  // a casa
+  { v: 'financas', label: 'finanças', icone: 'porquinho' },
   { v: 'despensa', label: 'despensa', icone: 'cesta' },
   { v: 'pets', label: 'pets', icone: 'patinha' },
 ]
@@ -88,7 +96,7 @@ function WeekMini() {
           const pct = s && s.planned ? Math.round((s.done / s.planned) * 100) : 0
           return (
             <div key={k} className="flex flex-col items-center gap-1">
-              <div className={`flex h-10 w-full items-end moldura ${s ? 'bg-white' : 'border-dashed'}`}>
+              <div className={`flex h-10 w-full items-end moldura ${s ? 'bg-campo' : 'border-dashed'}`}>
                 {s && s.planned > 0 && <div className="w-full bg-barra" style={{ height: `${Math.max(pct, 6)}%` }} />}
               </div>
               <span className={`px-0.5 text-[11px] font-bold ${k === app.today ? 'bg-forte text-white' : ''}`}>{DIAS_LETRA[parseKey(k).getDay()]}</span>
@@ -152,20 +160,29 @@ export function Dashboard() {
         </div>
       </section>
 
-      {/* ÁREA DE TRABALHO: atalhos em ícone pras telas que não têm aba, como num OS antigo */}
-      <nav aria-label="atalhos" className="grid grid-cols-4 gap-1">
-        {ATALHOS.map((a) => (
-          <button
-            key={a.v}
-            type="button"
-            onClick={() => app.setView(a.v)}
-            className="group flex min-h-[76px] flex-col items-center justify-center gap-1 active:translate-y-px"
-          >
-            <Icone id={a.icone} className="h-12 w-12 drop-shadow-[2px_2px_0_var(--color-sombra)]" />
-            <span className="px-1 text-[11px] font-bold leading-4 group-active:bg-forte group-active:text-white">{a.label}</span>
-          </button>
-        ))}
-      </nav>
+      {/* MEU COMPUTADOR: todas as telas do app em ícone, numa janela de explorador de arquivos de OS antigo
+          (barra de endereço em cima, grade 3x3 no meio, contador de objetos embaixo) */}
+      <PixelCard title="meu computador" bodyClass="">
+        <p className="flex items-center gap-2 border-b-2 border-linha px-3 py-1.5 text-[11px]">
+          <span className="font-bold text-tinta-suave">endereço</span>
+          <span className="min-w-0 flex-1 truncate moldura bg-campo px-1.5 font-bold">C:\meaow\</span>
+        </p>
+        <nav aria-label="todas as telas" className="grid grid-cols-3 gap-y-1 px-2 py-2">
+          {ATALHOS.map((a) => (
+            <button
+              key={a.v}
+              type="button"
+              onClick={() => app.setView(a.v)}
+              className="group flex min-h-[80px] flex-col items-center justify-center gap-1 active:translate-y-px"
+            >
+              <Icone id={a.icone} className="h-12 w-12 drop-shadow-[2px_2px_0_var(--color-sombra)]" />
+              {/* tocar seleciona o nome, como no windows */}
+              <span className="px-1 text-[11px] font-bold leading-4 group-active:bg-forte group-active:text-white">{a.label}</span>
+            </button>
+          ))}
+        </nav>
+        <p className="border-t-2 border-linha px-3 py-1 text-[11px] text-tinta-suave">{ATALHOS.length} objetos</p>
+      </PixelCard>
 
       {/* HOJE: rotina fixa do dia + tarefas */}
       <PixelCard

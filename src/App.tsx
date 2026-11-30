@@ -88,7 +88,7 @@ function StatusBar() {
         status: <span className={chip}>{app.status}</span> // nv: {pad(app.level)}
       </span>
       <span className="flex shrink-0 items-center gap-1" title={`${app.xp} xp total`}>
-        <span className="relative block h-3 w-16 moldura bg-white">
+        <span className="relative block h-3 w-16 moldura bg-campo">
           <span className="absolute inset-y-0 left-0 bg-barra" style={{ width: `${(app.xpInLevel / XP_PER_LEVEL) * 100}%` }} />
         </span>
         {app.xpInLevel}xp
@@ -275,7 +275,7 @@ function Shell() {
     const t = temaDe(tema)
     document.documentElement.dataset.tema = t.id
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.fundo)
-    setStatusBarColor(t.fundo)
+    setStatusBarColor(t.fundo, t.escuro)
   }, [tema])
   const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {

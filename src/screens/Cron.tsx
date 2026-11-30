@@ -94,7 +94,7 @@ function DayView({ sel, setSel }: { sel: string; setSel: (k: string) => void }) 
                 type="button"
                 onClick={() => pick(k)}
                 aria-pressed={on}
-                className={`flex flex-col items-center gap-0.5 moldura py-1.5 ${on ? 'bg-forte text-white' : 'bg-white'} ${
+                className={`flex flex-col items-center gap-0.5 moldura py-1.5 ${on ? 'bg-forte text-white' : 'bg-campo'} ${
                   k === app.today && !on ? 'shadow-[inset_0_-4px_0_0_var(--color-barra)]' : ''
                 }`}
               >
