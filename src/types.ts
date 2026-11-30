@@ -259,7 +259,9 @@ export interface Meta {
 }
 
 /** temas de cor do app; o padrão é o rosa (os nomes antigos viram um destes em temaDe, no data.ts) */
-export type TemaId = 'rosa' | 'amora' | 'framboesa' | 'uva' | 'mirtilo' | 'morango' | 'chocolate'
+export type TemaId =
+  | 'rosa' | 'algodao' | 'amora' | 'framboesa' | 'cereja' | 'figo' | 'uva' | 'hortensia' | 'mirtilo' | 'morango' | 'outono' | 'chocolate'
+  | 'preto' | 'noite' | 'brasa' // escuros
 
 export interface Settings {
   /** modo teste: desliga a trava de 1 marcação por dia nos hábitos */

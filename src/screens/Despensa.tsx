@@ -36,7 +36,7 @@ type DespAba = 'lista' | 'casa'
 /** tem / pouco / acabou: um toque muda */
 function DespEstado({ value, onChange, nome }: { value: EstadoItem; onChange: (v: EstadoItem) => void; nome: string }) {
   return (
-    <div className="flex shrink-0 moldura bg-white" role="radiogroup" aria-label={`${nome}: como está`}>
+    <div className="flex shrink-0 moldura bg-campo" role="radiogroup" aria-label={`${nome}: como está`}>
       {ESTADOS_ITEM.map((e, i) => {
         const on = value === e.id
         const cor = !on ? 'text-tinta-suave' : e.id === 'tem' ? 'bg-destaque' : e.id === 'acabando' ? 'bg-salmao/50' : 'bg-salmao'

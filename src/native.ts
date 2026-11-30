@@ -13,11 +13,11 @@ export function isNativeApp() {
   return Boolean(cap?.isNativePlatform?.())
 }
 
-/** pinta a barra de cima do Android (relógio, bateria) com a cor de fundo do tema; ícones escuros, que todo tema é claro */
-export function setStatusBarColor(color: string) {
+/** pinta a barra de cima do Android (relógio, bateria) com a cor de fundo do tema: ícones escuros nos temas claros, claros nos escuros */
+export function setStatusBarColor(color: string, escuro = false) {
   if (!isNativeApp()) return
   void BarraDoSistema.setBackgroundColor({ color }).catch(() => {})
-  void BarraDoSistema.setStyle({ style: EstiloDaBarra.Light }).catch(() => {})
+  void BarraDoSistema.setStyle({ style: escuro ? EstiloDaBarra.Dark : EstiloDaBarra.Light }).catch(() => {})
 }
 
 /** botão "voltar" do Android: chama `handler` em vez de fechar o app. devolve a função que desliga */

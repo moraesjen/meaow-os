@@ -81,7 +81,7 @@ const signed = (v: number) => `${v >= 0 ? '+' : '-'}${brl(Math.abs(v))}`
 function MoneyMeter({ value, max }: { value: number; max: number }) {
   const pct = max > 0 ? Math.min(100, (value / max) * 100) : value > 0 ? 100 : 0
   return (
-    <div className="relative h-3 w-full moldura bg-white" aria-hidden>
+    <div className="relative h-3 w-full moldura bg-campo" aria-hidden>
       <div className={`absolute inset-y-0 left-0 ${value > max + 0.005 ? 'bg-salmao' : 'bg-barra'}`} style={{ width: `${pct}%` }} />
     </div>
   )
@@ -128,7 +128,7 @@ function CatPicker({ value, onChange }: { value: string; onChange: (v: string) =
               type="button"
               onClick={() => onChange(on ? '' : k)}
               aria-pressed={on}
-              className={`flex min-h-[36px] items-center gap-1 moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : 'bg-white'}`}
+              className={`flex min-h-[36px] items-center gap-1 moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : 'bg-campo'}`}
             >
               {limitNames.includes(k) && <Lock light={on} />}
               {k}
@@ -255,7 +255,7 @@ function IncomeCatPicker({ value, onChange }: { value: string; onChange: (v: str
               type="button"
               onClick={() => onChange(on ? '' : k)}
               aria-pressed={on}
-              className={`min-h-[36px] moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : 'bg-white'}`}
+              className={`min-h-[36px] moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : 'bg-campo'}`}
             >
               {k}
             </button>
@@ -431,7 +431,7 @@ function SaldoCard({ c, onCofre }: { c: FinanceCalc; onCofre: () => void }) {
         </p>
         {over > 0.005 && <p className="mt-1 text-xs font-bold">o livre acabou</p>}
       </WithHelp>
-      <div className="border-t-2 border-linha bg-white px-4 py-2 text-sm">
+      <div className="border-t-2 border-linha bg-campo px-4 py-2 text-sm">
         <EqLine label="em conta" value={c.emConta}>
           <TxtBtn active={adjusting} onClick={() => setAdjusting((a) => !a)}>
             ajustar
@@ -445,7 +445,7 @@ function SaldoCard({ c, onCofre }: { c: FinanceCalc; onCofre: () => void }) {
         <EqLine label="= saldo livre" value={Math.max(0, c.livre)} strong />
       </div>
       {janelaSalario && (
-        <div className="border-t-2 border-linha bg-white px-4 py-2 text-xs">
+        <div className="border-t-2 border-linha bg-campo px-4 py-2 text-xs">
           {salOpen ? (
             <SalaryForm onDone={() => setSalOpen(false)} />
           ) : (
@@ -462,7 +462,7 @@ function SaldoCard({ c, onCofre }: { c: FinanceCalc; onCofre: () => void }) {
       )}
       {c.falta > 0.005 ? (
         <WithHelp
-          className="border-t-2 border-linha bg-white p-4 text-xs leading-relaxed"
+          className="border-t-2 border-linha bg-campo p-4 text-xs leading-relaxed"
           help={
             <>
               os gastos fora do cofre passaram do livre{usouSobras > 0.005 ? ' e das sobras' : ''} e já usaram dinheiro que estava separado.{' '}
@@ -479,7 +479,7 @@ function SaldoCard({ c, onCofre }: { c: FinanceCalc; onCofre: () => void }) {
         </WithHelp>
       ) : over > 0.005 ? (
         <WithHelp
-          className="border-t-2 border-linha bg-white p-4 text-xs leading-relaxed"
+          className="border-t-2 border-linha bg-campo p-4 text-xs leading-relaxed"
           help="os gastos fora do cofre passaram do livre e estão usando o que sobrou dos meses anteriores. o cofre continua coberto."
         >
           <p className="font-bold">
@@ -1107,7 +1107,7 @@ function BillForm({ bill, c, onDone }: { bill?: Bill; c: FinanceCalc; onDone: ()
         </div>
       )}
       {vence && (
-        <p className="border-l-4 border-linha bg-white px-2 py-1.5 text-[11px] leading-relaxed">
+        <p className="border-l-4 border-linha bg-campo px-2 py-1.5 text-[11px] leading-relaxed">
           {vence < c.end ? 'entra no cofre agora' : `lembrete: entra no cofre em ${entraEm}`}
         </p>
       )}

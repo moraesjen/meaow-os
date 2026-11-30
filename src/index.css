@@ -17,6 +17,7 @@
   /* janelas */
   --color-fundo: #FFE4F5;        /* fundo do app (a área de trabalho) */
   --color-janela: #FFF7FC;       /* corpo dos cards */
+  --color-campo: #FFFFFF;        /* campos, botões e caixinhas (branco nos temas claros, cinza-escuro nos escuros) */
   --color-faixa: #F8BBD6;        /* barra de título dos cards */
   --color-linha: #EB9BBE;        /* bordas */
   --color-sombra: #F5C6DA;       /* sombra pixel dos cards e botões */
@@ -29,7 +30,7 @@
   --color-tinta: #441900;        /* texto */
   --color-tinta-suave: #87566A;  /* texto secundário */
   --color-tinta-clara: #C8A2B6;  /* exemplo dentro do campo, desativado */
-  /* avisos: iguais em todos os temas */
+  /* avisos: iguais em todos os temas claros (os escuros trocam por tons que aparecem no preto) */
   --color-salmao: #FFB0B0;       /* atenção (atrasada, pendente) */
   --color-perigo: #D2405F;       /* apagar, faltou dinheiro */
 }
@@ -45,48 +46,117 @@
    morango: creme, rosa-morango e verde-folha, forte vermelho
    mirtilo: lavanda-azulada, creme e azul royal, texto marinho
    uva: lilás, roxo-azulado e roxo vivo, texto índigo
-   amora: rosa-metálico, pink e lilás, forte amora, texto roxo-escuro */
+   amora: rosa-metálico, pink e lilás, forte amora, texto roxo-escuro
+   algodão: rosa-blush e azul-cristal, texto chocolate
+   cereja: amêndoa, rosa-pérola e rubi, texto escarlate-escuro
+   figo: rosa-empoeirado, lavanda-antiga e taupe, forte cor de fígado
+   hortênsia: pervinca, azul-aço e índigo, texto carvão
+   outono: taupe, laranja-cerveja e vermelho-sangue
+   escuros (fundo preto, letra clara; o papel das notas continua claro):
+   preto: só tons de preto e cinza
+   noite: preto, azul-cetáceo, ameixa e carmim
+   brasa: preto, bordô, vermelho e laranja */
 [data-tema="rosa"] {
-  --color-fundo: #FFE4F5; --color-janela: #FFF7FC; --color-faixa: #F8BBD6; --color-linha: #EB9BBE; --color-sombra: #F5C6DA; --color-claro: #F3EAF8;
+  --color-fundo: #FFE4F5; --color-janela: #FFF7FC; --color-campo: #FFFFFF; --color-faixa: #F8BBD6; --color-linha: #EB9BBE; --color-sombra: #F5C6DA; --color-claro: #F3EAF8;
   --color-forte: #CA217C; --color-destaque: #C9B2DB; --color-barra: #E1688B;
   --color-tinta: #441900; --color-tinta-suave: #87566A; --color-tinta-clara: #C8A2B6;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23EB9BBE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 [data-tema="framboesa"] {
-  --color-fundo: #F2DCEF; --color-janela: #FDF6FB; --color-faixa: #E6BCDA; --color-linha: #CF93BF; --color-sombra: #E2B8D6; --color-claro: #F8EAF5;
+  --color-fundo: #F2DCEF; --color-janela: #FDF6FB; --color-campo: #FFFFFF; --color-faixa: #E6BCDA; --color-linha: #CF93BF; --color-sombra: #E2B8D6; --color-claro: #F8EAF5;
   --color-forte: #7E2A53; --color-destaque: #DCA8CF; --color-barra: #BA71A2;
   --color-tinta: #461D3A; --color-tinta-suave: #7A4E6E; --color-tinta-clara: #BFA0B8;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23CF93BF' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 [data-tema="chocolate"] {
-  --color-fundo: #FCE9C4; --color-janela: #FFF9EE; --color-faixa: #F4BDC9; --color-linha: #E09AA9; --color-sombra: #EFC79E; --color-claro: #FFF0D9;
+  --color-fundo: #FCE9C4; --color-janela: #FFF9EE; --color-campo: #FFFFFF; --color-faixa: #F4BDC9; --color-linha: #E09AA9; --color-sombra: #EFC79E; --color-claro: #FFF0D9;
   --color-forte: #7A3B2E; --color-destaque: #FDC59A; --color-barra: #F99256;
   --color-tinta: #45151B; --color-tinta-suave: #80484D; --color-tinta-clara: #C8A08F;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23E09AA9' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 [data-tema="morango"] {
-  --color-fundo: #FFF8D6; --color-janela: #FFFFF3; --color-faixa: #FFC9C2; --color-linha: #F0A098; --color-sombra: #F9CDB8; --color-claro: #F1FAE2;
+  --color-fundo: #FFF8D6; --color-janela: #FFFFF3; --color-campo: #FFFFFF; --color-faixa: #FFC9C2; --color-linha: #F0A098; --color-sombra: #F9CDB8; --color-claro: #F1FAE2;
   --color-forte: #A30002; --color-destaque: #CDEFA4; --color-barra: #6CC92A;
   --color-tinta: #4A1D12; --color-tinta-suave: #7C4A3E; --color-tinta-clara: #C9A99A;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23F0A098' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 [data-tema="mirtilo"] {
-  --color-fundo: #E2E5FB; --color-janela: #FAFAFF; --color-faixa: #C7D4F8; --color-linha: #9EB3EE; --color-sombra: #C0CCF3; --color-claro: #F3EFE6;
+  --color-fundo: #E2E5FB; --color-janela: #FAFAFF; --color-campo: #FFFFFF; --color-faixa: #C7D4F8; --color-linha: #9EB3EE; --color-sombra: #C0CCF3; --color-claro: #F3EFE6;
   --color-forte: #1747BB; --color-destaque: #D0C5F4; --color-barra: #276CE4;
   --color-tinta: #14285E; --color-tinta-suave: #4A5A8E; --color-tinta-clara: #A3ADD0;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%239EB3EE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 [data-tema="uva"] {
-  --color-fundo: #EBE4FD; --color-janela: #FBF9FF; --color-faixa: #D3C6F8; --color-linha: #ACA2E6; --color-sombra: #CEC6F2; --color-claro: #F3EEFF;
+  --color-fundo: #EBE4FD; --color-janela: #FBF9FF; --color-campo: #FFFFFF; --color-faixa: #D3C6F8; --color-linha: #ACA2E6; --color-sombra: #CEC6F2; --color-claro: #F3EEFF;
   --color-forte: #7546E8; --color-destaque: #C2B4F4; --color-barra: #8E6CF0;
   --color-tinta: #2D1C7F; --color-tinta-suave: #5A4E9C; --color-tinta-clara: #ADA4D8;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23ACA2E6' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 [data-tema="amora"] {
-  --color-fundo: #F8DCE6; --color-janela: #FFF5F8; --color-faixa: #EDABBE; --color-linha: #DC8DAE; --color-sombra: #EDB7C8; --color-claro: #F6EAF6;
+  --color-fundo: #F8DCE6; --color-janela: #FFF5F8; --color-campo: #FFFFFF; --color-faixa: #EDABBE; --color-linha: #DC8DAE; --color-sombra: #EDB7C8; --color-claro: #F6EAF6;
   --color-forte: #872D72; --color-destaque: #CBB8E4; --color-barra: #DE5C8F;
   --color-tinta: #411E57; --color-tinta-suave: #74507F; --color-tinta-clara: #C4A3BC;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23DC8DAE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+
+
+[data-tema="algodao"] {
+  --color-fundo: #FBE3E9; --color-janela: #FFF7F9; --color-campo: #FFFFFF; --color-faixa: #F2B6C4; --color-linha: #DE8FA3; --color-sombra: #F1C2CE; --color-claro: #E4F1F5;
+  --color-forte: #477698; --color-destaque: #BFDCE6; --color-barra: #599AAF;
+  --color-tinta: #5F1E30; --color-tinta-suave: #8A5563; --color-tinta-clara: #C9A3AD;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23DE8FA3' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="cereja"] {
+  --color-fundo: #F6E4DA; --color-janela: #FFF8F4; --color-campo: #FFFFFF; --color-faixa: #E2B3C2; --color-linha: #C98593; --color-sombra: #E8C3C3; --color-claro: #FBEDE6;
+  --color-forte: #781727; --color-destaque: #F2C9B5; --color-barra: #AC5667;
+  --color-tinta: #4E0714; --color-tinta-suave: #844A55; --color-tinta-clara: #C79AA2;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23C98593' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="figo"] {
+  --color-fundo: #F2E3E7; --color-janela: #FCF7F8; --color-campo: #FFFFFF; --color-faixa: #E1BFCA; --color-linha: #B39CA5; --color-sombra: #DCC6CD; --color-claro: #F3ECEA;
+  --color-forte: #724E4D; --color-destaque: #DCCBBF; --color-barra: #7C6B72;
+  --color-tinta: #463B40; --color-tinta-suave: #6D5F66; --color-tinta-clara: #B5A6AD;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23B39CA5' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="hortensia"] {
+  --color-fundo: #E3E9F8; --color-janela: #F8FAFF; --color-campo: #FFFFFF; --color-faixa: #C0CDEC; --color-linha: #9AA6DA; --color-sombra: #C3CCEB; --color-claro: #EDF2FB;
+  --color-forte: #2F3A6E; --color-destaque: #ABC4E6; --color-barra: #7174B9;
+  --color-tinta: #302F38; --color-tinta-suave: #5B5D74; --color-tinta-clara: #A4A9C4;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%239AA6DA' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="outono"] {
+  --color-fundo: #F3EBDD; --color-janela: #FFFBF4; --color-campo: #FFFFFF; --color-faixa: #DCC8A4; --color-linha: #C4AE85; --color-sombra: #E2D3B5; --color-claro: #EEEFF4;
+  --color-forte: #A41917; --color-destaque: #F6C68A; --color-barra: #EE8B1A;
+  --color-tinta: #33302E; --color-tinta-suave: #6E6252; --color-tinta-clara: #B3A893;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23C4AE85' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="preto"] {
+  --color-fundo: #0E0E12; --color-janela: #17171D; --color-campo: #1E1E25; --color-faixa: #2A2A33; --color-linha: #43434F; --color-sombra: #000000; --color-claro: #202028;
+  --color-forte: #6A6A7A; --color-destaque: #3C3C48; --color-barra: #B8B8C8;
+  --color-tinta: #EEEEF3; --color-tinta-suave: #A8A8B5; --color-tinta-clara: #6E6E7C;
+  --color-salmao: #7D2B3A; --color-perigo: #E8486A; color-scheme: dark;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%2343434F' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="noite"] {
+  --color-fundo: #07050C; --color-janela: #0F1328; --color-campo: #161A33; --color-faixa: #4A0C3A; --color-linha: #6B1E55; --color-sombra: #000000; --color-claro: #1A1530;
+  --color-forte: #AA0235; --color-destaque: #5A0A44; --color-barra: #E0306A;
+  --color-tinta: #F7E4EC; --color-tinta-suave: #C9A5B8; --color-tinta-clara: #7A5A6E;
+  --color-salmao: #8A1C3C; --color-perigo: #E8486A; color-scheme: dark;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%236B1E55' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="brasa"] {
+  --color-fundo: #0A0303; --color-janela: #170707; --color-campo: #1D0808; --color-faixa: #4A0A0A; --color-linha: #7B0205; --color-sombra: #000000; --color-claro: #220B0B;
+  --color-forte: #BB040B; --color-destaque: #5C0A0B; --color-barra: #F94B24;
+  --color-tinta: #FCE9E2; --color-tinta-suave: #D9A69A; --color-tinta-clara: #8A5248;
+  --color-salmao: #8A2A14; --color-perigo: #E8486A; color-scheme: dark;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%237B0205' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+/* temas escuros: o papel das notas continua papel (claro, com letra escura), como uma folha em cima da mesa */
+:is([data-tema="preto"], [data-tema="noite"], [data-tema="brasa"]) .papel {
+  --color-tinta: #2E2A33; --color-tinta-suave: #5E5866; --color-tinta-clara: #A39FAB;
+  --color-campo: #FFFFFF; --color-claro: #F4F1F6; --color-linha: #CFC9D6; --color-sombra: #E4E0EA;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23CFC9D6' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+  color: var(--color-tinta);
 }
 
 /* moldura pixel: borda de 2px na cor da linha, com os cantos "comidos" (o canto arredondado da pixel art).

@@ -18,17 +18,26 @@ export const BARRA = 'var(--color-barra)'
 export const SALMAO = 'var(--color-salmao)'
 
 /* ---------------- temas de cor. as cores de verdade ficam no src/index.css (o seletor mostra uma janelinha
-   de cada tema usando o próprio css); aqui só o nome e o fundo, que também pinta a barra do celular ---------------- */
+   de cada tema usando o próprio css); aqui só o nome e o fundo, que também pinta a barra do celular.
+   escuro: fundo preto e letra clara (a barra do celular fica com ícones claros) ---------------- */
 
-// uma paleta de referência da usuária pra cada tema, na ordem das cores: rosas, roxos, azul, vermelho e marrom
-export const TEMAS: { id: TemaId; label: string; fundo: string }[] = [
+// uma paleta de referência da usuária pra cada tema, na ordem das cores: rosas, roxos, azuis, vermelhos e marrons
+export const TEMAS: { id: TemaId; label: string; fundo: string; escuro?: boolean }[] = [
   { id: 'rosa', label: 'rosa', fundo: '#FFE4F5' },
+  { id: 'algodao', label: 'algodão', fundo: '#FBE3E9' },
   { id: 'amora', label: 'amora', fundo: '#F8DCE6' },
   { id: 'framboesa', label: 'framboesa', fundo: '#F2DCEF' },
+  { id: 'cereja', label: 'cereja', fundo: '#F6E4DA' },
+  { id: 'figo', label: 'figo', fundo: '#F2E3E7' },
   { id: 'uva', label: 'uva', fundo: '#EBE4FD' },
+  { id: 'hortensia', label: 'hortênsia', fundo: '#E3E9F8' },
   { id: 'mirtilo', label: 'mirtilo', fundo: '#E2E5FB' },
   { id: 'morango', label: 'morango', fundo: '#FFF8D6' },
+  { id: 'outono', label: 'outono', fundo: '#F3EBDD' },
   { id: 'chocolate', label: 'chocolate', fundo: '#FCE9C4' },
+  { id: 'preto', label: 'preto', fundo: '#0E0E12', escuro: true },
+  { id: 'noite', label: 'noite', fundo: '#07050C', escuro: true },
+  { id: 'brasa', label: 'brasa', fundo: '#0A0303', escuro: true },
 ]
 /** temas que existiam antes e o parecido de agora (quem tinha escolhido um deles não volta pro rosa) */
 const TEMAS_ANTIGOS: Record<string, TemaId> = { lavanda: 'uva', menta: 'morango', pessego: 'chocolate', ceu: 'mirtilo', baunilha: 'chocolate' }

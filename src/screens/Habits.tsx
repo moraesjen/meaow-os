@@ -29,7 +29,7 @@ function HabitDays({ h }: { h: Habit }) {
             aria-pressed={n > 0}
             aria-label={`${DIAS[d.getDay()]} ${d.getDate()}: ${n > 0 ? 'marcado (toque pra desmarcar)' : 'não marcado'}`}
             className={`flex min-h-[44px] min-w-[46px] flex-col items-center justify-center moldura text-[11px] font-bold leading-tight disabled:border-dashed disabled:text-tinta-clara ${
-              n > 0 ? 'bg-destaque' : 'bg-white'
+              n > 0 ? 'bg-destaque' : 'bg-campo'
             } ${k === app.today ? 'shadow-[inset_0_-4px_0_0_var(--color-barra)]' : ''}`}
           >
             <span>{DIAS[d.getDay()]}</span>
