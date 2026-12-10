@@ -10,6 +10,8 @@ import {
   canUndoPayment,
   classifyAdjust,
   isOpenAdjust,
+  isOpenIncomeAdjust,
+  classifyIncomeAdjust,
   lendMoney,
   monthSummary,
   changeConfig,
@@ -1854,6 +1856,79 @@ function ClassifyAdjust({ e, onDone }: { e: Entry; onDone: () => void }) {
   )
 }
 
+/** ajuste pra mais: dizer de onde veio (o salário, um pix, alguém pagando o que devia...) */
+function ClassifyIncome({ e, onDone }: { e: Entry; onDone: () => void }) {
+  const app = useApp()
+  const [cat, setCat] = useState('')
+  const [rid, setRid] = useState<string | null>(null)
+  const [valor, setValor] = useState('')
+  const [desc, setDesc] = useState('')
+  const recs = app.fin.receivables
+  const save = () => {
+    const rec = rid ? recs.find((r) => r.id === rid) : null
+    const categoria = rec ? rec.desc : norm(cat)
+    let v = parseMoney(valor) || e.valor
+    if (!categoria) return app.log('[ !! ] escolha de onde veio')
+    if (v > e.valor + 0.005) return app.log(`[ !! ] o ajuste é de ${brl(e.valor)}`)
+    if (rec && v > rec.valor) v = rec.valor
+    app.commitFin(
+      classifyIncomeAdjust(app.fin, e.id, { categoria, valor: v, receivableId: rec?.id, desc }),
+      rec ? `[ ok ] ${brl(v)} do ajuste: ${rec.desc} pagou${rec.emprestimo ? ' (devolução)' : ''}` : `[ ok ] ${brl(v)} do ajuste agora é ${categoria}`,
+    )
+    onDone()
+  }
+  return (
+    <div className="space-y-2 border-t-2 border-dashed border-linha pt-3">
+      <p className="text-xs font-bold">lembrou de onde veio?</p>
+      <p className="text-[11px] text-tinta-suave">vira a entrada certa, no mesmo dia (salário, pix...). o saldo não muda. pode ser só uma parte: o resto continua como ajuste.</p>
+      {recs.length > 0 && (
+        <div>
+          <p className="mb-1 text-[11px] font-bold">alguém te pagou?</p>
+          <div className="flex flex-wrap gap-1.5">
+            {recs.map((r) => {
+              const on = rid === r.id
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setRid(on ? null : r.id)
+                    setCat('')
+                  }}
+                  className={`min-h-[36px] moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : 'bg-campo'}`}
+                >
+                  {r.desc} · {brl(r.valor)}
+                  {r.emprestimo ? ' (emprestei)' : ''}
+                </button>
+              )
+            })}
+          </div>
+          <p className="mb-1 mt-2 text-[11px] font-bold">ou foi outra entrada:</p>
+        </div>
+      )}
+      <IncomeCatPicker
+        value={cat}
+        onChange={(x) => {
+          setCat(x)
+          setRid(null)
+        }}
+      />
+      <div className="grid grid-cols-[1fr_130px] gap-2">
+        <Labeled label="descrição (opcional)">
+          <Field value={desc} onChange={(ev) => setDesc(ev.target.value)} placeholder="ex: salário de dezembro" />
+        </Labeled>
+        <Labeled label="quanto">
+          <MoneyField value={valor} onChange={setValor} onEnter={save} placeholder={moneyToInput(e.valor)} />
+        </Labeled>
+      </div>
+      <BlockBtn tone="neon" size="sm" onClick={save}>
+        [ dizer de onde veio ]
+      </BlockBtn>
+    </div>
+  )
+}
+
 function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
   const app = useApp()
   const [desc, setDesc] = useState(e.desc)
@@ -1895,7 +1970,9 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
           : e.origem?.tipo === 'ajuste'
           ? isOpenAdjust(e)
             ? 'ajuste de saldo: dinheiro que saiu sem ser lançado. lembrou com o que foi? use "lembrou com o que foi?" aqui embaixo: o gasto entra na categoria e o saldo não muda.'
-            : 'ajuste de saldo: mexe direto no "em conta".'
+            : isOpenIncomeAdjust(e)
+              ? 'ajuste de saldo: dinheiro que entrou sem ser lançado. foi o salário? um pix? use "lembrou de onde veio?" aqui embaixo: vira a entrada certa e o saldo não muda.'
+              : 'ajuste de saldo: mexe direto no "em conta".'
           : e.origem?.tipo === 'salario'
             ? e.origem.reabre
               ? 'salário que caiu antes do dia e abriu o mês novo: dá pra corrigir valor e data; apagar volta pro mês anterior.'
@@ -1960,6 +2037,7 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
         </span>
       </div>
       {isOpenAdjust(e) && <ClassifyAdjust e={e} onDone={onDone} />}
+      {isOpenIncomeAdjust(e) && <ClassifyIncome e={e} onDone={onDone} />}
     </FormBox>
   )
 }
