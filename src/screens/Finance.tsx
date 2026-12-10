@@ -2119,27 +2119,6 @@ function Extrato({ c }: { c: FinanceCalc }) {
         </TxtBtn>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 text-xs">
-        <div className={`${CARD_FRAME} bg-destaque p-2.5`}>
-          entrou
-          <p className="text-base font-bold">+{brl(entrou)}</p>
-          {r.semOrigem > 0.005 && (
-            <p className="mt-1 text-[11px] leading-snug">
-              {brl(r.renda)} lançados + {brl(r.semOrigem)} sem origem (ajuste)
-            </p>
-          )}
-        </div>
-        <div className={`${CARD} p-2.5`}>
-          saiu
-          <p className="text-base font-bold">-{brl(saiu)}</p>
-          {r.semCategoria > 0.005 && (
-            <p className="mt-1 text-[11px] leading-snug text-tinta-suave">
-              {brl(r.gastos)} lançados + {brl(r.semCategoria)} sem categoria (ajuste)
-            </p>
-          )}
-        </div>
-      </div>
-
       <PixelCard
         title="resumo do mês"
         help={
@@ -2155,15 +2134,29 @@ function Extrato({ c }: { c: FinanceCalc }) {
         }
         bodyClass="p-4 text-sm"
       >
-        <div className="flex min-h-[32px] items-center justify-between gap-2">
-          <span>entrou</span>
-          <b>+{brl(entrou)}</b>
+        <div className="py-1">
+          <div className="flex min-h-[28px] items-center justify-between gap-2">
+            <span>entrou</span>
+            <b className="bg-destaque px-1">+{brl(entrou)}</b>
+          </div>
+          {r.semOrigem > 0.005 && (
+            <p className="text-[11px] text-tinta-suave">
+              {brl(r.renda)} lançados + {brl(r.semOrigem)} sem origem (ajuste)
+            </p>
+          )}
         </div>
-        <div className="flex min-h-[32px] items-center justify-between gap-2">
-          <span>saiu</span>
-          <b>-{brl(saiu)}</b>
+        <div className="py-1">
+          <div className="flex min-h-[28px] items-center justify-between gap-2">
+            <span>saiu</span>
+            <b>-{brl(saiu)}</b>
+          </div>
+          {r.semCategoria > 0.005 && (
+            <p className="text-[11px] text-tinta-suave">
+              {brl(r.gastos)} lançados + {brl(r.semCategoria)} sem categoria (ajuste)
+            </p>
+          )}
         </div>
-        <div className="flex min-h-[32px] items-center justify-between gap-2 border-t-2 border-linha font-bold">
+        <div className="mt-1 flex min-h-[36px] items-center justify-between gap-2 border-t-2 border-linha pt-1 font-bold">
           <span>{r.resultado >= 0 ? 'sobrou no mês' : 'gastou mais do que ganhou'}</span>
           <span>{signed(r.resultado)}</span>
         </div>

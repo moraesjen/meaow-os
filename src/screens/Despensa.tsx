@@ -281,12 +281,15 @@ function DespIda() {
           <Labeled label="vou ao mercado a cada">
             <div className="flex flex-wrap items-center gap-1">
               {[7, 15, 30].map((v) => (
-                <TxtBtn key={v} active={d.intervalo === v} onClick={() => setIntervalo(v)}>
-                  {v} dias
+                <TxtBtn key={v} active={d.intervalo === v} onClick={() => setIntervalo(v)} title={`a cada ${v} dias`}>
+                  {v}
                 </TxtBtn>
               ))}
-              <CasaNum value={d.intervalo} onChange={setIntervalo} className="w-16" label="outro intervalo, em dias" />
-              <span className="text-xs">dias</span>
+              {/* o número e o "dias" andam juntos (antes o "dias" caía sozinho na linha de baixo) */}
+              <span className="flex items-center gap-1.5">
+                <CasaNum value={d.intervalo} onChange={setIntervalo} className="w-14" label="outro intervalo, em dias" />
+                <span className="text-xs">dias</span>
+              </span>
             </div>
           </Labeled>
           <Labeled label="próxima ida">

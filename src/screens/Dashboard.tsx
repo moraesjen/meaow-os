@@ -234,7 +234,7 @@ export function Dashboard() {
         title="hábitos"
         action={<TxtBtn onClick={() => app.setView('habitos')}>editar</TxtBtn>}
         bodyClass="px-4 py-1"
-        help={`marque um quadradinho cada vez que fizer. a meta é por semana; depois de batida, [ + executar extra ] vale XP em dobro. ${
+        help={`marque um quadradinho cada vez que fizer. a meta é por semana; depois de batida, [ + executar extra ] conta as vezes a mais. ${
           weekend ? 'no fim de semana aparecem só os hábitos de fim de semana.' : 'de seg a sex aparecem só os hábitos de seg a sex.'
         } [ editar ] cria e muda os hábitos.`}
       >
@@ -244,7 +244,7 @@ export function Dashboard() {
         ))}
         {app.allHabitsDone && (
           <p className="-mx-4 -mb-1 mt-1 border-t-2 border-linha bg-destaque px-4 py-2.5 text-xs font-bold">
-            [ OK ] metas da semana batidas! extras valem XP em dobro.
+            [ OK ] metas da semana batidas!
           </p>
         )}
       </PixelCard>

@@ -378,7 +378,8 @@ export function NoteEditor({ note }: { note: Note }) {
       />
       <div className={`${CARD} flex min-h-[65vh] flex-col`}>
         {/* papel de parede */}
-        <div className="flex flex-wrap gap-x-2.5 gap-y-2 border-b-2 border-linha p-3">
+        {/* os 7 papéis numa linha só, que desliza pro lado (antes o último caía sozinho na linha de baixo) */}
+        <div className="no-scrollbar flex gap-2.5 overflow-x-auto border-b-2 border-linha p-3">
           {NOTE_THEMES.map((t) => {
             const on = note.theme === t.id
             return (

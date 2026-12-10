@@ -456,7 +456,7 @@ export function DiaryScreen() {
 
       {active ? (
         <PixelCard
-          title={`${active.date.split('-').reverse().join('/')} · ${active.time.slice(0, 5)}`}
+          title={`${active.date.split('-').reverse().slice(0, 2).join('/')} · ${active.time.slice(0, 5)}`}
           action={
             <TxtBtn active onClick={app.closeLog}>
               pronto

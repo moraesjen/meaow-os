@@ -369,15 +369,27 @@ export function ProfilePhoto({ profile, className = 'h-24 w-24' }: { profile: Pr
   )
 }
 
-export function Field({ className = '', ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+/** setinha pixel-art pra baixo (campos de data e hora), na cor do texto */
+const Seta = () => (
+  <svg viewBox="0 0 7 4" className="pointer-events-none absolute right-3 top-1/2 h-[6px] w-[10px] -translate-y-1/2" shapeRendering="crispEdges" aria-hidden>
+    <path d="M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z" fill="currentColor" />
+  </svg>
+)
+
+export function Field({ className = '', type, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   // se quem usa já define a largura (ex: w-[96px]), não aplica o w-full padrão (as duas classes brigariam)
   const hasWidth = /(^|\s)w-/.test(className)
-  return (
-    <input
-      {...rest}
-      className={`min-h-[44px] min-w-0 moldura bg-campo px-2.5 text-sm outline-none placeholder:text-tinta-clara focus:bg-claro ${hasWidth ? '' : 'w-full'} ${className}`}
-    />
-  )
+  const base = 'min-h-[44px] min-w-0 moldura bg-campo px-2.5 text-sm outline-none placeholder:text-tinta-clara focus:bg-claro'
+  // data e hora: a seta do Android ficava colada na borda. a nativa some (campo-data no css) e entra a nossa, com respiro
+  if (type === 'date' || type === 'time') {
+    return (
+      <div className={`relative text-tinta ${hasWidth ? '' : 'w-full'} ${className}`}>
+        <input {...rest} type={type} className={`campo-data w-full pr-9 ${base}`} />
+        <Seta />
+      </div>
+    )
+  }
+  return <input {...rest} type={type} className={`${base} ${hasWidth ? '' : 'w-full'} ${className}`} />
 }
 
 /** Campo de dinheiro: formata enquanto digita (1200 -> 1.200) */
