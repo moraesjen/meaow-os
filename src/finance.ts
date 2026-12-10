@@ -179,6 +179,27 @@ export function adjustBalance(f: FinanceState, real: number, date: string, desc 
 /** ajuste que tirou dinheiro sem dizer com o quê (o "saldo inicial" não conta: são gastos de antes do app) */
 export const isOpenAdjust = (e: Entry) => e.kind === 'gasto' && e.origem?.tipo === 'ajuste' && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-')
 
+/** ajuste que pôs dinheiro sem dizer de onde (o "saldo inicial" não conta) */
+export const isOpenIncomeAdjust = (e: Entry) => e.kind === 'entrada' && e.origem?.tipo === 'ajuste' && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-')
+
+/**
+ * lembrou de onde veio um ajuste pra mais (todo ou parte): o salário, um pix, alguém te pagando...
+ * o valor sai do ajuste e vira a entrada certa, no mesmo dia. o saldo não muda.
+ */
+export function classifyIncomeAdjust(f: FinanceState, adjustId: string, p: { categoria: string; valor: number; receivableId?: string; desc?: string }): FinanceState {
+  const a = f.entries.find((e) => e.id === adjustId)
+  if (!a || !isOpenIncomeAdjust(a)) return f
+  const v = round2(Math.min(p.valor, a.valor))
+  if (v < 0.01) return f
+  const left = round2(a.valor - v)
+  const base = { ...f, entries: left < 0.01 ? f.entries.filter((e) => e.id !== a.id) : f.entries.map((e) => (e.id === a.id ? { ...e, valor: left } : e)) }
+  if (p.receivableId) return receiveMoney(base, p.receivableId, v, a.date, true)
+  if (norm(p.categoria) === 'salário') {
+    return addEntry(base, { kind: 'entrada', date: a.date, desc: p.desc?.trim() || `salário de ${cycleLabel(a.date)}`, categoria: 'salário', valor: v, origem: { tipo: 'salario' } })
+  }
+  return addEntry(base, { kind: 'entrada', date: a.date, desc: p.desc?.trim() || p.categoria, categoria: norm(p.categoria) || 'extra', valor: v })
+}
+
 /** ajustes sem categoria entre `start` e `end` (exclusivo), do mais antigo pro mais novo */
 export const openAdjusts = (f: FinanceState, start: string, end: string) =>
   f.entries.filter((e) => isOpenAdjust(e) && e.date >= start && e.date < end).sort((a, b) => a.date.localeCompare(b.date))
@@ -250,13 +271,13 @@ const isInitial = (e: Entry) => e.origem?.tipo === 'ajuste' && (e.desc === 'sald
 export interface MonthSummary {
   /** salário + extras + "a receber" que não era empréstimo */
   renda: number
-  /** ajuste pra mais sem origem: entrou, mas você não disse de onde */
+  /** ajustes do mês somados (pra mais − pra menos), quando dá positivo: entrou, mas você não disse de onde */
   semOrigem: number
   /** renda + sem origem */
   entrou: number
   /** gastos, contas e compras (sem empréstimos) */
   gastos: number
-  /** ajuste pra menos sem categoria */
+  /** ajustes do mês somados, quando dá negativo: saiu, mas você não disse com o quê */
   semCategoria: number
   /** gastos + sem categoria */
   saiu: number
@@ -269,7 +290,7 @@ export interface MonthSummary {
 }
 
 export function monthSummary(entries: Entry[]): MonthSummary {
-  let renda = 0, semOrigem = 0, gastos = 0, semCategoria = 0, emprestou = 0, devolveram = 0
+  let renda = 0, ajMais = 0, ajMenos = 0, gastos = 0, emprestou = 0, devolveram = 0
   const byCat = new Map<string, number>()
   for (const e of entries) {
     if (isInitial(e)) continue
@@ -277,14 +298,18 @@ export function monthSummary(entries: Entry[]): MonthSummary {
     if (o?.tipo === 'emprestimo') emprestou += e.valor
     else if (o?.tipo === 'receber' && o.item?.emprestimo) devolveram += e.valor
     else if (o?.tipo === 'ajuste') {
-      if (e.kind === 'entrada') semOrigem += e.valor
-      else semCategoria += e.valor
+      if (e.kind === 'entrada') ajMais += e.valor
+      else ajMenos += e.valor
     } else if (e.kind === 'entrada') renda += e.valor
     else {
       gastos += e.valor
       byCat.set(norm(e.categoria), (byCat.get(norm(e.categoria)) ?? 0) + e.valor)
     }
   }
+  // ajustes são correções: um corrige o outro (+1.116 e -1.054 no mesmo dia). só o que sobra do total deles conta
+  const liquido = round2(ajMais - ajMenos)
+  const semOrigem = Math.max(0, liquido)
+  const semCategoria = Math.max(0, -liquido)
   if (semCategoria > 0.005) byCat.set('sem categoria (ajuste)', semCategoria)
   const entrou = round2(renda + semOrigem)
   const saiu = round2(gastos + semCategoria)
