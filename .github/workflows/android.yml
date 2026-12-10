@@ -76,8 +76,27 @@ jobs:
             echo "erro: android-keystore/debug.keystore sumiu. traga ela de volta de um commit antigo (git checkout 45bda7d -- android-keystore)"
             exit 1
           fi
-          mkdir -p ~/.android
-          cp android-keystore/debug.keystore ~/.android/debug.keystore
+          # antes a chave era só copiada pra ~/.android, e o Gradle não lia de lá: cada APK saía com uma chave nova
+          # (por isso o Android dizia "conflito com um pacote já existente"). agora o build.gradle aponta pra ela
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          // meaow: sempre a mesma chave (android-keystore/ na raiz do repositório)
+          android {
+              signingConfigs {
+                  meaow {
+                      storeFile rootProject.file('../android-keystore/debug.keystore')
+                      storePassword 'android'
+                      keyAlias 'androiddebugkey'
+                      keyPassword 'android'
+                  }
+              }
+              buildTypes {
+                  debug { signingConfig signingConfigs.meaow }
+                  release { signingConfig signingConfigs.meaow }
+              }
+          }
+          GRADLE
+          tail -20 android/app/build.gradle
 
       - name: montar o APK
         working-directory: android
@@ -85,6 +104,17 @@ jobs:
 
       - name: dar nome ao arquivo
         run: cp android/app/build/outputs/apk/debug/app-debug.apk meaow.apk
+
+      - name: conferir a assinatura (o APK tem que ter a chave fixa, senão não atualiza por cima)
+        run: |
+          esperado=$(keytool -list -v -keystore android-keystore/debug.keystore -storepass android -alias androiddebugkey | grep 'SHA256:' | head -1 | awk '{print $2}')
+          veio=$(keytool -printcert -jarfile meaow.apk | grep 'SHA256:' | head -1 | awk '{print $2}')
+          echo "chave fixa: $esperado"
+          echo "APK:        $veio"
+          if [ -z "$veio" ] || [ "$esperado" != "$veio" ]; then
+            echo "erro: o APK não saiu com a chave fixa. não publico pra não obrigar a desinstalar"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
