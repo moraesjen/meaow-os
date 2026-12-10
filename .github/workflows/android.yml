@@ -34,6 +34,9 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: montar o app (web)
+        # número da versão (aparece em ~/perfil): 0.1.<nº da execução>
+        env:
+          APP_VERSION: 0.1.${{ github.run_number }}
         run: npm run build
 
       - name: criar o projeto android
@@ -54,19 +57,24 @@ jobs:
           sed -i 's|@mipmap/ic_launcher_round"|@mipmap/meaow_icon_round"|g; s|@mipmap/ic_launcher"|@mipmap/meaow_icon"|g' "$MANIFEST"
           grep -n 'android:icon\|android:roundIcon' "$MANIFEST" || true
           grep -q '@mipmap/meaow_icon"' "$MANIFEST" || echo "aviso: ícone do gatinho não aplicado, fica o gerado a partir do logo"
+          # backup automático em Documentos/meaow: Android 10 ou mais antigo precisa da permissão de gravar
+          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|&\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />|' "$MANIFEST"
+          sed -i 's|<application|<application android:requestLegacyExternalStorage="true"|' "$MANIFEST"
+
+      - name: número da versão (cada APK novo é maior que o anterior, senão o Android não atualiza)
+        run: |
+          GRADLE=android/app/build.gradle
+          # 100 + nº da execução: sempre sobe, e fica acima do versionCode 1 dos APKs antigos
+          sed -i -E "s/versionCode [0-9]+/versionCode $((100 + ${{ github.run_number }}))/; s/versionName \"[^\"]*\"/versionName \"0.1.${{ github.run_number }}\"/" "$GRADLE"
+          grep -n 'versionCode\|versionName' "$GRADLE"
+          grep -q "versionCode $((100 + ${{ github.run_number }}))" "$GRADLE" || { echo "erro: não consegui mudar o versionCode"; exit 1; }
 
       - name: chave fixa de assinatura (cada APK novo instala por cima do anterior, sem perder os dados)
         run: |
+          # NUNCA gerar outra chave: um APK com chave diferente não instala por cima (teria que desinstalar e perder os dados)
           if [ ! -f android-keystore/debug.keystore ]; then
-            mkdir -p android-keystore
-            keytool -genkeypair -noprompt -keystore android-keystore/debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add android-keystore/debug.keystore
-            git commit -m "chave fixa pra assinar o APK"
-            git push || echo "aviso: não consegui salvar a chave no repositório"
+            echo "erro: android-keystore/debug.keystore sumiu. traga ela de volta de um commit antigo (git checkout 45bda7d -- android-keystore)"
+            exit 1
           fi
           mkdir -p ~/.android
           cp android-keystore/debug.keystore ~/.android/debug.keystore
