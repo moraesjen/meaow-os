@@ -183,6 +183,48 @@ function useKeyboardOpen() {
 }
 
 /**
+ * altura do app = a área visível de verdade (encolhe quando o teclado abre).
+ * com 100dvh o app ficava mais alto que o espaço acima do teclado: o celular empurrava a página inteira pra cima
+ * pra mostrar o cursor e o topo ficava preso escondido (a página não rola, só o <main>). agora quem rola é o <main>.
+ */
+function useAppHeight() {
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const root = document.documentElement
+    let raf = 0
+    const update = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        root.style.setProperty('--app-h', `${Math.round(vv.height)}px`)
+        // se o navegador já tinha empurrado a página, desfaz (o cursor continua visível: o <main> rola até ele)
+        if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) window.scrollTo(0, 0)
+        const el = document.activeElement
+        if (el instanceof HTMLElement && opensKeyboard(el)) {
+          if (el.isContentEditable) {
+            // texto longo (notas): leva só a linha do cursor pra cima do teclado, sem pular pro fim da nota
+            const sel = window.getSelection()
+            const r = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null
+            if (r && r.height && r.bottom > vv.height - 16) document.querySelector('main')?.scrollBy({ top: r.bottom - vv.height + 48 })
+          } else if (el.getBoundingClientRect().bottom > vv.height - 16) {
+            el.scrollIntoView({ block: 'nearest' })
+          }
+        }
+      })
+    }
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      cancelAnimationFrame(raf)
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+      root.style.removeProperty('--app-h')
+    }
+  }, [])
+}
+
+/**
  * barra de abas embaixo, como a barra de tarefas de um OS antigo: o ~/ na ponta, feito o botão iniciar (a tela inicial,
  * onde o meu computador tem todas as telas), e até 4 atalhos escolhidos em ~/perfil, só com o caminho.
  * o ~/ tem largura fixa e os atalhos dividem o resto em partes iguais. o ~/ fica aceso nas telas que não têm atalho.
@@ -262,6 +304,7 @@ function Shell() {
   const app = useApp()
   useCloudLog(app.log)
   const keyboard = useKeyboardOpen()
+  useAppHeight()
   // APK: o "voltar" do Android volta uma tela (nota -> lista de notas, resto -> ~/); no ~/ fecha o app
   const viewRef = useRef(app.view)
   viewRef.current = app.view
@@ -328,7 +371,7 @@ function Shell() {
   }
 
   return (
-    <div className="flex h-[100dvh] w-full justify-center overflow-hidden bg-fundo font-mono text-tinta">
+    <div className="flex h-[var(--app-h,100dvh)] w-full justify-center overflow-hidden bg-fundo font-mono text-tinta">
       <div className="relative flex h-full w-full max-w-md flex-col">
         <StatusBar />
         <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2">

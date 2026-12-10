@@ -198,6 +198,8 @@
 ::selection { background: var(--color-destaque); }
 
 html, body, #root { height: 100%; }
+/* a página em si nunca rola (só o <main>): assim o teclado não consegue deixar o topo preso fora da tela */
+html, body { overflow: hidden; overscroll-behavior: none; }
 body {
   margin: 0;
   background: var(--color-fundo, #FFE4F5);

@@ -60,6 +60,9 @@ jobs:
           # backup automático em Documentos/meaow: Android 10 ou mais antigo precisa da permissão de gravar
           sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|&\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />|' "$MANIFEST"
           sed -i 's|<application|<application android:requestLegacyExternalStorage="true"|' "$MANIFEST"
+          # teclado: a tela encolhe (em vez de empurrar o app pra cima e esconder o topo, que ficava preso)
+          sed -i 's|<activity|<activity android:windowSoftInputMode="adjustResize"|' "$MANIFEST"
+          grep -q 'adjustResize' "$MANIFEST" || { echo "erro: não consegui ligar o adjustResize"; exit 1; }
 
       - name: número da versão (cada APK novo é maior que o anterior, senão o Android não atualiza)
         run: |
