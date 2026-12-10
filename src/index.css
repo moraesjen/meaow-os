@@ -297,3 +297,15 @@ body {
 
 /* adesivos: arrastar sem rolar a página */
 .sticker { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* campos de data e hora: sem a setinha nativa (no Android ela fica colada na borda); a nossa entra pelo <Field>.
+   o seletor nativo continua abrindo ao tocar em qualquer parte do campo */
+.campo-data { -webkit-appearance: none; appearance: none; position: relative; text-align: left; }
+.campo-data::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.campo-data::-webkit-inner-spin-button, .campo-data::-webkit-clear-button { display: none; }
+.campo-data::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.campo-data::-webkit-datetime-edit { padding: 0; }
+
+/* a fonte pixel junta "fi" num símbolo só (que parece um A: "~/Anancas", "perAl"). sem ligaduras em lugar nenhum */
+html, body, button, input, textarea, select { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "dlig" 0; }
+.font-pixel { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "dlig" 0, "calt" 0; }

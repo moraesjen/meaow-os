@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { View } from './types'
-import { pad } from './lib'
-import { abasDe, cartaDoNivel, temaDe, XP_PER_LEVEL } from './data'
+import { abasDe, temaDe } from './data'
 import { CARD, Coracoes, Cursor } from './ui'
 import { AppContext, useApp, useAppStore } from './store'
 import { cloudSignedIn, initialSync, startCloud, useCloudStatus } from './cloud'
@@ -78,32 +77,35 @@ function BootScreen({ onDone }: { onDone: () => void }) {
 }
 
 /**
- * topo esquerdo: status // nível. o status é o nome da carta do tarô do nível (arcanos maiores; muda a cada nível)
- * e a cor dele mostra como está o dia: forte = tudo de hoje feito, salmão = depois das 20h com mais da metade pendente.
- * tocar abre o ~/perfil, onde estão todas as cartas. à direita: barra de XP
+ * topo: como está o dia (itens de hoje + hábitos do período) e a barrinha de progresso.
+ * forte = tudo de hoje feito, salmão = depois das 20h com mais da metade pendente.
+ * tocar abre o ~/ (o to-do de hoje). o XP e os níveis ficam escondidos por enquanto
  */
 function StatusBar() {
   const app = useApp()
-  const carta = cartaDoNivel(app.level).nome
+  const { totalItems: total, doneItems: feitos } = app
   const chip = app.status === 'otimizado' ? 'bg-forte px-1 text-white' : app.status === 'pendente' ? 'bg-salmao px-1' : ''
-  const dia = app.status === 'otimizado' ? 'tudo de hoje feito' : app.status === 'pendente' ? 'mais da metade de hoje pendente' : 'dia em andamento'
+  const texto = total === 0 ? 'nada pra hoje' : app.status === 'otimizado' ? 'tudo feito' : app.status === 'pendente' ? 'atrasado' : 'em andamento'
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] text-xs font-bold">
+    <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] text-xs font-bold">
       <button
         type="button"
-        onClick={() => app.setView('perfil')}
-        title={`hoje: ${dia}`}
-        aria-label={`status: ${carta}, nível ${app.level}, hoje: ${dia}. abre a jornada no perfil`}
-        className="shrink-0 whitespace-nowrap text-left"
+        onClick={() => app.setView('dashboard')}
+        aria-label={`hoje: ${texto}, ${feitos} de ${total} feitos. abre o to-do de hoje`}
+        className="min-w-0 truncate text-left"
       >
-        status: <span className={chip}>{carta}</span> // nv: {pad(app.level)}
+        hoje: <span className={chip}>{texto}</span>
       </button>
-      <span className="flex shrink-0 items-center gap-1" title={`${app.xp} xp total`}>
-        <span className="relative block h-3 w-16 moldura bg-campo">
-          <span className="absolute inset-y-0 left-0 bg-barra" style={{ width: `${(app.xpInLevel / XP_PER_LEVEL) * 100}%` }} />
+      {total > 0 && (
+        <span className="flex shrink-0 items-center gap-2" aria-hidden>
+          <span className="relative block h-3 w-16 moldura bg-campo">
+            <span className="absolute inset-y-0 left-0 bg-barra" style={{ width: `${(feitos / total) * 100}%` }} />
+          </span>
+          <span className="tabular-nums">
+            {feitos}/{total}
+          </span>
         </span>
-        {app.xpInLevel}xp
-      </span>
+      )}
     </div>
   )
 }

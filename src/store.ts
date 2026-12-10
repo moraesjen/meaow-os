@@ -9,7 +9,6 @@ import {
   itemsForDate,
   norm,
   nowHMS,
-  pad,
   periodToday,
   rollWeek,
   shortDate,
@@ -33,7 +32,6 @@ import {
   defaultProfile,
   defaultRoutine,
   defaultTasks,
-  cartaDoNivel,
 } from './data'
 
 /* ============================================================
@@ -320,11 +318,7 @@ export function useAppStore() {
 
   const level = Math.floor(xp / XP_PER_LEVEL) + 1
   const xpInLevel = xp % XP_PER_LEVEL
-  const prevLevel = useRef(level)
-  useEffect(() => {
-    if (level > prevLevel.current) log(`[ ok ] nv ${pad(level)}: ${cartaDoNivel(level).nome}`)
-    prevLevel.current = level
-  }, [level])
+  // níveis escondidos por enquanto (o XP continua contando em segundo plano)
   const gainXp = (delta: number) => {
     setXp((v) => Math.max(0, v + delta))
     setXpLog((l) => ({ ...l, [today]: (l[today] ?? 0) + delta }))
@@ -700,6 +694,8 @@ export function useAppStore() {
     // derivados
     status,
     pending,
+    totalItems,
+    doneItems,
     period,
     todayItems,
     itemsDone,

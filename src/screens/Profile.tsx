@@ -112,7 +112,6 @@ export function ProfileScreen() {
         </BlockBtn>
       </PixelCard>
 
-      <JornadaCard />
 
       <PixelCard title="tema" help="muda as cores do app todo. cada tema tem o nome da cor principal e o código dela (o # da cor, como num computador). cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). nos escuros o fundo é preto e a letra é clara, mas o papel das notas continua claro. vale na hora e vai junto pra nuvem, se ela estiver ligada. os ícones e os humores trocam de cor junto.">
         {[
@@ -289,7 +288,8 @@ function praProxima(nivel: number) {
 }
 
 /** o nível de agora com a carta dos arcanos maiores, quanto falta pra próxima e as 22 cartas */
-function JornadaCard() {
+/** escondida por enquanto (os níveis saíram da tela até ter algo melhor) */
+export function JornadaCard() {
   const app = useApp()
   const nivel = app.level
   const carta = cartaDoNivel(nivel)

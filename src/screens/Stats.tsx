@@ -133,8 +133,9 @@ function WeekView() {
       <div className="grid grid-cols-2 gap-3">
         <Tile label="tarefas concluídas" value={w.tasksDone} />
         <Tile label="cronograma fixo" value={`${w.routineDone}/${w.routineTotal}`} sub={w.routineTotal ? `${pctOf(w.routineDone, w.routineTotal)}% cumprido` : undefined} />
-        <Tile label="marcações de hábito" value={w.habitMarks} sub={w.goals.length ? `${w.goals.filter(Boolean).length}/${w.goals.length} metas batidas` : undefined} />
-        <Tile label="xp ganho" value={w.xp} />
+        <div className="col-span-2">
+          <Tile label="marcações de hábito" value={w.habitMarks} sub={w.goals.length ? `${w.goals.filter(Boolean).length}/${w.goals.length} metas batidas` : undefined} />
+        </div>
       </div>
 
       <PixelCard title="humor da semana">
@@ -279,7 +280,7 @@ function WeekRow({ ws }: { ws: Date }) {
             <b>{pctOf(w.done, w.planned)}% feito</b>
           </div>
           <p className="mt-1 text-xs text-tinta">
-            {w.tasksDone} tarefas · {w.goals.length ? `${w.goals.filter(Boolean).length}/${w.goals.length} metas` : 'sem metas'} · {w.xp} xp
+            {w.tasksDone} tarefas · {w.goals.length ? `${w.goals.filter(Boolean).length}/${w.goals.length} metas` : 'sem metas'}
           </p>
           {moods.length > 0 && (
             <div className="mt-1 flex gap-2 text-xs">

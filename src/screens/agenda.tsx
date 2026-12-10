@@ -270,7 +270,7 @@ export function QuickAdd() {
   return (
     <div className="mt-3 flex gap-2">
       <Field value={title} onChange={(e) => setTitle(e.target.value)} placeholder="nova tarefa" onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="nova tarefa" />
-      <Field type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-[92px] shrink-0 px-1" aria-label="horário (opcional)" />
+      <Field type="time" value={time} onChange={(e) => setTime(e.target.value)} className="w-[104px] shrink-0" aria-label="horário (opcional)" />
       <BlockBtn tone="neon" size="sm" onClick={add}>
         [ + ]
       </BlockBtn>
