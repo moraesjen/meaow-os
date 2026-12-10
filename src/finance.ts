@@ -141,11 +141,71 @@ export function removeEntry(f: FinanceState, id: string): FinanceState {
   return { ...f, bills, receivables, leftovers, cycleStart, entries: f.entries.filter((x) => x.id !== id) }
 }
 
-/** "ajustar saldo": lança a diferença p/ o saldo em conta ficar igual ao do banco */
-export function adjustBalance(f: FinanceState, real: number, date: string, desc = 'ajuste de saldo'): FinanceState {
+/** parte de um ajuste que você lembrou com o que foi (vira gasto comum na categoria) */
+export interface AdjustPart {
+  categoria: string
+  valor: number
+}
+
+/**
+ * "ajustar saldo": lança a diferença p/ o saldo em conta ficar igual ao do banco.
+ * faltou dinheiro e você lembra com o que foi (`parts`)? essas partes viram gastos comuns
+ * (contam na categoria e no limite); só o resto fica como ajuste "sem categoria".
+ */
+export function adjustBalance(f: FinanceState, real: number, date: string, desc = 'ajuste de saldo', parts: AdjustPart[] = []): FinanceState {
   const diff = round2(real - balanceOf(f))
   if (Math.abs(diff) < 0.01) return f
-  return addEntry(f, { kind: diff > 0 ? 'entrada' : 'gasto', date, desc, categoria: 'ajuste', valor: Math.abs(diff), origem: { tipo: 'ajuste' } })
+  let out = f
+  let resto = Math.abs(diff)
+  if (diff < 0) {
+    for (const p of parts) {
+      const v = round2(Math.min(p.valor, resto))
+      if (v < 0.01) continue
+      out = addEntry(out, { kind: 'gasto', date, desc: `${p.categoria} (não lançado)`, categoria: p.categoria, valor: v })
+      resto = round2(resto - v)
+    }
+  }
+  if (resto < 0.01) return out
+  return addEntry(out, { kind: diff > 0 ? 'entrada' : 'gasto', date, desc, categoria: 'ajuste', valor: resto, origem: { tipo: 'ajuste' } })
+}
+
+/** ajuste que tirou dinheiro sem dizer com o quê (o "saldo inicial" não conta: são gastos de antes do app) */
+export const isOpenAdjust = (e: Entry) => e.kind === 'gasto' && e.origem?.tipo === 'ajuste' && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-')
+
+/** ajustes sem categoria entre `start` e `end` (exclusivo), do mais antigo pro mais novo */
+export const openAdjusts = (f: FinanceState, start: string, end: string) =>
+  f.entries.filter((e) => isOpenAdjust(e) && e.date >= start && e.date < end).sort((a, b) => a.date.localeCompare(b.date))
+
+/**
+ * lembrou do gasto que tinha entrado no ajuste: ele vira gasto comum (categoria certa, conta no limite)
+ * e o mesmo valor sai do ajuste. o saldo em conta não muda.
+ * o que passar do ajuste em aberto entra como gasto novo normal.
+ * `fromIds`: só esses ajustes (ex.: classificar um ajuste específico no extrato)
+ */
+export function classifyAdjust(
+  f: FinanceState,
+  g: { desc: string; categoria: string; valor: number; date: string; id?: string },
+  start: string,
+  end: string,
+  fromIds?: string[],
+): { fin: FinanceState; absorbed: number } {
+  let left = g.valor
+  let date = g.date
+  const take = new Map<string, number>()
+  for (const a of openAdjusts(f, start, end)) {
+    if (fromIds && !fromIds.includes(a.id)) continue
+    if (left < 0.01) break
+    const t = round2(Math.min(left, a.valor))
+    take.set(a.id, t)
+    left = round2(left - t)
+    date = a.date // fica no dia em que o ajuste foi feito (o gasto aconteceu até ali)
+  }
+  const absorbed = round2(g.valor - left)
+  const entries = f.entries
+    .map((e) => (take.has(e.id) ? { ...e, valor: round2(e.valor - (take.get(e.id) ?? 0)) } : e))
+    .filter((e) => !(take.has(e.id) && e.valor < 0.01))
+  const fin = addEntry({ ...f, entries }, { id: g.id, kind: 'gasto', date: absorbed > 0 ? date : g.date, desc: g.desc, categoria: g.categoria, valor: g.valor })
+  return { fin, absorbed }
 }
 
 /**
@@ -248,6 +308,8 @@ export interface FinanceCalc {
   entradas: number
   gastos: number
   aReceber: number
+  /** ajustes deste mês que tiraram dinheiro sem dizer com o quê */
+  semCategoria: number
 }
 
 /** só conta no limite o gasto "solto" (pagamento de conta e compra do mês já têm lugar próprio) */
@@ -312,6 +374,7 @@ export function calcFinance(f: FinanceState, today: string): FinanceCalc {
     entradas: round2(sum(real.filter((e) => e.kind === 'entrada').map((e) => e.valor))),
     gastos: round2(sum(real.filter((e) => e.kind === 'gasto').map((e) => e.valor))),
     aReceber: round2(sum(f.receivables.map((r) => r.valor))),
+    semCategoria: round2(sum(openAdjusts(f, start, end).map((e) => e.valor))),
   }
 }
 

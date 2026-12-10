@@ -115,7 +115,7 @@ scripts/gen-assets.ps1   regenera os PNGs (npm run assets, Windows)
 
 **Finanças**: `em conta − cofre − sobras guardadas = saldo livre`. A tela mostra só números e botões: cada card, cada parte do cofre e os campos que precisam de explicação têm um `[ ? ]`, que abre o "como funciona" ali mesmo (toque de novo pra fechar).
 
-- **Em conta** é o saldo real (soma de todos os lançamentos, igual ao app do banco). Esqueceu de lançar algo? `[ ajustar ]` lança a diferença como "ajuste de saldo".
+- **Em conta** é o saldo real (soma de todos os lançamentos, igual ao app do banco). Esqueceu de lançar algo? `[ ajustar ]` lança a diferença. Se faltou dinheiro, dá pra dizer com o que foi (tudo ou uma parte): essas partes viram gastos comuns na categoria (e descontam do limite), e só o resto fica como ajuste "sem categoria". Lembrou depois? Registre o gasto marcando "esse gasto já entrou num ajuste de saldo", ou toque no ajuste no extrato → "lembrou com o que foi?": o gasto ganha categoria e o saldo não muda (nada conta 2x).
 - **O mês financeiro** vai de um dia de pagamento ao outro. O **cofre** separa só o que tem destino até o próximo pagamento:
   - **contas** que vencem antes dele (com data completa; as de depois ficam em "próximas", como lembrete, e entram sozinhas no cofre quando o mês delas começa). `[ pagar ]` vira gasto em "contas"; contas mensais e parceladas pulam pro mês seguinte. Dá pra desfazer;
   - **limites por categoria**: o que ainda não foi gasto. Gastos dessa categoria saem do limite, não do saldo livre; o que passar sai do livre. `[ liberar sobra ]` devolve o resto pro saldo livre;
