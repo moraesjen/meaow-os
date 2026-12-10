@@ -10,6 +10,8 @@ import {
   canUndoPayment,
   classifyAdjust,
   isOpenAdjust,
+  lendMoney,
+  monthSummary,
   changeConfig,
   cycleEnd,
   cycleLabel,
@@ -501,31 +503,38 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
   /** faltou dinheiro: o que você lembra (vira gasto comum na categoria) */
   const [parts, setParts] = useState<AdjustPart[]>([])
   const [pCat, setPCat] = useState('')
+  /** ajuste pra mais: foi alguém pagando um "a receber" */
+  const [pRid, setPRid] = useState<string | null>(null)
   const [pVal, setPVal] = useState('')
   const real = parseMoney(v) * (neg ? -1 : 1)
   const diff = round2(real - c.emConta)
   const falta = diff <= -0.01
+  const sobra = diff >= 0.01
   const lembrado = round2(sum(parts.map((p) => p.valor)))
-  const resto = round2(Math.max(0, -diff - lembrado))
+  const resto = round2(Math.max(0, Math.abs(diff) - lembrado))
+  const recs = app.fin.receivables.filter((r) => !parts.some((p) => p.receivableId === r.id))
 
   const addPart = () => {
-    const cat = norm(pCat)
-    const val = parseMoney(pVal) || resto
-    if (!cat) return app.log('[ !! ] escolha a categoria')
+    const rec = pRid ? app.fin.receivables.find((r) => r.id === pRid) : null
+    const cat = rec ? rec.desc : norm(pCat)
+    let val = parseMoney(pVal) || (rec ? Math.min(rec.valor, resto) : resto)
+    if (!cat) return app.log(sobra ? '[ !! ] escolha de onde veio' : '[ !! ] escolha a categoria')
     if (val <= 0) return app.log('[ !! ] informe o valor')
     if (val > resto + 0.005) return app.log(`[ !! ] só faltam ${brl(resto)} pra explicar`)
-    setParts((ps) => [...ps, { categoria: cat, valor: round2(val) }])
+    if (rec && val > rec.valor) val = rec.valor
+    setParts((ps) => [...ps, { categoria: cat, valor: round2(val), receivableId: rec?.id }])
     setPCat('')
+    setPRid(null)
     setPVal('')
   }
 
   const save = () => {
     if (!v.trim()) return app.log('[ !! ] digite quanto tem na conta')
     if (Math.abs(diff) >= 0.01) {
-      app.setFin((f) => adjustBalance(f, real, app.today, 'ajuste de saldo', falta ? parts : []))
+      app.setFin((f) => adjustBalance(f, real, app.today, 'ajuste de saldo', parts))
       app.log(
-        falta && lembrado > 0
-          ? `[ ok ] ${brl(lembrado)} nas categorias${resto > 0.005 ? ` + ${brl(resto)} sem categoria` : ''}`
+        lembrado > 0
+          ? `[ ok ] ${brl(lembrado)} ${falta ? 'nas categorias' : 'com origem'}${resto > 0.005 ? ` + ${brl(resto)} sem ${falta ? 'categoria' : 'origem'}` : ''}`
           : `[ ok ] saldo ajustado: ${signed(diff)}`,
       )
     } else app.log('[ ok ] o saldo já estava certo')
@@ -540,20 +549,27 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
         <MoneyField value={v} onChange={setV} onEnter={save} autoFocus />
       </Labeled>
       <NegToggle on={neg} onChange={setNeg} />
-      {v.trim() && Math.abs(diff) >= 0.01 && !falta && (
-        <p className="text-[11px]">
-          tem <b>{brl(diff)}</b> a mais que no app: vai entrar um ajuste de <b>{signed(diff)}</b> no extrato.
-        </p>
-      )}
-      {v.trim() && falta && (
+      {v.trim() && (falta || sobra) && (
         <div className="space-y-2">
           <p className="text-[11px]">
-            faltam <b>{brl(-diff)}</b> no app. foi com o quê? <span className="text-tinta-suave">(opcional, pode ser só uma parte)</span>
+            {falta ? (
+              <>
+                faltam <b>{brl(-diff)}</b> no app. foi com o quê?
+              </>
+            ) : (
+              <>
+                tem <b>{brl(diff)}</b> a mais que no app. de onde veio?
+              </>
+            )}{' '}
+            <span className="text-tinta-suave">(opcional, pode ser só uma parte)</span>
           </p>
           {parts.map((p, i) => (
             <div key={i} className="flex min-h-[32px] items-center gap-2 border-b border-dashed border-linha/40 text-xs">
               <span className="min-w-0 flex-1 font-bold">{p.categoria}</span>
-              <b>-{brl(p.valor)}</b>
+              <b>
+                {falta ? '-' : '+'}
+                {brl(p.valor)}
+              </b>
               <TxtBtn danger onClick={() => setParts((ps) => ps.filter((_, j) => j !== i))}>
                 x
               </TxtBtn>
@@ -561,7 +577,43 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
           ))}
           {resto > 0.005 && (
             <>
-              <CatPicker value={pCat} onChange={setPCat} />
+              {sobra && recs.length > 0 && (
+                <div>
+                  <p className="mb-1 text-[11px] font-bold">alguém te pagou?</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {recs.map((r) => {
+                      const on = pRid === r.id
+                      return (
+                        <button
+                          key={r.id}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => {
+                            setPRid(on ? null : r.id)
+                            setPCat('')
+                          }}
+                          className={`min-h-[36px] moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : 'bg-campo'}`}
+                        >
+                          {r.desc} · {brl(r.valor)}
+                          {r.emprestimo ? ' (emprestei)' : ''}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="mb-1 mt-2 text-[11px] font-bold">ou foi outra entrada:</p>
+                </div>
+              )}
+              {falta ? (
+                <CatPicker value={pCat} onChange={setPCat} />
+              ) : (
+                <IncomeCatPicker
+                  value={pCat}
+                  onChange={(x) => {
+                    setPCat(x)
+                    setPRid(null)
+                  }}
+                />
+              )}
               <div className="flex items-end gap-2">
                 <Labeled label="quanto" className="flex-1">
                   <MoneyField value={pVal} onChange={setPVal} onEnter={addPart} placeholder={moneyToInput(resto)} />
@@ -575,10 +627,11 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
           <p className="text-[11px]">
             {resto > 0.005 ? (
               <>
-                <b>{brl(resto)}</b> {lembrado > 0 ? 'restantes ficam' : 'fica'} como ajuste sem categoria.
+                <b>{brl(resto)}</b> {lembrado > 0 ? 'restantes ficam' : 'fica'} como {falta ? 'gasto sem categoria' : 'entrada sem origem'} (conta no{' '}
+                {falta ? '"saiu"' : '"entrou"'} do mês).
               </>
             ) : (
-              'tudo explicado: nada fica sem categoria.'
+              'tudo explicado.'
             )}
           </p>
         </div>
@@ -880,28 +933,68 @@ function Sugestoes({ c }: { c: FinanceCalc }) {
 
 /* ---------------- a receber ---------------- */
 
-function ReceivableForm({ r, onDone }: { r?: Receivable; onDone: () => void }) {
+function ReceivableForm({ r, c, onDone }: { r?: Receivable; c: FinanceCalc; onDone: () => void }) {
   const app = useApp()
   const [desc, setDesc] = useState(r?.desc ?? '')
   const [valor, setValor] = useState(r ? moneyToInput(r.valor) : '')
+  /** emprestei: a saída e a devolução não contam como gasto nem como renda */
+  const [emp, setEmp] = useState(r?.emprestimo ?? false)
+  /** o dinheiro emprestado já saiu da conta e já está no saldo (ex.: ajustou o saldo) */
+  const [jaNoSaldo, setJaNoSaldo] = useState(false)
   const save = () => {
     const v = parseMoney(valor)
     if (!desc.trim() || v <= 0) return app.log('[ !! ] preencha descrição e valor')
-    app.setFin((f) => ({
-      ...f,
-      receivables: r ? f.receivables.map((x) => (x.id === r.id ? { ...x, desc: desc.trim(), valor: v } : x)) : [...f.receivables, { id: uid(), desc: desc.trim(), valor: v }],
-    }))
-    app.log(r ? '[ ok ] a receber atualizado' : `[ ok ] ${brl(v)} a receber: entra no saldo quando você tocar em [ recebi ]`)
+    if (r) {
+      app.setFin((f) => ({ ...f, receivables: f.receivables.map((x) => (x.id === r.id ? { ...x, desc: desc.trim(), valor: v, emprestimo: emp || undefined } : x)) }))
+      app.log('[ ok ] a receber atualizado')
+    } else if (emp) {
+      const res = lendMoney(app.fin, { desc: desc.trim(), valor: v, date: app.today, jaNoSaldo, start: c.start, end: c.end })
+      app.commitFin(
+        res.fin,
+        !jaNoSaldo
+          ? `[ ok ] emprestei ${brl(v)}: saiu da conta (não conta como gasto)`
+          : res.absorbed > 0
+            ? `[ ok ] ${brl(res.absorbed)} do ajuste agora é empréstimo`
+            : `[ ok ] ${brl(v)} a receber (empréstimo)`,
+      )
+    } else {
+      app.setFin((f) => ({ ...f, receivables: [...f.receivables, { id: uid(), desc: desc.trim(), valor: v }] }))
+      app.log(`[ ok ] ${brl(v)} a receber: entra no saldo quando você tocar em [ recebi ]`)
+    }
     onDone()
   }
   return (
     <>
-      <Labeled label="de quem / do quê">
-        <Field value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="ex: freela de manutenção" />
+      <Labeled label={emp ? 'pra quem você emprestou' : 'de quem / do quê'}>
+        <Field value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={emp ? 'ex: maria' : 'ex: freela de manutenção'} />
       </Labeled>
       <Labeled label="valor">
         <MoneyField value={valor} onChange={setValor} onEnter={save} />
       </Labeled>
+      <OptToggle on={emp} onChange={setEmp}>
+        <b>é dinheiro que eu emprestei</b>: a saída e a devolução não contam como gasto nem como renda do mês
+      </OptToggle>
+      {emp && !r && (
+        <div className="moldura bg-campo p-2 text-xs">
+          <p className="mb-1 font-bold">o dinheiro já saiu da conta?</p>
+          <Segmented
+            flat
+            options={[
+              { id: 'agora', label: 'lançar a saída agora' },
+              { id: 'ja', label: 'já está no saldo' },
+            ]}
+            value={jaNoSaldo ? 'ja' : 'agora'}
+            onChange={(x) => setJaNoSaldo(x === 'ja')}
+          />
+          <p className="mt-1 text-[11px] text-tinta-suave">
+            {jaNoSaldo
+              ? c.semCategoria > 0.005
+                ? `o saldo não muda. até ${brl(c.semCategoria)} do ajuste sem categoria deste mês passa a contar como empréstimo (sai dos gastos).`
+                : 'o saldo não muda: só entra em a receber.'
+              : 'o valor sai do "em conta" agora, mas não entra nos gastos do mês.'}
+          </p>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <BlockBtn tone="neon" size="sm" onClick={save}>
           {r ? '[ salvar ]' : '[ + adicionar ]'}
@@ -919,7 +1012,7 @@ function ReceivableForm({ r, onDone }: { r?: Receivable; onDone: () => void }) {
   )
 }
 
-function ReceivableRow({ r }: { r: Receivable }) {
+function ReceivableRow({ r, c }: { r: Receivable; c: FinanceCalc }) {
   const app = useApp()
   const [mode, setMode] = useState<'view' | 'receive' | 'edit'>('view')
   const [v, setV] = useState('')
@@ -928,7 +1021,7 @@ function ReceivableRow({ r }: { r: Receivable }) {
   if (mode === 'edit') {
     return (
       <FormBox>
-        <ReceivableForm r={r} onDone={() => setMode('view')} />
+        <ReceivableForm r={r} c={c} onDone={() => setMode('view')} />
       </FormBox>
     )
   }
@@ -940,7 +1033,7 @@ function ReceivableRow({ r }: { r: Receivable }) {
     const fica = restoVem && resto > 0.005
     app.commitFin(
       receiveMoney(app.fin, r.id, valor, app.today, restoVem),
-      `[ ok ] +${brl(valor)} em conta${r.salario ? ' (salário do mês)' : ''}${fica ? ` · ${brl(resto)} continuam a receber` : ''}`,
+      `[ ok ] +${brl(valor)} em conta${r.salario ? ' (salário do mês)' : r.emprestimo ? ' (devolução, não conta como renda)' : ''}${fica ? ` · ${brl(resto)} continuam a receber` : ''}`,
     )
   }
   return (
@@ -949,6 +1042,7 @@ function ReceivableRow({ r }: { r: Receivable }) {
         <button type="button" onClick={() => setMode('edit')} className="min-w-0 flex-1 py-1 text-left text-tinta">
           <span className="block truncate">{r.desc}</span>
           {r.salario && <span className="mt-0.5 inline-block bg-destaque px-1 text-[11px] font-bold text-tinta">salário que ainda não caiu</span>}
+          {r.emprestimo && <span className="mt-0.5 inline-block bg-destaque px-1 text-[11px] font-bold text-tinta">emprestei</span>}
         </button>
         <b className="text-tinta">{brl(r.valor)}</b>
         {mode === 'view' && (
@@ -1004,13 +1098,16 @@ function AReceber({ c }: { c: FinanceCalc }) {
           <HelpBox className="mb-3">
             dinheiro que ainda vai entrar (freela, alguém te devendo, o salário que atrasou). não conta no saldo até você tocar em [ recebi ]: aí vira uma
             entrada e vai pro saldo livre. recebeu só uma parte? o resto pode continuar aqui.
+            <br />
+            <b>emprestou dinheiro?</b> marque &quot;é dinheiro que eu emprestei&quot;: a saída e a devolução aparecem no extrato, mas não contam como gasto
+            nem como renda. assim o &quot;entrou&quot; do mês mostra só o que você ganhou de verdade.
           </HelpBox>
         )}
         {list.length === 0 && <p className="py-1 text-xs text-tinta-clara">// nada a receber</p>}
         {list.map((r) => (
-          <ReceivableRow key={r.id} r={r} />
+          <ReceivableRow key={r.id} r={r} c={c} />
         ))}
-        <AddToggle label="a receber">{(close) => <ReceivableForm onDone={close} />}</AddToggle>
+        <AddToggle label="a receber / emprestei">{(close) => <ReceivableForm c={c} onDone={close} />}</AddToggle>
       </div>
     </section>
   )
@@ -1793,7 +1890,9 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
       ? 'pagamento de conta: apagar desfaz o pagamento (a conta volta pro cofre).'
       : e.origem?.tipo === 'compra'
         ? 'compra do mês: apagar desmarca o "comprei".'
-        : e.origem?.tipo === 'ajuste'
+        : e.origem?.tipo === 'emprestimo'
+          ? 'empréstimo: saiu da conta mas não conta como gasto. apagar tira também de a receber.'
+          : e.origem?.tipo === 'ajuste'
           ? isOpenAdjust(e)
             ? 'ajuste de saldo: dinheiro que saiu sem ser lançado. lembrou com o que foi? use "lembrou com o que foi?" aqui embaixo: o gasto entra na categoria e o saldo não muda.'
             : 'ajuste de saldo: mexe direto no "em conta".'
@@ -1920,12 +2019,9 @@ function Extrato({ c }: { c: FinanceCalc }) {
   }, [f.entries])
 
   const list = f.entries.filter((e) => e.date >= start && e.date < end).sort((a, b) => b.date.localeCompare(a.date))
-  const real = list.filter((e) => e.origem?.tipo !== 'ajuste')
-  const entrou = round2(sum(real.filter((e) => e.kind === 'entrada').map((e) => e.valor)))
-  const saiu = round2(sum(real.filter((e) => e.kind === 'gasto').map((e) => e.valor)))
-  const byCat = new Map<string, number>()
-  for (const e of real) if (e.kind === 'gasto') byCat.set(norm(e.categoria), (byCat.get(norm(e.categoria)) ?? 0) + e.valor)
-  const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1])
+  const r = monthSummary(list)
+  const { entrou, saiu } = r
+  const cats = r.porCategoria
   const days = [...new Set(list.map((e) => e.date))]
 
   return (
@@ -1949,12 +2045,74 @@ function Extrato({ c }: { c: FinanceCalc }) {
         <div className={`${CARD_FRAME} bg-destaque p-2.5`}>
           entrou
           <p className="text-base font-bold">+{brl(entrou)}</p>
+          {r.semOrigem > 0.005 && (
+            <p className="mt-1 text-[11px] leading-snug">
+              {brl(r.renda)} lançados + {brl(r.semOrigem)} sem origem (ajuste)
+            </p>
+          )}
         </div>
         <div className={`${CARD} p-2.5`}>
           saiu
           <p className="text-base font-bold">-{brl(saiu)}</p>
+          {r.semCategoria > 0.005 && (
+            <p className="mt-1 text-[11px] leading-snug text-tinta-suave">
+              {brl(r.gastos)} lançados + {brl(r.semCategoria)} sem categoria (ajuste)
+            </p>
+          )}
         </div>
       </div>
+
+      <PixelCard
+        title="resumo do mês"
+        help={
+          <>
+            <b>entrou</b>: o que você ganhou (salário, extras, pix...). ajuste pra mais entra como &quot;sem origem&quot;.
+            <br />
+            <b>saiu</b>: o que você gastou (gastos, contas, compras). ajuste pra menos entra como &quot;sem categoria&quot;.
+            <br />
+            <b>empréstimos</b> não são gasto nem renda: o dinheiro só saiu e voltou. eles aparecem separados, pra o &quot;entrou&quot; mostrar só o que é
+            seu de verdade.
+            <br />a soma de tudo é quanto a conta mudou no mês, igual ao app do banco.
+          </>
+        }
+        bodyClass="p-4 text-sm"
+      >
+        <div className="flex min-h-[32px] items-center justify-between gap-2">
+          <span>entrou</span>
+          <b>+{brl(entrou)}</b>
+        </div>
+        <div className="flex min-h-[32px] items-center justify-between gap-2">
+          <span>saiu</span>
+          <b>-{brl(saiu)}</b>
+        </div>
+        <div className="flex min-h-[32px] items-center justify-between gap-2 border-t-2 border-linha font-bold">
+          <span>{r.resultado >= 0 ? 'sobrou no mês' : 'gastou mais do que ganhou'}</span>
+          <span>{signed(r.resultado)}</span>
+        </div>
+        {(r.emprestou > 0.005 || r.devolveram > 0.005) && (
+          <div className="mt-2 border-t border-dashed border-linha/60 pt-2 text-xs">
+            <p className="mb-1 font-bold">empréstimos (fora da conta acima)</p>
+            {r.emprestou > 0.005 && (
+              <div className="flex min-h-[28px] items-center justify-between">
+                <span>você emprestou</span>
+                <b>-{brl(r.emprestou)}</b>
+              </div>
+            )}
+            {r.devolveram > 0.005 && (
+              <div className="flex min-h-[28px] items-center justify-between">
+                <span>te devolveram</span>
+                <b>+{brl(r.devolveram)}</b>
+              </div>
+            )}
+            {back === 0 && sum(f.receivables.filter((x) => x.emprestimo).map((x) => x.valor)) > 0.005 && (
+              <div className="flex min-h-[28px] items-center justify-between text-tinta-suave">
+                <span>ainda te devem</span>
+                <b>{brl(round2(sum(f.receivables.filter((x) => x.emprestimo).map((x) => x.valor))))}</b>
+              </div>
+            )}
+          </div>
+        )}
+      </PixelCard>
 
       <PixelCard title="gastos por categoria" action={<b className="text-sm">{brl(saiu)}</b>}>
         {cats.length === 0 && <p className="text-sm text-tinta-suave">// nenhum gasto neste mês</p>}

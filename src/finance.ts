@@ -133,6 +133,11 @@ export function removeEntry(f: FinanceState, id: string): FinanceState {
   // veio do "a receber" (inclusive salário atrasado): volta pra lista com o valor de antes
   const item = e.origem?.tipo === 'receber' || e.origem?.tipo === 'salario' ? e.origem.item : undefined
   if (item) receivables = receivables.some((r) => r.id === item.id) ? receivables.map((r) => (r.id === item.id ? item : r)) : [...receivables, item]
+  // apagou o "emprestei": quem devia some de a receber (se ainda estiver lá)
+  if (e.origem?.tipo === 'emprestimo') {
+    const id = e.origem.item.id
+    receivables = receivables.filter((r) => r.id !== id)
+  }
   if (e.origem?.tipo === 'salario' && e.origem.reabre && f.cycleStart === e.date) {
     const { reabre } = e.origem
     cycleStart = reabre.cycleStart
@@ -145,6 +150,8 @@ export function removeEntry(f: FinanceState, id: string): FinanceState {
 export interface AdjustPart {
   categoria: string
   valor: number
+  /** só no ajuste pra mais: foi alguém pagando um "a receber" (empréstimo, freela...) */
+  receivableId?: string
 }
 
 /**
@@ -157,13 +164,13 @@ export function adjustBalance(f: FinanceState, real: number, date: string, desc 
   if (Math.abs(diff) < 0.01) return f
   let out = f
   let resto = Math.abs(diff)
-  if (diff < 0) {
-    for (const p of parts) {
-      const v = round2(Math.min(p.valor, resto))
-      if (v < 0.01) continue
-      out = addEntry(out, { kind: 'gasto', date, desc: `${p.categoria} (não lançado)`, categoria: p.categoria, valor: v })
-      resto = round2(resto - v)
-    }
+  for (const p of parts) {
+    const v = round2(Math.min(p.valor, resto))
+    if (v < 0.01) continue
+    if (diff < 0) out = addEntry(out, { kind: 'gasto', date, desc: `${p.categoria} (não lançado)`, categoria: p.categoria, valor: v })
+    else if (p.receivableId) out = receiveMoney(out, p.receivableId, v, date, true)
+    else out = addEntry(out, { kind: 'entrada', date, desc: `${p.categoria} (não lançado)`, categoria: p.categoria, valor: v })
+    resto = round2(resto - v)
   }
   if (resto < 0.01) return out
   return addEntry(out, { kind: diff > 0 ? 'entrada' : 'gasto', date, desc, categoria: 'ajuste', valor: resto, origem: { tipo: 'ajuste' } })
@@ -182,15 +189,10 @@ export const openAdjusts = (f: FinanceState, start: string, end: string) =>
  * o que passar do ajuste em aberto entra como gasto novo normal.
  * `fromIds`: só esses ajustes (ex.: classificar um ajuste específico no extrato)
  */
-export function classifyAdjust(
-  f: FinanceState,
-  g: { desc: string; categoria: string; valor: number; date: string; id?: string },
-  start: string,
-  end: string,
-  fromIds?: string[],
-): { fin: FinanceState; absorbed: number } {
-  let left = g.valor
-  let date = g.date
+/** tira até `valor` dos ajustes sem categoria do período (mais antigo primeiro). devolve os lançamentos já descontados */
+function takeFromAdjusts(f: FinanceState, valor: number, start: string, end: string, fromIds?: string[]) {
+  let left = valor
+  let date = ''
   const take = new Map<string, number>()
   for (const a of openAdjusts(f, start, end)) {
     if (fromIds && !fromIds.includes(a.id)) continue
@@ -198,14 +200,106 @@ export function classifyAdjust(
     const t = round2(Math.min(left, a.valor))
     take.set(a.id, t)
     left = round2(left - t)
-    date = a.date // fica no dia em que o ajuste foi feito (o gasto aconteceu até ali)
+    date = a.date // o gasto aconteceu até o dia do ajuste
   }
-  const absorbed = round2(g.valor - left)
   const entries = f.entries
     .map((e) => (take.has(e.id) ? { ...e, valor: round2(e.valor - (take.get(e.id) ?? 0)) } : e))
     .filter((e) => !(take.has(e.id) && e.valor < 0.01))
-  const fin = addEntry({ ...f, entries }, { id: g.id, kind: 'gasto', date: absorbed > 0 ? date : g.date, desc: g.desc, categoria: g.categoria, valor: g.valor })
-  return { fin, absorbed }
+  return { entries, absorbed: round2(valor - left), date }
+}
+
+export function classifyAdjust(
+  f: FinanceState,
+  g: { desc: string; categoria: string; valor: number; date: string; id?: string },
+  start: string,
+  end: string,
+  fromIds?: string[],
+): { fin: FinanceState; absorbed: number } {
+  const t = takeFromAdjusts(f, g.valor, start, end, fromIds)
+  const fin = addEntry({ ...f, entries: t.entries }, { id: g.id, kind: 'gasto', date: t.absorbed > 0 ? t.date : g.date, desc: g.desc, categoria: g.categoria, valor: g.valor })
+  return { fin, absorbed: t.absorbed }
+}
+
+/**
+ * emprestei dinheiro: vira "a receber" (a devolução não conta como renda) e a saída não conta como gasto.
+ * - jaNoSaldo = false: lança a saída agora (o saldo em conta diminui)
+ * - jaNoSaldo = true: o dinheiro já tinha saído (ex.: você ajustou o saldo). o que estiver em ajuste sem categoria
+ *   neste mês passa a ser "emprestei" (sai do total de gastos); o saldo não muda
+ */
+export function lendMoney(
+  f: FinanceState,
+  o: { desc: string; valor: number; date: string; jaNoSaldo: boolean; start: string; end: string },
+): { fin: FinanceState; absorbed: number } {
+  const item: Receivable = { id: uid(), desc: o.desc, valor: o.valor, emprestimo: true }
+  const base = { ...f, receivables: [...f.receivables, item] }
+  const desc = `emprestei: ${o.desc}`
+  if (!o.jaNoSaldo) {
+    return { fin: addEntry(base, { kind: 'gasto', date: o.date, desc, categoria: 'empréstimo', valor: o.valor, origem: { tipo: 'emprestimo', item } }), absorbed: 0 }
+  }
+  const t = takeFromAdjusts(base, o.valor, o.start, o.end)
+  if (t.absorbed < 0.01) return { fin: base, absorbed: 0 }
+  const fin = addEntry({ ...base, entries: t.entries }, { kind: 'gasto', date: t.date, desc, categoria: 'empréstimo', valor: t.absorbed, origem: { tipo: 'emprestimo', item } })
+  return { fin, absorbed: t.absorbed }
+}
+
+/* ---------------- resumo do mês: o que entrou e saiu de verdade ---------------- */
+
+/** o "saldo inicial" não é movimento do mês: é o que você já tinha */
+const isInitial = (e: Entry) => e.origem?.tipo === 'ajuste' && (e.desc === 'saldo inicial' || e.id.startsWith('ini-'))
+
+export interface MonthSummary {
+  /** salário + extras + "a receber" que não era empréstimo */
+  renda: number
+  /** ajuste pra mais sem origem: entrou, mas você não disse de onde */
+  semOrigem: number
+  /** renda + sem origem */
+  entrou: number
+  /** gastos, contas e compras (sem empréstimos) */
+  gastos: number
+  /** ajuste pra menos sem categoria */
+  semCategoria: number
+  /** gastos + sem categoria */
+  saiu: number
+  emprestou: number
+  devolveram: number
+  /** entrou − saiu (quanto o mês rendeu de verdade) */
+  resultado: number
+  /** gastos por categoria (com "sem categoria" se tiver) */
+  porCategoria: [string, number][]
+}
+
+export function monthSummary(entries: Entry[]): MonthSummary {
+  let renda = 0, semOrigem = 0, gastos = 0, semCategoria = 0, emprestou = 0, devolveram = 0
+  const byCat = new Map<string, number>()
+  for (const e of entries) {
+    if (isInitial(e)) continue
+    const o = e.origem
+    if (o?.tipo === 'emprestimo') emprestou += e.valor
+    else if (o?.tipo === 'receber' && o.item?.emprestimo) devolveram += e.valor
+    else if (o?.tipo === 'ajuste') {
+      if (e.kind === 'entrada') semOrigem += e.valor
+      else semCategoria += e.valor
+    } else if (e.kind === 'entrada') renda += e.valor
+    else {
+      gastos += e.valor
+      byCat.set(norm(e.categoria), (byCat.get(norm(e.categoria)) ?? 0) + e.valor)
+    }
+  }
+  if (semCategoria > 0.005) byCat.set('sem categoria (ajuste)', semCategoria)
+  const entrou = round2(renda + semOrigem)
+  const saiu = round2(gastos + semCategoria)
+  return {
+    renda: round2(renda),
+    semOrigem: round2(semOrigem),
+    entrou,
+    gastos: round2(gastos),
+    semCategoria: round2(semCategoria),
+    saiu,
+    emprestou: round2(emprestou),
+    devolveram: round2(devolveram),
+    resultado: round2(entrou - saiu),
+    porCategoria: [...byCat.entries()].map(([k, v]) => [k, round2(v)] as [string, number]).sort((a, b) => b[1] - a[1]),
+  }
 }
 
 /**
@@ -219,7 +313,11 @@ export function receiveMoney(f: FinanceState, id: string, valor: number, date: s
   const resto = round2(r.valor - valor)
   const receivables = restoVem && resto > 0.005 ? f.receivables.map((x) => (x.id === id ? { ...x, valor: resto } : x)) : f.receivables.filter((x) => x.id !== id)
   if (r.salario) return addEntry({ ...f, receivables }, { kind: 'entrada', date, desc: r.desc, categoria: 'salário', valor, origem: { tipo: 'salario', item: r } })
-  return addEntry({ ...f, receivables }, { kind: 'entrada', date, desc: `recebido: ${r.desc}`, categoria: 'a receber', valor, origem: { tipo: 'receber', item: r } })
+  const emp = r.emprestimo
+  return addEntry(
+    { ...f, receivables },
+    { kind: 'entrada', date, desc: emp ? `devolveu: ${r.desc}` : `recebido: ${r.desc}`, categoria: emp ? 'devolução' : 'a receber', valor, origem: { tipo: 'receber', item: r } },
+  )
 }
 
 /* ---------------- configuração ---------------- */
@@ -304,9 +402,11 @@ export interface FinanceCalc {
   purchasesReserved: number
   /** pagamentos de contas feitos neste mês */
   paid: Entry[]
-  /** neste mês, sem contar ajustes de saldo */
+  /** neste mês: renda + ajustes pra mais (sem empréstimos nem saldo inicial) */
   entradas: number
+  /** neste mês: gastos + ajustes pra menos (sem empréstimos) */
   gastos: number
+  resumo: MonthSummary
   aReceber: number
   /** ajustes deste mês que tiraram dinheiro sem dizer com o quê */
   semCategoria: number
@@ -353,7 +453,7 @@ export function calcFinance(f: FinanceState, today: string): FinanceCalc {
     acc += b.valor
     if (acc > emConta + 0.005) uncovered.add(b.id)
   }
-  const real = cycleEntries.filter((e) => e.origem?.tipo !== 'ajuste')
+  const resumo = monthSummary(cycleEntries)
   return {
     start,
     end,
@@ -371,8 +471,9 @@ export function calcFinance(f: FinanceState, today: string): FinanceCalc {
     purchases,
     purchasesReserved,
     paid: cycleEntries.filter((e) => e.origem?.tipo === 'conta'),
-    entradas: round2(sum(real.filter((e) => e.kind === 'entrada').map((e) => e.valor))),
-    gastos: round2(sum(real.filter((e) => e.kind === 'gasto').map((e) => e.valor))),
+    entradas: resumo.entrou,
+    gastos: resumo.saiu,
+    resumo,
     aReceber: round2(sum(f.receivables.map((r) => r.valor))),
     semCategoria: round2(sum(openAdjusts(f, start, end).map((e) => e.valor))),
   }

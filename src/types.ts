@@ -182,6 +182,8 @@ export type EntryOrigin =
   | { tipo: 'conta'; bill: Bill } // pagamento de conta: guarda a conta como estava, p/ desfazer
   | { tipo: 'compra'; id: string } // compra do mês
   | { tipo: 'ajuste' } // ajuste de saldo / saldo inicial
+  /** dinheiro que você emprestou: sai da conta mas não é gasto (item: o "a receber" criado junto; apagar tira ele da lista) */
+  | { tipo: 'emprestimo'; item: Receivable }
   | { tipo: 'receber'; item?: Receivable } // veio de "a receber" (item: pra voltar pra lista se apagar)
   /** salário: o automático do dia do pagamento ou um lançado à mão.
       reabre: ele abriu o mês antes do dia; apagar volta pro mês anterior (e tira a sobra que ele guardou)
@@ -205,6 +207,8 @@ export interface Receivable {
   valor: number
   /** salário que ainda não caiu: ao receber, entra como o salário do mês */
   salario?: boolean
+  /** dinheiro que você emprestou: a devolução não conta como renda do mês */
+  emprestimo?: boolean
 }
 
 /** Sobra de um mês fechado: fica guardada (fora do saldo livre) até ser resgatada */
