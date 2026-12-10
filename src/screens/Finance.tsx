@@ -8,6 +8,8 @@ import {
   advanceBill,
   billLabel,
   canUndoPayment,
+  classifyAdjust,
+  isOpenAdjust,
   changeConfig,
   cycleEnd,
   cycleLabel,
@@ -26,7 +28,7 @@ import {
   salaryWindowStart,
   setupFinance,
 } from '../finance'
-import type { FinanceCalc, LimitCalc, PurchaseCalc, SalaryPlan } from '../finance'
+import type { AdjustPart, FinanceCalc, LimitCalc, PurchaseCalc, SalaryPlan } from '../finance'
 import { CATEGORIAS_GASTO, defaultFinance } from '../data'
 import { BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Coracoes, Field, HelpBox, Labeled, MoneyField, PixelCard, QBtn, ScreenHeader, Segmented, SubTitle, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
@@ -496,13 +498,36 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
   const app = useApp()
   const [v, setV] = useState(moneyToInput(Math.abs(c.emConta)))
   const [neg, setNeg] = useState(c.emConta < 0)
+  /** faltou dinheiro: o que você lembra (vira gasto comum na categoria) */
+  const [parts, setParts] = useState<AdjustPart[]>([])
+  const [pCat, setPCat] = useState('')
+  const [pVal, setPVal] = useState('')
   const real = parseMoney(v) * (neg ? -1 : 1)
   const diff = round2(real - c.emConta)
+  const falta = diff <= -0.01
+  const lembrado = round2(sum(parts.map((p) => p.valor)))
+  const resto = round2(Math.max(0, -diff - lembrado))
+
+  const addPart = () => {
+    const cat = norm(pCat)
+    const val = parseMoney(pVal) || resto
+    if (!cat) return app.log('[ !! ] escolha a categoria')
+    if (val <= 0) return app.log('[ !! ] informe o valor')
+    if (val > resto + 0.005) return app.log(`[ !! ] só faltam ${brl(resto)} pra explicar`)
+    setParts((ps) => [...ps, { categoria: cat, valor: round2(val) }])
+    setPCat('')
+    setPVal('')
+  }
+
   const save = () => {
     if (!v.trim()) return app.log('[ !! ] digite quanto tem na conta')
     if (Math.abs(diff) >= 0.01) {
-      app.setFin((f) => adjustBalance(f, real, app.today))
-      app.log(`[ ok ] saldo ajustado: ${signed(diff)}`)
+      app.setFin((f) => adjustBalance(f, real, app.today, 'ajuste de saldo', falta ? parts : []))
+      app.log(
+        falta && lembrado > 0
+          ? `[ ok ] ${brl(lembrado)} nas categorias${resto > 0.005 ? ` + ${brl(resto)} sem categoria` : ''}`
+          : `[ ok ] saldo ajustado: ${signed(diff)}`,
+      )
     } else app.log('[ ok ] o saldo já estava certo')
     onDone()
   }
@@ -510,15 +535,53 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
     <FormBox>
       <Labeled
         label="quanto tem na conta agora?"
-        help={'olhe no app do banco. o app lança a diferença como "ajuste de saldo". se lembrar do gasto que faltou, prefira registrar ele (fica no extrato certinho).'}
+        help={'olhe no app do banco. se faltar dinheiro, diga com o que foi (se lembrar): vira gasto na categoria e desconta do limite. o que você não souber fica como ajuste "sem categoria", e dá pra classificar depois.'}
       >
         <MoneyField value={v} onChange={setV} onEnter={save} autoFocus />
       </Labeled>
       <NegToggle on={neg} onChange={setNeg} />
-      {v.trim() && Math.abs(diff) >= 0.01 && (
+      {v.trim() && Math.abs(diff) >= 0.01 && !falta && (
         <p className="text-[11px]">
-          vai entrar um ajuste de <b>{signed(diff)}</b> no extrato.
+          tem <b>{brl(diff)}</b> a mais que no app: vai entrar um ajuste de <b>{signed(diff)}</b> no extrato.
         </p>
+      )}
+      {v.trim() && falta && (
+        <div className="space-y-2">
+          <p className="text-[11px]">
+            faltam <b>{brl(-diff)}</b> no app. foi com o quê? <span className="text-tinta-suave">(opcional, pode ser só uma parte)</span>
+          </p>
+          {parts.map((p, i) => (
+            <div key={i} className="flex min-h-[32px] items-center gap-2 border-b border-dashed border-linha/40 text-xs">
+              <span className="min-w-0 flex-1 font-bold">{p.categoria}</span>
+              <b>-{brl(p.valor)}</b>
+              <TxtBtn danger onClick={() => setParts((ps) => ps.filter((_, j) => j !== i))}>
+                x
+              </TxtBtn>
+            </div>
+          ))}
+          {resto > 0.005 && (
+            <>
+              <CatPicker value={pCat} onChange={setPCat} />
+              <div className="flex items-end gap-2">
+                <Labeled label="quanto" className="flex-1">
+                  <MoneyField value={pVal} onChange={setPVal} onEnter={addPart} placeholder={moneyToInput(resto)} />
+                </Labeled>
+                <BlockBtn size="sm" onClick={addPart}>
+                  [ + ]
+                </BlockBtn>
+              </div>
+            </>
+          )}
+          <p className="text-[11px]">
+            {resto > 0.005 ? (
+              <>
+                <b>{brl(resto)}</b> {lembrado > 0 ? 'restantes ficam' : 'fica'} como ajuste sem categoria.
+              </>
+            ) : (
+              'tudo explicado: nada fica sem categoria.'
+            )}
+          </p>
+        </div>
       )}
       <div className="flex gap-2">
         <BlockBtn tone="neon" size="sm" onClick={save}>
@@ -554,6 +617,8 @@ function LancarCard({ c }: { c: FinanceCalc }) {
   const [catIn, setCatIn] = useState('')
   const [when, setWhen] = useState<'hoje' | 'outro'>('hoje')
   const [date, setDate] = useState(app.today)
+  /** esse gasto já tinha entrado num ajuste de saldo (só dá nome a ele, o saldo não muda) */
+  const [doAjuste, setDoAjuste] = useState(false)
   /** o que acabou de ser lançado: fica à mão pra corrigir ou desfazer (some ao lançar outro ou sair da aba) */
   const [lastId, setLastId] = useState<string | null>(null)
   const [editingLast, setEditingLast] = useState(false)
@@ -570,6 +635,7 @@ function LancarCard({ c }: { c: FinanceCalc }) {
     setDesc('')
     setValor('')
     setWhen('hoje')
+    setDoAjuste(false)
   }
 
   // todo lançamento dá pra desfazer pelo aviso (e corrigir na caixinha "lançado" logo abaixo)
@@ -580,7 +646,13 @@ function LancarCard({ c }: { c: FinanceCalc }) {
     let id = uid()
     if (kind === 'gasto') {
       const categoria = norm(cat) || 'outros'
-      app.commitFin(addEntry(app.fin, { id, kind: 'gasto', date: d, desc: desc.trim() || categoria, categoria, valor: v }), `[ ok ] -${brl(v)} em ${categoria}`)
+      if (doAjuste && c.semCategoria > 0.005) {
+        const r = classifyAdjust(app.fin, { id, desc: desc.trim() || categoria, categoria, valor: v, date: d }, c.start, c.end)
+        const novo = round2(v - r.absorbed)
+        app.commitFin(r.fin, `[ ok ] ${brl(r.absorbed)} do ajuste agora é ${categoria}${novo > 0.005 ? ` (+${brl(novo)} de gasto novo)` : ''}`)
+      } else {
+        app.commitFin(addEntry(app.fin, { id, kind: 'gasto', date: d, desc: desc.trim() || categoria, categoria, valor: v }), `[ ok ] -${brl(v)} em ${categoria}`)
+      }
     } else if (isSal) {
       // salário: abre o mês novo se caiu antes do dia, ou corrige o que já entrou (nunca duplica)
       const r = receiveSalary(app.fin, v, d, desc, id)
@@ -683,9 +755,18 @@ function LancarCard({ c }: { c: FinanceCalc }) {
             </BlockBtn>
           </div>
         )}
+        {kind === 'gasto' && !match && c.semCategoria > 0.005 && (
+          <div className="moldura bg-claro px-2">
+            <OptToggle on={doAjuste} onChange={setDoAjuste}>
+              <b>esse gasto já entrou num ajuste de saldo</b> ({brl(c.semCategoria)} sem categoria este mês): o saldo não muda, o valor só ganha
+              categoria{doAjuste && v > c.semCategoria + 0.005 ? `. passou ${brl(round2(v - c.semCategoria))}: isso entra como gasto novo` : ''}.
+            </OptToggle>
+          </div>
+        )}
         {/* de onde sai / pra onde vai: aparece só depois de digitar o valor */}
         {v > 0 &&
           !match &&
+          !(kind === 'gasto' && doAjuste && c.semCategoria > 0.005 && v <= c.semCategoria + 0.005) &&
           (kind === 'gasto' ? (
             <SourceHint cat={cat} valor={v} c={c} />
           ) : isSal ? (
@@ -1641,6 +1722,41 @@ function Cofre({ c }: { c: FinanceCalc }) {
 
 /* ---------------- extrato ---------------- */
 
+/** ajuste sem categoria: dizer com o que foi (tudo ou uma parte) */
+function ClassifyAdjust({ e, onDone }: { e: Entry; onDone: () => void }) {
+  const app = useApp()
+  const [cat, setCat] = useState('')
+  const [valor, setValor] = useState('')
+  const [desc, setDesc] = useState('')
+  const save = () => {
+    const categoria = norm(cat)
+    const v = parseMoney(valor) || e.valor
+    if (!categoria) return app.log('[ !! ] escolha a categoria')
+    if (v > e.valor + 0.005) return app.log(`[ !! ] o ajuste é de ${brl(e.valor)}`)
+    const { fin } = classifyAdjust(app.fin, { desc: desc.trim() || `${categoria} (não lançado)`, categoria, valor: v, date: e.date }, e.date, '9999-12-31', [e.id])
+    app.commitFin(fin, `[ ok ] ${brl(v)} do ajuste agora é ${categoria}`)
+    onDone()
+  }
+  return (
+    <div className="space-y-2 border-t-2 border-dashed border-linha pt-3">
+      <p className="text-xs font-bold">lembrou com o que foi?</p>
+      <p className="text-[11px] text-tinta-suave">vira gasto na categoria (e desconta do limite dela). o saldo não muda. pode ser só uma parte: o resto continua como ajuste.</p>
+      <CatPicker value={cat} onChange={setCat} />
+      <div className="grid grid-cols-[1fr_130px] gap-2">
+        <Labeled label="o que foi (opcional)">
+          <Field value={desc} onChange={(ev) => setDesc(ev.target.value)} placeholder="ex: mercado do mês" />
+        </Labeled>
+        <Labeled label="quanto">
+          <MoneyField value={valor} onChange={setValor} onEnter={save} placeholder={moneyToInput(e.valor)} />
+        </Labeled>
+      </div>
+      <BlockBtn tone="neon" size="sm" onClick={save}>
+        [ dar categoria ]
+      </BlockBtn>
+    </div>
+  )
+}
+
 function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
   const app = useApp()
   const [desc, setDesc] = useState(e.desc)
@@ -1678,7 +1794,9 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
       : e.origem?.tipo === 'compra'
         ? 'compra do mês: apagar desmarca o "comprei".'
         : e.origem?.tipo === 'ajuste'
-          ? 'ajuste de saldo: mexe direto no "em conta".'
+          ? isOpenAdjust(e)
+            ? 'ajuste de saldo: dinheiro que saiu sem ser lançado. lembrou com o que foi? use "lembrou com o que foi?" aqui embaixo: o gasto entra na categoria e o saldo não muda.'
+            : 'ajuste de saldo: mexe direto no "em conta".'
           : e.origem?.tipo === 'salario'
             ? e.origem.reabre
               ? 'salário que caiu antes do dia e abriu o mês novo: dá pra corrigir valor e data; apagar volta pro mês anterior.'
@@ -1742,6 +1860,7 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
           <ConfirmDelete label="apagar" onConfirm={del} />
         </span>
       </div>
+      {isOpenAdjust(e) && <ClassifyAdjust e={e} onDone={onDone} />}
     </FormBox>
   )
 }
