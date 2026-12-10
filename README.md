@@ -77,7 +77,7 @@ src/
   finance.ts         regras das finanças: saldo, cofre, contas, limites, virada do mês, migração
   data.ts            regras (XP, limites), dias da semana, adesivos, dados iniciais (vazios)
   device.ts          foto de perfil, adesivos e backup .json
-  native.ts          só no APK: botão voltar do Android e compartilhar o backup
+  native.ts          só no APK: botão voltar do Android, compartilhar e backup automático em Documentos
   cloud.ts           sincronização com o Supabase (opcional)
   ui.tsx             design system: PixelCard (moldura rosa), TxtBtn, BlockBtn, Segmented, MoneyField, [ ? ]...
   screens/
@@ -160,7 +160,10 @@ Instalar no celular:
 
 1. No celular, entre no GitHub com a sua conta (o repositório é privado), abra o repositório → **Releases** → **meaow (android)** e baixe `meaow.apk`. Ou baixe no PC e mande pro celular (Drive, WhatsApp, cabo).
 2. Abra o arquivo. Na 1ª vez o Android pede pra liberar "instalar apps desconhecidos" pro navegador ou gerenciador de arquivos: libere e toque em **Instalar**.
-3. Pra atualizar, baixe o APK novo e instale por cima. A chave de assinatura é sempre a mesma (`android-keystore/`, criada pelo próprio workflow na 1ª vez), então os dados continuam.
+3. Pra atualizar, baixe o APK novo e instale por cima, **sem desinstalar**: os dados continuam. Isso depende de duas coisas que o workflow garante:
+   - **mesma chave de assinatura** (`android-keystore/debug.keystore`). Se ela sumir, o build falha de propósito em vez de gerar outra (com outra chave, o Android só instala desinstalando).
+   - **número de versão sempre maior**: `versionCode` = 100 + nº da execução, `versionName` = `0.1.<nº>`. Os APKs antigos saíam todos com `versionCode 1`, e vários celulares recusam "atualizar" para a mesma versão. A versão aparece em `~/perfil → backup`.
+4. **Backup automático**: no APK, o app grava uma cópia de tudo em `Documentos/meaow/meaow-backup.json` ao abrir e sempre que vai pro fundo (no máx. 1x a cada 10 min). A pasta é pública e o arquivo continua lá mesmo se o app for desinstalado. Pra recuperar: `~/perfil → backup → [ importar ]` e escolha esse arquivo. Depois de reinstalar, o Android não deixa o app novo regravar o arquivo do antigo, então ele passa a gravar em `meaow-backup-<data>.json` na mesma pasta.
 
 No APK:
 

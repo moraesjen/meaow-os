@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
-import { exportBackup, importBackup, processPhoto } from '../device'
+import { useEffect, useRef, useState } from 'react'
+import { exportBackup, importBackup, processPhoto, readAutoBackup, runAutoBackup } from '../device'
+import { isNativeApp } from '../native'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
@@ -169,9 +170,10 @@ export function ProfileScreen() {
         help={
           cloudOn
             ? 'com a nuvem ligada, seus dados também ficam no supabase. o backup .json é uma cópia extra, bom de ter antes de mudanças grandes.'
-            : 'sem a nuvem, seus dados ficam só neste aparelho: exporte um backup antes de trocar de celular ou reinstalar o app.'
+            : 'atualizar o app (instalar o APK novo por cima) não apaga nada. só desinstalar apaga. no celular, o app guarda sozinho uma cópia em Documentos/meaow: se precisar reinstalar ou trocar de celular, toque em [ importar ] e escolha esse arquivo.'
         }
       >
+        <AutoBackupLine />
         <div className="flex gap-2">
           <BlockBtn
             className="flex-1"
@@ -215,6 +217,60 @@ export function ProfileScreen() {
           </div>
         )}
       </PixelCard>
+    </div>
+  )
+}
+
+/** backup automático (só no APK) + versão do app */
+function AutoBackupLine() {
+  const app = useApp()
+  const [info, setInfo] = useState(readAutoBackup)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    const on = () => setInfo(readAutoBackup())
+    window.addEventListener('jos-autobackup', on)
+    return () => window.removeEventListener('jos-autobackup', on)
+  }, [])
+  const quando = (ms: number) => {
+    const d = new Date(ms)
+    const dia = dateKey(d) === todayKey() ? 'hoje' : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`
+    return `${dia} às ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+  return (
+    <div className="text-xs leading-relaxed">
+      {isNativeApp() && (
+        <>
+          {!info ? (
+            <p>cópia automática: ainda não feita</p>
+          ) : 'error' in info ? (
+            <p>
+              <span className="bg-salmao px-1 font-bold">[ !! ]</span> a cópia automática não funcionou neste celular ({info.error}). use [ exportar ] de vez em
+              quando.
+            </p>
+          ) : (
+            <p>
+              cópia automática: <b>{quando(info.at)}</b>
+              <span className="block break-all text-tinta-suave">em Documentos/{info.file}</span>
+            </p>
+          )}
+          <TxtBtn
+            className="-ml-1.5"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true)
+              runAutoBackup(true)
+                .then(() => {
+                  const i = readAutoBackup()
+                  app.log(i && !('error' in i) ? '[ ok ] cópia salva em Documentos' : '[ !! ] não deu pra salvar a cópia')
+                })
+                .finally(() => setBusy(false))
+            }}
+          >
+            {busy ? 'salvando...' : 'fazer cópia agora'}
+          </TxtBtn>
+        </>
+      )}
+      <p className="text-tinta-suave">versão do app: {__APP_VERSION__}</p>
     </div>
   )
 }

@@ -45,3 +45,17 @@ export async function shareTextFile(fileName: string, text: string) {
   const { uri } = await Filesystem.writeFile({ path: fileName, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 })
   await Share.share({ title: fileName, files: [uri], dialogTitle: 'salvar backup' })
 }
+
+/** grava um texto em Documentos/<path> (pasta pública: continua lá mesmo se o app for desinstalado) */
+export async function writeDocument(path: string, text: string) {
+  await Filesystem.writeFile({ path, data: text, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true })
+}
+
+/** o app foi pro fundo (trocou de app, bloqueou a tela, abriu o instalador do APK novo...) */
+export function onAppPause(handler: () => void): () => void {
+  if (!isNativeApp()) return () => {}
+  const sub = CapApp.addListener('pause', handler)
+  return () => {
+    void sub.then((h) => h.remove())
+  }
+}
