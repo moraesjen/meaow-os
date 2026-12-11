@@ -229,11 +229,12 @@ export function CasaLembretes() {
     const e = app.erva
     const tem = estoque(e)
     const prev = previsao(e, app.today)
+    if (!app.ervaLigada) return xs
     if (e.compras.length && tem <= 0) xs.unshift({ id: 'erva', texto: 'a erva acabou', dias: -1, tom: 'salmao', etiqueta: 'erva', tela: 'erva', aba: '' })
     else if (prev && prev.dias <= e.avisoDias)
       xs.push({ id: 'erva', texto: `erva acaba ${prev.dias <= 0 ? 'hoje' : prev.dias === 1 ? 'amanhã' : `em ~${prev.dias} dias`} (${gramas(tem)})`, dias: prev.dias, tom: prev.dias <= 1 ? 'salmao' : 'neon', etiqueta: 'erva', tela: 'erva', aba: '' })
     return xs.sort((a, b) => (a.tom === b.tom ? a.dias - b.dias : a.tom === 'salmao' ? -1 : 1))
-  }, [app.despensa, app.pets, app.erva, app.today])
+  }, [app.despensa, app.pets, app.erva, app.ervaLigada, app.today])
   if (!itens.length) return null
   const abrir = (l: Lembrete) => {
     if (l.tela !== 'erva') casaAba[l.tela] = l.aba

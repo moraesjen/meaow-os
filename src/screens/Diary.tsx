@@ -90,7 +90,7 @@ export function DiaryScreen() {
   }, [app.diary, app.activeLogId])
 
   /** humor secreto (chapadão): aparece no dia em que teve beck em ~/erva */
-  const secreto = app.erva.becks.some((b) => b.date === app.today)
+  const secreto = app.ervaLigada && app.erva.becks.some((b) => b.date === app.today)
   const todayCounts = TODOS_HUMORES.map((m) => ({ id: m.id, n: app.todayMoods.filter((x) => x === m.id).length })).filter((x) => x.n > 0)
 
   const editEntry = (id: string) => {

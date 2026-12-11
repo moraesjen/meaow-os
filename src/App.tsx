@@ -243,7 +243,7 @@ function useAppHeight() {
 function TabBar({ hidden }: { hidden: boolean }) {
   const app = useApp()
   if (hidden) return null
-  const abas = abasDe(app.settings.abas)
+  const abas = abasDe(app.settings.abas, app.ervaLigada)
   const acesa = abas.find((a) => a.match.includes(app.view))
   const itens = [{ v: 'dashboard' as View, label: '~/', on: !acesa }, ...abas.map((a) => ({ v: a.v, label: a.label, on: a === acesa }))]
   return (

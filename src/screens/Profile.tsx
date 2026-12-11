@@ -4,7 +4,7 @@ import { abrirSite, isNativeApp } from '../native'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
-import { BlockBtn, Coracao, Coracoes, Field, HpBar, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
+import { BlockBtn, Coracao, Coracoes, Field, HpBar, Icone, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
 import { ComMoldura, EfeitoCard, PecaPixel } from '../molduras'
 import { EFEITOS, MISSOES, MOLDURAS, nomePremio, TITULO_INICIAL } from '../missoes'
@@ -141,6 +141,22 @@ export function ProfileScreen() {
           onChange={(v) => app.setSettings((x) => ({ ...x, fonte: v }))}
         />
         <p className="mt-3 text-sm">o rato roeu a roupa do rei de roma. R$ 1.234,56</p>
+      </PixelCard>
+
+      <PixelCard
+        title="extras"
+        help="telas que ficam escondidas até você ligar. ~/erva: estoque da erva em gramas e becks, quando acaba, quanto gasta por mês e o humor secreto. desligar só esconde: o que você anotou fica guardado."
+      >
+        <div className="flex items-center gap-3">
+          <Icone id="folha" />
+          <div className="min-w-0 flex-1 text-xs">
+            <p className="font-bold">~/erva</p>
+            <p className="text-tinta-suave">estoque, becks e gastos (+ humor secreto)</p>
+          </div>
+          <TxtBtn active={app.ervaLigada} onClick={() => app.setSettings((x) => ({ ...x, erva: !x.erva }))}>
+            {app.ervaLigada ? 'ligada' : 'ligar'}
+          </TxtBtn>
+        </div>
       </PixelCard>
 
       <PixelCard title="tema" help="muda as cores do app todo. cada tema tem o nome da cor principal e o código dela (o # da cor, como num computador). cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). nos escuros o fundo é preto e a letra é clara, mas o papel das notas continua claro. vale na hora e vai junto pra nuvem, se ela estiver ligada. os ícones e os humores trocam de cor junto.">
@@ -370,7 +386,7 @@ export function JornadaCard() {
 function BarraCard() {
   const app = useApp()
   const [cheiaAviso, setCheiaAviso] = useState(false)
-  const escolhidas = abasDe(app.settings.abas).map((a) => a.v)
+  const escolhidas = abasDe(app.settings.abas, app.ervaLigada).map((a) => a.v)
   const cheia = escolhidas.length >= MAX_ABAS
   const salvar = (lista: View[]) => {
     setCheiaAviso(false)
@@ -382,6 +398,7 @@ function BarraCard() {
     else salvar(ABAS.map((a) => a.v).filter((x) => x === v || escolhidas.includes(x)))
   }
   const ehPadrao = escolhidas.join() === abasDe(ABAS_PADRAO).map((a) => a.v).join()
+  const telas = ABAS.filter((a) => app.ervaLigada || a.v !== 'erva')
   return (
     <PixelCard
       title="barra de baixo"
@@ -389,7 +406,7 @@ function BarraCard() {
       bodyClass="p-4"
     >
       <div className="grid grid-cols-3 gap-2">
-        {ABAS.map((a) => {
+        {telas.map((a) => {
           const on = escolhidas.includes(a.v)
           return (
             <button

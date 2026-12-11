@@ -288,6 +288,8 @@ export interface Settings {
   abas?: View[]
   /** fonte do app: terminal (VT323 + Jersey 10, o padrão) ou clássica (JetBrains Mono + Pixelify Sans) */
   fonte?: 'terminal' | 'classica'
+  /** ~/erva é opcional: só aparece (ícone, atalho, aviso e o humor secreto) se ligar em ~/perfil */
+  erva?: boolean
 }
 
 /* ---------------- casa: despensa ---------------- */
