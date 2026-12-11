@@ -459,7 +459,7 @@ export function EfeitoCard({ efeito }: { efeito?: string }) {
         <span
           key={i}
           className={efeito === 'coracoes' ? 'efeito-sobe absolute' : 'efeito-pisca absolute'}
-          style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${atraso}s` }}
+          style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${atraso / 2}s` }}
         >
           <PecaPixel id={peca} className={efeito === 'coracoes' ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
         </span>
