@@ -398,7 +398,10 @@ export interface MonthSummary {
   gastos: number
   /** ajustes do mês, já compensados, quando sobra pra menos: saiu, mas você não disse com o quê */
   semCategoria: number
-  /** gastos + sem categoria */
+  /** saldo inicial negativo: o salário (ou o que foi lançado de antes) é maior do que o que tinha na conta quando voltou pro app,
+   * então essa diferença saiu antes de você voltar pro app (sem ter sido lançada) */
+  antesApp: number
+  /** gastos + sem categoria + o que saiu antes de voltar pro app */
   saiu: number
   emprestou: number
   devolveram: number
@@ -412,10 +415,15 @@ export interface MonthSummary {
 }
 
 export function monthSummary(entries: Entry[]): MonthSummary {
-  let renda = 0, ajMais = 0, ajMenos = 0, gastos = 0, emprestou = 0, devolveram = 0
+  let renda = 0, ajMais = 0, ajMenos = 0, gastos = 0, emprestou = 0, devolveram = 0, antesApp = 0
   const byCat = new Map<string, number>()
   for (const e of entries) {
-    if (isInitial(e)) continue
+    if (isInitial(e)) {
+      // saldo inicial pra mais é o que você já tinha (não é renda). pra menos não existe: ninguém começa o mês devendo pra conta.
+      // é o salário que entrou e foi gasto antes de você lançar, então conta no "saiu"
+      if (e.kind === 'gasto') antesApp += e.valor
+      continue
+    }
     const o = e.origem
     if (o?.tipo === 'emprestimo') emprestou += e.valor
     else if (o?.tipo === 'receber' && (o.item?.emprestimo || o.devolucao)) devolveram += e.valor
@@ -434,14 +442,16 @@ export function monthSummary(entries: Entry[]): MonthSummary {
   const semOrigem = Math.max(0, ajMais - ajMenos)
   const semCategoria = Math.max(0, ajMenos - ajMais)
   if (semCategoria > 0.005) byCat.set('sem categoria (ajuste)', semCategoria)
+  if (antesApp > 0.005) byCat.set('antes de voltar pro app', round2(antesApp))
   const entrou = round2(renda + semOrigem)
-  const saiu = round2(gastos + semCategoria)
+  const saiu = round2(gastos + semCategoria + antesApp)
   return {
     renda: round2(renda),
     semOrigem: round2(semOrigem),
     entrou,
     gastos: round2(gastos),
     semCategoria: round2(semCategoria),
+    antesApp: round2(antesApp),
     saiu,
     emprestou: round2(emprestou),
     devolveram: round2(devolveram),

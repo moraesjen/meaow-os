@@ -2422,6 +2422,11 @@ function Extrato({ c }: { c: FinanceCalc }) {
               {r.gastos > 0.005 ? `${brl(r.gastos)} lançados + ` : ''}{brl(r.semCategoria)} sem categoria (ajuste)
             </p>
           )}
+          {r.antesApp > 0.005 && (
+            <p className="text-[11px] text-tinta-suave">
+              {brl(r.antesApp)} saíram antes de você voltar pro app: o que entrou menos o que tinha na conta quando você voltou.
+            </p>
+          )}
         </div>
         {r.ajMais > 0.005 && r.ajMenos > 0.005 && (
           <p className="pb-1 text-[11px] text-tinta-suave">
