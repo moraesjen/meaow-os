@@ -728,6 +728,10 @@ export function useAppStore() {
     setErva,
     /** ~/erva ligada em ~/perfil (desligada, some de tudo, mas os dados ficam guardados) */
     ervaLigada: !!settings.erva,
+    /** ~/pets ligado em ~/perfil (sem escolha: ligado se já tem pet, ração ou cuidado cadastrado) */
+    petsLigado: settings.pets ?? (pets.pets.length > 0 || pets.suprimentos.length > 0 || pets.cuidados.length > 0),
+    /** telas opcionais (erva, pets): desligada some do meu computador e da barra */
+    telaLigada: (v: View) => (v === 'erva' ? !!settings.erva : v === 'pets' ? (settings.pets ?? (pets.pets.length > 0 || pets.suprimentos.length > 0 || pets.cuidados.length > 0)) : true),
     settings,
     setSettings,
     // derivados

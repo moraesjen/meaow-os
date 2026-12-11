@@ -111,9 +111,9 @@ export const ABAS: { v: View; label: string; match: View[] }[] = [
 export const MAX_ABAS = 4
 export const ABAS_PADRAO: View[] = ['cron', 'diario', 'notas', 'financas']
 /** os atalhos escolhidos, sempre na ordem do meu computador (ignora tela que não existe e corta no máximo) */
-export const abasDe = (escolha?: View[], erva = false) => {
+export const abasDe = (escolha?: View[], ligada: (v: View) => boolean = () => true) => {
   const tem = new Set(escolha ?? ABAS_PADRAO)
-  return ABAS.filter((a) => tem.has(a.v) && (erva || a.v !== 'erva')).slice(0, MAX_ABAS)
+  return ABAS.filter((a) => tem.has(a.v) && ligada(a.v)).slice(0, MAX_ABAS)
 }
 
 /* ---------------- humores (as carinhas são pixel art em src/ui.tsx, Emoticon, sempre amarelinhas: não mudam com o tema) ---------------- */

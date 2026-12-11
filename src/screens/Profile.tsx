@@ -145,9 +145,20 @@ export function ProfileScreen() {
 
       <PixelCard
         title="extras"
-        help="telas que ficam escondidas até você ligar. ~/erva: estoque da erva em gramas e becks, quando acaba, quanto gasta por mês e o humor chapadão. desligar só esconde: o que você anotou fica guardado."
+        help="telas que ficam escondidas até você ligar. ~/pets: cada pet, ração e areia, coisas, compras e saúde. ~/erva: estoque da erva em gramas e becks, quando acaba, quanto gasta por mês e o humor chapadão. desligar só esconde: o que você anotou fica guardado."
+        bodyClass="p-4 space-y-3"
       >
         <div className="flex items-center gap-3">
+          <Icone id="patinha" />
+          <div className="min-w-0 flex-1 text-xs">
+            <p className="font-bold">~/pets</p>
+            <p className="text-tinta-suave">pets, ração, saúde e compras deles</p>
+          </div>
+          <TxtBtn active={app.petsLigado} onClick={() => app.setSettings((x) => ({ ...x, pets: !app.petsLigado }))}>
+            {app.petsLigado ? 'ligado' : 'ligar'}
+          </TxtBtn>
+        </div>
+        <div className="flex items-center gap-3 border-t-2 border-dashed border-linha pt-3">
           <Icone id="folha" />
           <div className="min-w-0 flex-1 text-xs">
             <p className="font-bold">~/erva</p>
@@ -386,7 +397,7 @@ export function JornadaCard() {
 function BarraCard() {
   const app = useApp()
   const [cheiaAviso, setCheiaAviso] = useState(false)
-  const escolhidas = abasDe(app.settings.abas, app.ervaLigada).map((a) => a.v)
+  const escolhidas = abasDe(app.settings.abas, app.telaLigada).map((a) => a.v)
   const cheia = escolhidas.length >= MAX_ABAS
   const salvar = (lista: View[]) => {
     setCheiaAviso(false)
@@ -397,8 +408,8 @@ function BarraCard() {
     else if (cheia) setCheiaAviso(true)
     else salvar(ABAS.map((a) => a.v).filter((x) => x === v || escolhidas.includes(x)))
   }
-  const ehPadrao = escolhidas.join() === abasDe(ABAS_PADRAO).map((a) => a.v).join()
-  const telas = ABAS.filter((a) => app.ervaLigada || a.v !== 'erva')
+  const ehPadrao = escolhidas.join() === abasDe(ABAS_PADRAO, app.telaLigada).map((a) => a.v).join()
+  const telas = ABAS.filter((a) => app.telaLigada(a.v))
   return (
     <PixelCard
       title="barra de baixo"

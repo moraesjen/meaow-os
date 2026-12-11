@@ -116,7 +116,7 @@ function WeekMini() {
 
 export function Dashboard() {
   const app = useApp()
-  const atalhos = ATALHOS.filter((a) => app.ervaLigada || a.v !== 'erva')
+  const atalhos = ATALHOS.filter((a) => app.telaLigada(a.v))
   const weekend = app.period === 'fds'
   const date = app.now.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })
   const total = app.todayItems.length
