@@ -115,6 +115,62 @@ const PECAS = {
     cores: { R: '#EE5A63', G: '#6CC46A', L: '#FFFFFF' },
     contorno: '#6A1A22',
   },
+  /* símbolos dos emblemas das missões */
+  maconha: {
+    grade: ['..........G..........', '..........G..........', '.........GGG.........', '...GG....GGG....GG...', '...GGG...GGG...GGG...', '...GGGGKGGGGGKGGGG...', '...GGGGGGGGGGGGGGG...', '....GGGGGGGGGGGGG....', '.G.GGGGGKGGGKGGGGG.G.', '.GGGGGGGKGGGKGGGGGGG.', '.GGGGGGGGGGGGGGGGGGG.', '..GGGGGGGGGGGGGGGGG..', '...GGGGGGGGGGGGGGG...', '....KGGGGGGGGGGGK....', '....GGGGGGGGGGGGG....', '...GGGGGGGGGGGGGGG...', '..........G..........', '..........G..........', '..........G..........'],
+    cores: { G: '#52B85A', K: '#1F4D23' },
+    contorno: '#1F4D23',
+  },
+  fogo: {
+    grade: ['...R...', '..RR...', '..RRR.R', '.RRYRRR', 'RRYYYRR', 'RYYWYYR', '.RYYYR.', '..RRR..'],
+    cores: { R: '#F26B3A', Y: '#FFC94A', W: '#FFF6C8' },
+    contorno: '#7A2A12',
+  },
+  relogio: {
+    grade: ['..WWW..', '.WWKWW.', 'WWWKWWW', 'WWWKKWW', 'WWWWWWW', '.WWWWW.', '..WWW..'],
+    cores: { W: '#FFF3D6', K: '#3A2E2E' },
+    contorno: '#7A5A3A',
+  },
+  mapa: {
+    grade: ['BBYYGG', 'BYYRGG', 'BBYYRG', 'BRYYGG', 'BBRYGG', 'BYYYGG'],
+    cores: { B: '#8CC2F2', Y: '#FFE7A1', G: '#A8DC9A', R: '#E8505B' },
+    contorno: '#4A5A6A',
+  },
+  paleta: {
+    grade: ['.WWWWW.', 'WRWWBWW', 'WWWWWYW', 'WGW..WW', 'WWW..W.', '.WWWW..'],
+    cores: { W: '#F4D9B0', R: '#F4628A', B: '#6FA8F5', Y: '#F8D94A', G: '#7BD389' },
+    contorno: '#7A5A3A',
+  },
+  nota: {
+    grade: ['WWWWP.', 'WKKKWW', 'WWWWWW', 'WKKKKW', 'WWWWWW', 'WKKWWW', 'WWWWWW'],
+    cores: { W: '#FFFFFF', K: '#B9B4C8', P: '#F7A9C8' },
+    contorno: '#6B6577',
+  },
+  boleto: {
+    grade: ['WWWWWWW', 'WKKKKKW', 'WWWWWWW', 'WKKKWWW', 'WWWWWWG', 'WGWWWGW', 'WWGWGWW', 'WWWGWWW'],
+    cores: { W: '#FFFFFF', K: '#2E2A33', G: '#7BD389' },
+    contorno: '#6B6577',
+  },
+  carrinho: {
+    grade: ['KK......', '.KKKKKKK', '.KRYRGRK', '.KRRRRRK', '..KRRRK.', '..KKKKK.', '..O...O.'],
+    cores: { K: '#6B6577', R: '#F7A9C8', Y: '#F8D94A', G: '#7BD389', O: '#2E2A33' },
+    contorno: '#3A3442',
+  },
+  osso: {
+    grade: ['WW.....WW', 'WWWWWWWWW', '.WWWWWWW.', 'WWWWWWWWW', 'WW.....WW'],
+    cores: { W: '#FFF8EC' },
+    contorno: '#8A7A66',
+  },
+  sacola: {
+    grade: ['..KKKK..', '..K..K..', '.BBBBBB.', '.BBBBBB.', '.BBGGBB.', '.BBGGBB.', '.BBBBBB.', '.BBBBBB.'],
+    cores: { K: '#8A5A2E', B: '#E3C08A', G: '#52B85A' },
+    contorno: '#6B4A2A',
+  },
+  balanca: {
+    grade: ['...KK...', '..K..K..', '.GGGGGG.', '.GGLGGG.', 'GGGGGGGG', 'GGGGGGGG'],
+    cores: { K: '#6B6577', G: '#AEB8C4', L: '#E6ECF2' },
+    contorno: '#3A3442',
+  },
 } satisfies Record<string, Peca>
 export type PecaId = keyof typeof PECAS
 
