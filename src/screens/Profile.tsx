@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { exportBackup, importBackup, processPhoto, readAutoBackup, runAutoBackup } from '../device'
-import { isNativeApp } from '../native'
+import { abrirSite, isNativeApp } from '../native'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
 import { BlockBtn, Coracao, Coracoes, Field, HpBar, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
-import { ComMoldura } from '../molduras'
-import { MISSOES, MOLDURAS, nomeMoldura, TITULO_INICIAL } from '../missoes'
+import { ComMoldura, EfeitoCard, PecaPixel } from '../molduras'
+import { EFEITOS, MISSOES, MOLDURAS, nomePremio, TITULO_INICIAL } from '../missoes'
 import { ABAS, ABAS_PADRAO, abasDe, ARCANOS, cartaDoNivel, MAX_ABAS, TEMAS, temaDe, XP, XP_PER_LEVEL } from '../data'
 import type { View } from '../types'
 
@@ -75,6 +75,16 @@ export function ProfileScreen() {
         <BlockBtn tone="neon" className="w-full" disabled={busy} onClick={() => photoInput.current?.click()}>
           {busy ? '[ processando... ]' : p.photo ? '[ trocar foto ]' : '[ subir foto ]'}
         </BlockBtn>
+        <div className="w-full moldura bg-claro p-3 text-xs leading-relaxed">
+          <p className="font-bold">quer um bonequinho no lugar da foto?</p>
+          <p className="mt-1">
+            monte no <b>picrew</b> (um site de criar avatar), toque no botão de baixar a imagem e volte aqui em <b>[ subir foto ]</b>. cada
+            criador do picrew diz se pode usar como ícone: confira na página do criador.
+          </p>
+          <BlockBtn size="sm" className="mt-2" onClick={() => abrirSite('https://picrew.me/pt/')}>
+            [ abrir o picrew ]
+          </BlockBtn>
+        </div>
         {p.photo && (
           <>
             <div className="w-full">
@@ -676,13 +686,13 @@ function CloudCard() {
 function EnfeitesCard() {
   const app = useApp()
   const p = app.profile
-  const { titulos, molduras } = app.missoes
-  const { tituloAtual, molduraAtual } = app
+  const { titulos, molduras, efeitos } = app.missoes
+  const { tituloAtual, molduraAtual, efeitoAtual } = app
   const todosTitulos = [TITULO_INICIAL, ...MISSOES.flatMap((m) => m.premios.filter((x) => x.tipo === 'titulo').map((x) => x.id))]
   return (
     <PixelCard
-      title="título e moldura"
-      help="o título aparece embaixo do seu nome na home e a moldura enfeita a sua foto. cada missão completa libera um título ou uma moldura nova. os que ainda estão trancados aparecem apagadinhos: veja em missões o que falta pra cada um."
+      title="enfeites"
+      help="o título aparece embaixo do seu nome na home, a moldura enfeita a sua foto e o efeito enfeita o card da home. cada missão completa libera um título ou uma moldura nova. os que ainda estão trancados aparecem apagadinhos: veja em missões o que falta pra cada um."
     >
       <SubTitle>título</SubTitle>
       <div className="flex flex-wrap gap-1.5">
@@ -728,6 +738,26 @@ function EnfeitesCard() {
           )
         })}
       </div>
+      <SubTitle>efeito do card</SubTitle>
+      <div className="grid grid-cols-2 gap-2">
+        {EFEITOS.map((x) => {
+          const tem = efeitos.includes(x.id)
+          const on = x.id === efeitoAtual
+          return (
+            <button
+              key={x.id}
+              type="button"
+              disabled={!tem}
+              aria-pressed={on}
+              onClick={() => app.setProfile((p) => ({ ...p, efeito: x.id }))}
+              className={`relative min-h-[52px] overflow-hidden moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : tem ? 'bg-campo active:bg-claro' : 'bg-claro text-tinta-clara'}`}
+            >
+              {tem && <EfeitoCard efeito={x.id} />}
+              <span className="relative z-40">{tem ? x.nome : `${x.nome} (trancado)`}</span>
+            </button>
+          )
+        })}
+      </div>
     </PixelCard>
   )
 }
@@ -748,6 +778,17 @@ function MissoesCard() {
       }
       help="as missões contam tudo o que você já fez no meaow (tarefas, hábitos, diário, notas, finanças, despensa e pets), desde o começo. completou, ganhou: o título ou a moldura já ficam liberados aqui em cima."
     >
+      <p className="mb-1 text-xs font-bold">emblemas</p>
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        {MISSOES.map((m) => {
+          const tem = completas.has(m.id)
+          return (
+            <span key={m.id} title={m.nome} className={`flex h-8 w-8 items-center justify-center moldura ${tem ? 'bg-campo' : 'bg-claro opacity-35 grayscale'}`}>
+              <PecaPixel id={m.emblema} className="h-5 w-5" />
+            </span>
+          )
+        })}
+      </div>
       <div className="space-y-3">
         {lista.length === 0 && <p className="text-sm text-tinta-suave">// todas completas! você é lenda ★</p>}
         {lista.map((m) => {
@@ -755,9 +796,10 @@ function MissoesCard() {
           const v = Math.min(m.conta(contagem), m.meta)
           return (
             <div key={m.id} className={feito ? 'opacity-70' : ''}>
-              <div className="flex items-baseline justify-between gap-2">
-                <b className="min-w-0 truncate text-sm">
-                  {feito ? '[x]' : '[ ]'} {m.nome}
+              <div className="flex items-center justify-between gap-2">
+                <b className="flex min-w-0 items-center gap-1.5 truncate text-sm">
+                  <PecaPixel id={m.emblema} className={`h-4 w-4 shrink-0 ${feito ? '' : 'opacity-40 grayscale'}`} />
+                  {m.nome}
                 </b>
                 <span className="shrink-0 text-xs font-bold tabular-nums">
                   {v}/{m.meta}
@@ -772,7 +814,7 @@ function MissoesCard() {
                 {m.premios.map((x, i) => (
                   <span key={x.id}>
                     {i > 0 && ' + '}
-                    <span className="bg-destaque px-1 font-bold">{x.tipo === 'titulo' ? `★ ${x.id}` : `moldura ${nomeMoldura(x.id)}`}</span>
+                    <span className="bg-destaque px-1 font-bold">{nomePremio(x)}</span>
                   </span>
                 ))}
               </p>

@@ -138,6 +138,8 @@ export interface Profile {
   titulo?: string
   /** moldura da foto (ganha nas missões) */
   moldura?: string
+  /** efeito do card do perfil na home (ganho nas missões) */
+  efeito?: string
   /** missões que já foram avisadas (pra avisar só as novas) */
   missoesVistas?: string[]
 }
