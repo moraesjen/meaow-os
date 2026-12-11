@@ -4,11 +4,12 @@ import { abrirSite, isNativeApp } from '../native'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
-import { BlockBtn, Coracao, Coracoes, Field, HpBar, Icone, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn, WithHelp } from '../ui'
+import { BlockBtn, Coracao, Coracoes, Field, HpBar, Icone, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
 import type { AreaDados } from '../store'
-import { ComMoldura, EfeitoCard, PecaPixel } from '../molduras'
-import { EFEITOS, MISSOES, MOLDURAS, nomePremio, TITULO_INICIAL, type Missao } from '../missoes'
+import { ComMoldura, EfeitoCard } from '../molduras'
+import { CATEGORIAS, categoriaDe, EFEITOS, MISSOES, MOLDURAS, NIVEIS, nomeNivel, nomePremio, origemTitulo, type CategoriaId, type Missao } from '../missoes'
+import { Emblema } from '../emblemas'
 import { ABAS, ABAS_PADRAO, abasDe, ARCANOS, cartaDoNivel, MAX_ABAS, TEMAS, temaDe, XP, XP_PER_LEVEL } from '../data'
 import type { View } from '../types'
 
@@ -733,7 +734,9 @@ function EnfeitesCard() {
   const p = app.profile
   const { titulos, molduras, efeitos } = app.missoes
   const { tituloAtual, molduraAtual, efeitoAtual } = app
-  const todosTitulos = [TITULO_INICIAL, ...MISSOES.flatMap((m) => m.premios.filter((x) => x.tipo === 'titulo').map((x) => x.id))]
+  // os trancados: os títulos das missões que valem pra você (telas ligadas) que ainda não ganhou
+  const trancados = app.missoes.lista.flatMap((m) => m.premios.filter((x) => x.tipo === 'titulo' && !titulos.includes(x.id)).map((x) => x.id))
+  const [verTrancados, setVerTrancados] = useState(false)
   /** tocar num trancado espia ele: mostra como fica e qual missão libera (sem equipar) */
   const [espia, setEspia] = useState<Espia | null>(null)
   const alternarEspia = (e: Espia) => setEspia((cur) => (cur && cur.tipo === e.tipo && cur.id === e.id ? null : e))
@@ -741,26 +744,47 @@ function EnfeitesCard() {
   return (
     <PixelCard
       title="enfeites"
-      help="o título aparece embaixo do seu nome na home, a moldura enfeita a sua foto e o efeito enfeita o card da home. cada missão completa libera um título ou uma moldura nova. os trancados aparecem apagadinhos: toque num deles pra espiar como fica e qual missão libera."
+      help="o título aparece embaixo do seu nome na home, a moldura enfeita a sua foto e o efeito enfeita o card da home. cada missão completa dá um título (e as marcantes, moldura ou efeito). embaixo dos títulos aparece o que o seu título significa. os trancados aparecem apagadinhos: toque num deles pra espiar e ver qual missão libera."
     >
       <SubTitle>título</SubTitle>
       <div className="flex flex-wrap gap-1.5">
-        {todosTitulos.map((t) => {
-          const tem = titulos.includes(t)
+        {titulos.map((t) => {
           const on = t === tituloAtual
           return (
             <button
               key={t}
               type="button"
               aria-pressed={on}
-              onClick={() => (tem ? app.setProfile((x) => ({ ...x, titulo: t })) : alternarEspia({ tipo: 'titulo', id: t }))}
-              className={`px-2 py-1 text-xs font-bold ${on ? 'cantos bg-forte text-white' : tem ? 'moldura bg-campo active:bg-claro' : 'moldura bg-claro text-tinta-clara'}`}
+              onClick={() => app.setProfile((x) => ({ ...x, titulo: t }))}
+              className={`px-2 py-1 text-xs font-bold ${on ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-claro'}`}
             >
-              {tem ? `★ ${t}` : '[ trancado ]'}
+              ★ {t}
             </button>
           )
         })}
       </div>
+      <SignificadoTitulo t={tituloAtual} />
+      {trancados.length > 0 && (
+        <>
+          <TxtBtn className="mt-1" onClick={() => setVerTrancados((v) => !v)}>
+            {verTrancados ? 'esconder os trancados' : `ver os ${trancados.length} títulos trancados`}
+          </TxtBtn>
+          {verTrancados && (
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              {trancados.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => alternarEspia({ tipo: 'titulo', id: t })}
+                  className="moldura bg-claro px-2 py-1 text-xs font-bold text-tinta-clara"
+                >
+                  ★ ???
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
       {painel('titulo')}
       <SubTitle>moldura</SubTitle>
       <div className="grid grid-cols-3 gap-x-2 gap-y-3 pt-3">
@@ -814,6 +838,33 @@ function EnfeitesCard() {
   )
 }
 
+/** o que o título quer dizer: de qual missão ele veio (categoria, nível e o que foi feito) */
+function SignificadoTitulo({ t }: { t: string }) {
+  const m = origemTitulo(t)
+  return (
+    <div className="mt-2 flex items-start gap-2.5 moldura afundado bg-claro p-2 text-xs">
+      {m && <Emblema m={m} />}
+      <p className="min-w-0 flex-1 leading-snug">
+        <b>★ {t}</b>
+        <br />
+        {m ? (
+          <>
+            <span className="font-bold">
+              {categoriaDe(m.categoria).nome} · {nomeNivel(m)}
+            </span>
+            <span className="text-tinta-suave">
+              {' '}
+              · veio da missão <b>{m.nome}</b>: {m.desc}.
+            </span>
+          </>
+        ) : (
+          <span className="text-tinta-suave">o título de quem acabou de chegar no meaow. complete missões pra ganhar outros.</span>
+        )}
+      </p>
+    </div>
+  )
+}
+
 type Espia = { tipo: 'titulo' | 'moldura' | 'efeito'; id: string }
 
 /** a prévia de um enfeite trancado: ele grandão + a missão que libera e quanto falta */
@@ -857,7 +908,7 @@ function EspiaPainel({ espia, onClose }: { espia: Espia; onClose: () => void }) 
   )
 }
 
-/** o que é um emblema: a missão, quanto falta e (se já ganhou) pôr ou tirar da home */
+/** o que é um emblema: a missão (categoria e nível), quanto falta, o que dá e (se já ganhou) pôr ou tirar da home */
 function EmblemaInfo({ id, onClose }: { id: string; onClose: () => void }) {
   const app = useApp()
   const m = app.missoes.lista.find((x) => x.id === id) ?? MISSOES.find((x) => x.id === id)
@@ -874,11 +925,12 @@ function EmblemaInfo({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <div className="moldura afundado bg-claro p-3 text-xs">
       <div className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center moldura bg-campo">
-          <PecaPixel id={m.emblema} className={`h-8 w-8 ${tem ? '' : 'opacity-35 grayscale'}`} />
-        </span>
+        <Emblema m={m} tem={tem} tam="lg" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold">{m.nome}</p>
+          <p className="text-[11px] font-bold" style={{ color: `color-mix(in oklab, ${NIVEIS[m.nivel].cor} 55%, var(--color-tinta))` }}>
+            {categoriaDe(m.categoria).nome} · {nomeNivel(m)}
+          </p>
           <p className="text-tinta-suave">{m.desc}</p>
         </div>
       </div>
@@ -889,6 +941,15 @@ function EmblemaInfo({ id, onClose }: { id: string; onClose: () => void }) {
         </b>
         {app.missoes.completas.has(m.id) && <Tag tone="neon">completa</Tag>}
       </div>
+      <p className="mt-1.5 text-[11px]">
+        dá:{' '}
+        {m.premios.map((x, i) => (
+          <span key={x.id}>
+            {i > 0 && ' + '}
+            <span className="bg-destaque px-1 font-bold">{nomePremio(x)}</span>
+          </span>
+        ))}
+      </p>
       <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
         {tem ? (
           <TxtBtn active={naHome} disabled={cheio} onClick={alternar}>
@@ -903,13 +964,49 @@ function EmblemaInfo({ id, onClose }: { id: string; onClose: () => void }) {
   )
 }
 
-/** a lista de missões, com quanto falta e o que cada uma dá */
+/** uma missão na lista: emblema, nome, nível, quanto falta e o prêmio. tocar abre o emblema */
+function LinhaMissao({ m, onAbrir }: { m: Missao; onAbrir: () => void }) {
+  const app = useApp()
+  const feito = app.missoes.completas.has(m.id)
+  const v = Math.min(m.conta(app.missoes.contagem), m.meta)
+  return (
+    <button type="button" onClick={onAbrir} className={`flex w-full items-start gap-2.5 py-1.5 text-left active:bg-claro ${feito ? 'opacity-70' : ''}`}>
+      <Emblema m={m} tem={feito} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center justify-between gap-2">
+          <b className="truncate text-sm">{m.nome}</b>
+          <span className="shrink-0 text-xs font-bold tabular-nums">
+            {v}/{m.meta}
+          </span>
+        </span>
+        <span className="block text-xs text-tinta-suave">
+          <b style={{ color: `color-mix(in oklab, ${NIVEIS[m.nivel].cor} 55%, var(--color-tinta))` }}>{nomeNivel(m)}</b> · {m.desc}
+        </span>
+        <span className="mt-1 block">
+          <HpBar value={v} max={m.meta} />
+        </span>
+        <span className="mt-0.5 block text-[11px]">
+          dá:{' '}
+          {m.premios.map((x, i) => (
+            <span key={x.id}>
+              {i > 0 && ' + '}
+              <span className="bg-destaque px-1 font-bold">{nomePremio(x)}</span>
+            </span>
+          ))}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+/** as missões por categoria: os emblemas da categoria (do bronze ao diamante) e a próxima missão de cada trilha */
 function MissoesCard() {
   const app = useApp()
-  const { contagem, completas, lista: todas } = app.missoes
-  const [verFeitas, setVerFeitas] = useState(false)
+  const { completas, lista: todas } = app.missoes
+  const [aberta, setAberta] = useState<CategoriaId | null>(null)
   const [emblema, setEmblema] = useState<string | null>(null)
-  const lista = todas.filter((m) => verFeitas || !completas.has(m.id))
+  const lenda = todas.find((m) => m.nivel === 0)
+  const cats = CATEGORIAS.filter((c) => todas.some((m) => m.categoria === c.id && m.nivel !== 0))
   return (
     <PixelCard
       title="missões"
@@ -918,69 +1015,72 @@ function MissoesCard() {
           {completas.size}/{todas.length}
         </b>
       }
-      help="você ganha coisas usando o meaow: cada tela tem as suas missões (usar pela primeira vez e um pouquinho mais). contam tudo o que você já fez, desde o começo. completou, ganhou: o emblema, o título, a moldura ou o efeito já ficam liberados aqui em cima. pets e erva só entram se estiverem ligados nos extras."
+      help="você ganha coisas usando o meaow. cada tela tem as suas missões, em trilhas que vão ficando mais difíceis: bronze, prata, ouro e diamante. cada missão completa dá um emblema (o ícone da tela com a cor do nível; o enfeitinho no canto diz a trilha) e um título, e as marcantes dão moldura ou efeito. contam tudo o que você já fez, desde o começo. pets e erva só entram se estiverem ligados nos extras."
     >
-      <WithHelp help="cada missão completa dá um emblema. toque num emblema pra ver de qual missão ele é. os ganhos podem ir pra home, embaixo do seu nome (até 6).">
-        <p className="text-xs font-bold">emblemas</p>
-      </WithHelp>
-      <div className="mb-2 mt-1.5 flex flex-wrap gap-1.5">
-        {todas.map((m) => {
-          const tem = app.emblemasLiberados.includes(m.id)
-          const naHome = app.emblemasHome.includes(m.id)
-          const aberto = emblema === m.id
+      <p className="mb-2 text-[11px] text-tinta-suave">toque num emblema pra ver o que ele é e pra pôr ele na home (até 6).</p>
+      <div className="space-y-1">
+        {cats.map((c) => {
+          const ms = todas.filter((m) => m.categoria === c.id && m.nivel !== 0)
+          const feitas = ms.filter((m) => completas.has(m.id)).length
+          const on = aberta === c.id
+          // a próxima de cada trilha (a primeira não completa)
+          const proximas = [...new Set(ms.map((m) => m.trilha))]
+            .map((tr) => ms.find((m) => m.trilha === tr && !completas.has(m.id)))
+            .filter((m): m is Missao => !!m)
           return (
-            <button
-              key={m.id}
-              type="button"
-              aria-pressed={aberto}
-              aria-label={`emblema: ${m.nome}`}
-              onClick={() => setEmblema(aberto ? null : m.id)}
-              className={`relative flex h-9 w-9 items-center justify-center moldura ${tem ? 'bg-campo' : 'bg-claro'} ${aberto ? 'shadow-[0_0_0_3px_var(--color-barra)]' : ''}`}
-            >
-              <PecaPixel id={m.emblema} className={`h-5 w-5 ${tem ? '' : 'opacity-35 grayscale'}`} />
-              {naHome && <span className="absolute -right-1 -top-1.5 bg-forte px-0.5 text-[9px] font-bold leading-tight text-white">★</span>}
-            </button>
-          )
-        })}
-      </div>
-      {emblema && <EmblemaInfo id={emblema} onClose={() => setEmblema(null)} />}
-      <div className="mb-4" />
-      <div className="space-y-3">
-        {lista.length === 0 && <p className="text-sm text-tinta-suave">// todas completas! você é lenda ★</p>}
-        {lista.map((m) => {
-          const feito = completas.has(m.id)
-          const v = Math.min(m.conta(contagem), m.meta)
-          return (
-            <div key={m.id} className={feito ? 'opacity-70' : ''}>
-              <div className="flex items-center justify-between gap-2">
-                <b className="flex min-w-0 items-center gap-1.5 truncate text-sm">
-                  <PecaPixel id={m.emblema} className={`h-4 w-4 shrink-0 ${feito ? '' : 'opacity-40 grayscale'}`} />
-                  {m.nome}
-                </b>
-                <span className="shrink-0 text-xs font-bold tabular-nums">
-                  {v}/{m.meta}
+            <div key={c.id} className="border-b border-dashed border-linha/50 pb-2 last:border-b-0">
+              <button type="button" aria-expanded={on} onClick={() => setAberta(on ? null : c.id)} className="flex min-h-[44px] w-full items-center gap-2 text-left">
+                <Icone id={c.icone} className="h-7 w-7" />
+                <b className="flex-1 text-sm">{c.nome}</b>
+                <span className="text-xs font-bold tabular-nums">
+                  {feitas}/{ms.length}
                 </span>
+                <span className="w-6 text-center text-xs font-bold">{on ? '[-]' : '[+]'}</span>
+              </button>
+              <div className="flex flex-wrap gap-1.5">
+                {ms.map((m) => {
+                  const tem = app.emblemasLiberados.includes(m.id)
+                  const naHome = app.emblemasHome.includes(m.id)
+                  const sel = emblema === m.id
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      aria-pressed={sel}
+                      aria-label={`emblema: ${m.nome} (${nomeNivel(m)})`}
+                      onClick={() => setEmblema(sel ? null : m.id)}
+                      className={`relative ${sel ? 'outline outline-2 outline-offset-2 outline-[var(--color-barra)]' : ''}`}
+                    >
+                      <Emblema m={m} tem={tem} />
+                      {naHome && <span className="absolute -left-1 -top-1.5 bg-forte px-0.5 text-[9px] font-bold leading-tight text-white">★</span>}
+                    </button>
+                  )
+                })}
               </div>
-              <p className="text-xs text-tinta-suave">{m.desc}</p>
-              <div className="mt-1 flex items-center gap-2">
-                <HpBar value={v} max={m.meta} />
-              </div>
-              <p className="mt-0.5 text-[11px]">
-                prêmio:{' '}
-                {m.premios.map((x, i) => (
-                  <span key={x.id}>
-                    {i > 0 && ' + '}
-                    <span className="bg-destaque px-1 font-bold">{nomePremio(x)}</span>
-                  </span>
-                ))}
-              </p>
+              {emblema && ms.some((m) => m.id === emblema) && (
+                <div className="mt-2">
+                  <EmblemaInfo id={emblema} onClose={() => setEmblema(null)} />
+                </div>
+              )}
+              {on && (
+                <div className="mt-2 space-y-1">
+                  {proximas.length > 0 && <p className="text-[11px] font-bold">próximas:</p>}
+                  {proximas.map((m) => (
+                    <LinhaMissao key={m.id} m={m} onAbrir={() => setEmblema(m.id)} />
+                  ))}
+                  {proximas.length === 0 && <p className="text-xs text-tinta-suave">// categoria completa ★</p>}
+                </div>
+              )}
             </div>
           )
         })}
       </div>
-      <TxtBtn className="mt-3" onClick={() => setVerFeitas((v) => !v)}>
-        {verFeitas ? 'esconder as completas' : `ver as completas (${completas.size})`}
-      </TxtBtn>
+      {lenda && (
+        <div className="mt-3 moldura bg-claro p-2">
+          <LinhaMissao m={lenda} onAbrir={() => setEmblema(emblema === lenda.id ? null : lenda.id)} />
+          {emblema === lenda.id && <EmblemaInfo id={lenda.id} onClose={() => setEmblema(null)} />}
+        </div>
+      )}
     </PixelCard>
   )
 }
