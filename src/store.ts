@@ -726,6 +726,8 @@ export function useAppStore() {
     setPets,
     erva,
     setErva,
+    /** ~/erva ligada em ~/perfil (desligada, some de tudo, mas os dados ficam guardados) */
+    ervaLigada: !!settings.erva,
     settings,
     setSettings,
     // derivados

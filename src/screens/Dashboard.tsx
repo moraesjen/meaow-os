@@ -116,6 +116,7 @@ function WeekMini() {
 
 export function Dashboard() {
   const app = useApp()
+  const atalhos = ATALHOS.filter((a) => app.ervaLigada || a.v !== 'erva')
   const weekend = app.period === 'fds'
   const date = app.now.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })
   const total = app.todayItems.length
@@ -173,7 +174,7 @@ export function Dashboard() {
             <p className="text-xs font-bold">qual o humor agora?</p>
           </WithHelp>
           <div className="mt-3 flex justify-around">
-            {(app.erva.becks.some((b) => b.date === app.today) ? [...MOODS, HUMOR_SECRETO] : MOODS).map((m) => (
+            {(app.ervaLigada && app.erva.becks.some((b) => b.date === app.today) ? [...MOODS, HUMOR_SECRETO] : MOODS).map((m) => (
               <Emoticon key={m.id} id={m.id} label={m.label} onClick={() => app.startLog(m.id)} />
             ))}
           </div>
@@ -191,7 +192,7 @@ export function Dashboard() {
           </span>
         </p>
         <nav aria-label="todas as telas" className="grid grid-cols-3 gap-y-1 px-2 py-2">
-          {ATALHOS.map((a) => (
+          {atalhos.map((a) => (
             <button
               key={a.v}
               type="button"
@@ -205,7 +206,7 @@ export function Dashboard() {
             </button>
           ))}
         </nav>
-        <p className="border-t-2 border-linha px-3 py-1 text-[11px] text-tinta-suave">{ATALHOS.length} objetos</p>
+        <p className="border-t-2 border-linha px-3 py-1 text-[11px] text-tinta-suave">{atalhos.length} objetos</p>
       </PixelCard>
 
       {/* HOJE: rotina fixa do dia + tarefas */}
