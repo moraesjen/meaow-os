@@ -278,6 +278,22 @@ export function encaixarInicio(f: FinanceState): FinanceState {
 }
 
 /**
+ * "quanto tinha antes do mês começar": funciona também pra quem recomeçou numa versão antiga do app
+ * (sem `saldoInicio`): aí o que tem data de antes de hoje conta como "já estava no saldo" e hoje vira o dia da volta.
+ */
+export function informarAntes(f: FinanceState, antes: number, today: string): FinanceState {
+  if (f.inicio && f.saldoInicio != null) return encaixarInicio({ ...f, antesDoApp: round2(antes) })
+  const saldoInicio = round2(sum(f.entries.filter((e) => e.date < today).map(signedValue)))
+  return encaixarInicio({ ...f, inicio: today, saldoInicio, antesDoApp: round2(antes) })
+}
+
+/** dá pra perguntar "quanto tinha antes": voltou pro app no meio deste mês (com saldo inicial lançado nele) */
+export function voltouNoMeio(f: FinanceState, start: string, end: string, today: string) {
+  if (f.saldoInicio != null && f.inicio) return f.inicio > start && f.inicio < end
+  return today >= start && today < end && f.entries.some((e) => isInitial(e) && e.date >= start && e.date < end)
+}
+
+/**
  * lembrou de onde veio um ajuste pra mais (todo ou parte): o salário, um pix, alguém te pagando...
  * o valor sai do ajuste e vira a entrada certa, no mesmo dia. o saldo não muda.
  */
