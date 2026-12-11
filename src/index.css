@@ -170,8 +170,49 @@
   --color-ic-traco: #0B0A0E; --color-ic-escuro: #4E4A55; --color-ic-sombra: #8E8996; --color-ic-meio: #BDB8C4; --color-ic-corpo: #E8E4EC; --color-ic-bochecha: #E58F9A; --color-ic-pastel: #EBC3BA; --color-ic-destaque: #C76A57;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%237B0205' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
+/* paletas novas (as 6 mandadas depois): oliva, orquídea, hortelã, carmesim, e os escuros pink e laranja */
+[data-tema="matcha"] {
+  --color-fundo: #FBE3E6; --color-janela: #FBFBF4; --color-campo: #FFFFFF; --color-faixa: #C9D2AE; --color-linha: #9FAA7E; --color-sombra: #DCE2C8; --color-claro: #F3F3E9;
+  --color-forte: #626749; --color-destaque: #FBD1D5; --color-barra: #EA6F9E;
+  --color-tinta: #3D4130; --color-tinta-suave: #6A6F55; --color-tinta-clara: #B3B79E;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%239FAA7E' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="orquidea"] {
+  --color-fundo: #E4E8DC; --color-janela: #FAFBF7; --color-campo: #FFFFFF; --color-faixa: #D6C9DA; --color-linha: #B39FBA; --color-sombra: #CCCBC7; --color-claro: #EEF1EA;
+  --color-forte: #7D4F8F; --color-destaque: #C9CFB4; --color-barra: #A577B5;
+  --color-tinta: #3A2D41; --color-tinta-suave: #6B5C70; --color-tinta-clara: #B5ABB8;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23B39FBA' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="hortela"] {
+  --color-fundo: #D1EACD; --color-janela: #F4FBF2; --color-campo: #FFFFFF; --color-faixa: #A5C4B4; --color-linha: #7E9E8D; --color-sombra: #B5D3BF; --color-claro: #E6F3E3;
+  --color-forte: #7C5687; --color-destaque: #D9C6DE; --color-barra: #646E65;
+  --color-tinta: #382D27; --color-tinta-suave: #5E5650; --color-tinta-clara: #9FB0A3;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%237E9E8D' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="marinheiro"] {
+  --color-fundo: #F4E9E1; --color-janela: #FFFDF4; --color-campo: #FFFFFF; --color-faixa: #E8B9B5; --color-linha: #C97875; --color-sombra: #E7CFC5; --color-claro: #E3EFF3;
+  --color-forte: #9B1F39; --color-destaque: #BCD9E5; --color-barra: #2D7895;
+  --color-tinta: #011343; --color-tinta-suave: #3E4C72; --color-tinta-clara: #A6AEC4;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23C97875' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="chiclete"] {
+  --color-fundo: #010103; --color-janela: #120D12; --color-campo: #1C141B; --color-faixa: #3D1528; --color-linha: #6E2447; --color-sombra: #000000; --color-claro: #1F1520;
+  --color-forte: #CF3C72; --color-destaque: #5A1D3A; --color-barra: #FA91B2;
+  --color-tinta: #FFD9E6; --color-tinta-suave: #C4BECA; --color-tinta-clara: #7D6A75;
+  --color-salmao: #7A2440; --color-perigo: #FF5C8A; color-scheme: dark;
+  --color-ic-traco: #0B0A0E; --color-ic-escuro: #4E4A55; --color-ic-sombra: #8E8996; --color-ic-meio: #BDB8C4; --color-ic-corpo: #E8E4EC; --color-ic-bochecha: #E58F9A; --color-ic-pastel: #FFD9E6; --color-ic-destaque: #CF3C72;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%236E2447' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="crepusculo"] {
+  --color-fundo: #0D0C12; --color-janela: #0E1A28; --color-campo: #132233; --color-faixa: #203C47; --color-linha: #2F5866; --color-sombra: #000000; --color-claro: #142636;
+  --color-forte: #C4471B; --color-destaque: #5A2A16; --color-barra: #FFB054;
+  --color-tinta: #FCEBDD; --color-tinta-suave: #B9C4CC; --color-tinta-clara: #5D6E78;
+  --color-salmao: #7A3418; --color-perigo: #FF7A5C; color-scheme: dark;
+  --color-ic-traco: #0B0A0E; --color-ic-escuro: #4E4A55; --color-ic-sombra: #8E8996; --color-ic-meio: #BDB8C4; --color-ic-corpo: #E8E4EC; --color-ic-bochecha: #E58F9A; --color-ic-pastel: #FFD3B0; --color-ic-destaque: #FD6D3B;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%232F5866' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
 /* temas escuros: o papel das notas continua papel (claro, com letra escura), como uma folha em cima da mesa */
-:is([data-tema="preto"], [data-tema="noite"], [data-tema="brasa"]) .papel {
+:is([data-tema="preto"], [data-tema="noite"], [data-tema="brasa"], [data-tema="chiclete"], [data-tema="crepusculo"]) .papel {
   --color-tinta: #2E2A33; --color-tinta-suave: #5E5866; --color-tinta-clara: #A39FAB;
   --color-campo: #FFFFFF; --color-claro: #F4F1F6; --color-linha: #CFC9D6; --color-sombra: #E4E0EA;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23CFC9D6' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
@@ -212,45 +253,6 @@ body {
 
 /* pixel art sem borrão */
 .pixelated { image-rendering: crisp-edges; image-rendering: pixelated; }
-
-/* humores (Emoticon em src/ui.tsx): carinhas em vetor pintadas com as cores do tema.
-   cada humor puxa um papel da paleta: alegria = pastel, raiva = cor forte, tristeza = destaque, calma = barra,
-   tédio = pastel apagado. pele clarinha, borda um tom mais escuro e traço na tinta do tema, um pouco suavizado */
-.humor {
-  --h-pele: color-mix(in oklab, var(--color-ic-pastel) 68%, white);
-  --h-borda: color-mix(in oklab, var(--color-ic-pastel) 84%, var(--color-ic-traco));
-  --h-traco: color-mix(in oklab, var(--color-ic-traco) 80%, var(--color-ic-pastel));
-}
-.humor-raiva {
-  --h-pele: color-mix(in oklab, var(--color-ic-cor) 30%, white);
-  --h-borda: color-mix(in oklab, var(--color-ic-cor) 66%, white);
-}
-.humor-triste {
-  --h-pele: color-mix(in oklab, var(--color-ic-destaque) 58%, white);
-  --h-borda: color-mix(in oklab, var(--color-ic-destaque) 86%, var(--color-ic-traco));
-}
-.humor-calma {
-  --h-pele: color-mix(in oklab, var(--color-ic-clara) 26%, white);
-  --h-borda: color-mix(in oklab, var(--color-ic-clara) 56%, white);
-}
-.humor-entediada {
-  --h-pele: color-mix(in oklab, var(--color-ic-pastel) 32%, #E3E0E6);
-  --h-borda: color-mix(in oklab, var(--color-ic-pastel) 30%, #ABA6B0);
-}
-.humor .h-pele { fill: var(--h-pele); }
-.humor .h-borda { fill: none; stroke: var(--h-borda); stroke-width: 1.3; }
-.humor .h-traco { fill: none; stroke: var(--h-traco); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.humor .h-grosso { stroke-width: 2.2; }
-.humor .h-fino { stroke-width: 1.6; }
-.humor .h-cheio { fill: var(--h-traco); }
-.humor .h-lingua { fill: var(--color-ic-bochecha); }
-.humor .h-blush { stop-color: var(--color-ic-bochecha); }
-.humor .h-veia { fill: none; stroke: var(--color-ic-cor); stroke-width: 1.5; stroke-linecap: round; }
-.humor .h-lagrima {
-  fill: color-mix(in oklab, var(--color-ic-destaque) 25%, white);
-  stroke: color-mix(in oklab, var(--color-ic-destaque) 60%, var(--color-ic-traco));
-  stroke-width: 0.9;
-}
 
 /* app de celular: rolagem sem barra visível */
 .no-scrollbar { scrollbar-width: none; }

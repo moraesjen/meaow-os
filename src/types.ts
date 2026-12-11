@@ -104,7 +104,9 @@ export interface DiaryEntry {
   tags: string[] // tags orgânicas (--tag cozinhar)
 }
 
-export type NoteTheme = 'padrao' | 'encadernado' | 'ursinhos' | 'floral' | 'menta' | 'lavanda' | 'pessego'
+export type NoteTheme =
+  | 'padrao' | 'encadernado' | 'ursinhos' | 'floral' | 'menta' | 'lavanda' | 'pessego'
+  | 'pintura' | 'notepad' | 'postit' | 'quadriculado' | 'recorte' | 'ondinha' | 'mural' | 'pudim' | 'hamster'
 
 /** adesivo solto na nota (PNG com fundo transparente ou adesivo pronto do app) */
 export interface Sticker {
@@ -265,7 +267,8 @@ export interface Meta {
 /** temas de cor do app; o padrão é o rosa (os nomes antigos viram um destes em temaDe, no data.ts) */
 export type TemaId =
   | 'rosa' | 'algodao' | 'amora' | 'framboesa' | 'cereja' | 'figo' | 'uva' | 'hortensia' | 'mirtilo' | 'morango' | 'outono' | 'chocolate'
-  | 'preto' | 'noite' | 'brasa' // escuros
+  | 'matcha' | 'orquidea' | 'hortela' | 'marinheiro'
+  | 'preto' | 'noite' | 'brasa' | 'chiclete' | 'crepusculo' // escuros
 
 export interface Settings {
   /** modo teste: desliga a trava de 1 marcação por dia nos hábitos */

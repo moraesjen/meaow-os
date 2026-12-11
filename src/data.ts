@@ -60,18 +60,24 @@ export const TEMAS: { id: TemaId; label: string; cor: string; fundo: string; esc
   { id: 'rosa', label: 'rosa', cor: '#ca217c', fundo: '#FFE4F5' },
   { id: 'framboesa', label: 'vinho', cor: '#7e2a53', fundo: '#F2DCEF' },
   { id: 'amora', label: 'púrpura', cor: '#872d72', fundo: '#F8DCE6' },
+  { id: 'orquidea', label: 'orquídea', cor: '#a577b5', fundo: '#E4E8DC' },
+  { id: 'hortela', label: 'hortelã', cor: '#7c5687', fundo: '#D1EACD' },
   { id: 'uva', label: 'violeta', cor: '#7546e8', fundo: '#EBE4FD' },
   { id: 'hortensia', label: 'marinho', cor: '#2f3a6e', fundo: '#E3E9F8' },
   { id: 'mirtilo', label: 'azul', cor: '#1747bb', fundo: '#E2E5FB' },
   { id: 'algodao', label: 'azul-aço', cor: '#477698', fundo: '#FBE3E9' },
   { id: 'morango', label: 'vermelho', cor: '#a30002', fundo: '#FFF8D6' },
   { id: 'cereja', label: 'bordô', cor: '#781727', fundo: '#F6E4DA' },
+  { id: 'marinheiro', label: 'carmesim', cor: '#9b1f39', fundo: '#F4E9E1' },
   { id: 'figo', label: 'castanho', cor: '#724e4d', fundo: '#F2E3E7' },
   { id: 'chocolate', label: 'marrom', cor: '#7a3b2e', fundo: '#FCE9C4' },
   { id: 'outono', label: 'bege', cor: '#dcc8a4', fundo: '#F3EBDD' },
+  { id: 'matcha', label: 'oliva', cor: '#626749', fundo: '#FBE3E6' },
   { id: 'preto', label: 'preto', cor: '#0e0e12', fundo: '#0E0E12', escuro: true },
   { id: 'noite', label: 'azul-noite', cor: '#0f1328', fundo: '#07050C', escuro: true },
   { id: 'brasa', label: 'escarlate', cor: '#bb040b', fundo: '#0A0303', escuro: true },
+  { id: 'chiclete', label: 'pink', cor: '#cf3c72', fundo: '#010103', escuro: true },
+  { id: 'crepusculo', label: 'laranja', cor: '#fd6d3b', fundo: '#0D0C12', escuro: true },
 ]
 /** temas que existiam antes e o parecido de agora (quem tinha escolhido um deles não volta pro rosa) */
 const TEMAS_ANTIGOS: Record<string, TemaId> = { lavanda: 'uva', menta: 'morango', pessego: 'chocolate', ceu: 'mirtilo', baunilha: 'chocolate' }
@@ -103,17 +109,19 @@ export const abasDe = (escolha?: View[]) => {
   return ABAS.filter((a) => tem.has(a.v)).slice(0, MAX_ABAS)
 }
 
-/* ---------------- humores (as carinhas são desenhadas em src/ui.tsx, Emoticon, nas cores do tema) ---------------- */
+/* ---------------- humores (as carinhas são pixel art em src/ui.tsx, Emoticon, sempre amarelinhas: não mudam com o tema) ---------------- */
 
+/** os 4 humores que dá pra escolher */
 export const MOODS: { id: MoodId; label: string }[] = [
   { id: 'feliz', label: 'alegria' },
-  { id: 'raiva', label: 'raiva' },
   { id: 'triste', label: 'tristeza' },
-  { id: 'calma', label: 'calma' },
+  { id: 'raiva', label: 'raiva' },
   { id: 'entediada', label: 'tédio' },
 ]
+/** todos, com a calma (que saiu da escolha, mas continua nos logs antigos e nas contas) */
+export const TODOS_HUMORES: { id: MoodId; label: string }[] = [...MOODS, { id: 'calma', label: 'calma' }]
 // os ids ficam como estavam (o diário guarda eles); o que aparece na tela é o label
-export const moodLabel = (id: MoodId) => MOODS.find((m) => m.id === id)?.label ?? id
+export const moodLabel = (id: MoodId) => TODOS_HUMORES.find((m) => m.id === id)?.label ?? id
 
 /* ---------------- dias da semana ---------------- */
 
@@ -146,13 +154,62 @@ export const NOTE_THEMES: { id: NoteTheme; label: string }[] = [
   { id: 'floral', label: 'floral' },
   { id: 'lavanda', label: 'lavanda' },
   { id: 'pessego', label: 'pêssego' },
+  { id: 'pintura', label: 'pintura' },
+  { id: 'notepad', label: 'notepad' },
+  { id: 'postit', label: 'post-it' },
+  { id: 'quadriculado', label: 'quadriculado' },
+  { id: 'recorte', label: 'recorte' },
+  { id: 'ondinha', label: 'ondinha' },
+  { id: 'mural', label: 'mural' },
+  { id: 'pudim', label: 'pudim' },
+  { id: 'hamster', label: 'hamster' },
 ]
 
-/** adesivos pixel-art prontos (public/stickers, gerados por scripts/gen-assets.ps1); os do fim são no estilo OS antigo */
-export const STICKER_PACK = [
-  'coracao', 'estrela', 'laco', 'gatinho', 'flor', 'brilho', 'nuvem', 'morango',
-  'cartinha', 'balao', 'janela', 'cursor', 'disquete', 'pasta', 'cd', 'gameboy', 'bolo', 'ursinho',
-].map((id) => ({ id, src: `/stickers/${id}.png` }))
+/* adesivos prontos, em cartelas (public/stickers/<pasta>/<nome>.png, recortados das cartelas de referência).
+   os adesivos antigos (public/stickers/*.png) saíram da lista, mas os arquivos ficam: nota antiga que usa continua com eles.
+   pixel: desenhado em pixel art (aparece sem suavizar) */
+const cartela = (pasta: string, nomes: string[]) => nomes.map((id) => ({ id, src: `/stickers/${pasta}/${id}.png` }))
+export const STICKER_SHEETS: { id: string; label: string; pixel: boolean; items: { id: string; src: string }[] }[] = [
+  {
+    id: 'carinhas',
+    label: 'carinhas',
+    pixel: true,
+    items: cartela('carinhas', ['rindo', 'de-boa', 'legal', 'beijinho', 'afe', 'chorando', 'berrando', 'chocada', 'cartinha', 'calendario', 'bateria-100', 'bateria-80', 'bateria-50', 'bateria-20', 'bateria-1']),
+  },
+  {
+    id: 'retro',
+    label: 'retrô',
+    pixel: true,
+    items: cartela('retro', [
+      'computador', 'pc-travado', 'janela-erro', 'cursor', 'cursor-2', 'maozinha', 'disquete', 'cd', 'cd-holo', 'fone', 'ipod', 'player',
+      'camera', 'checklist', 'lupa', 'ampulheta', 'ampulheta-rosa', 'estrelinha', 'invasor', 'dino', 'balao', 'start',
+    ]),
+  },
+  {
+    id: 'arcade',
+    label: 'arcade',
+    pixel: true,
+    items: cartela('jogos', ['super-estrela', 'bloco', 'come-come', 'gato-arco-iris', 'ourico', 'espada', 'energetico', 'gato-gritando', 'foguete', 'maca', 'festa', 'disco']),
+  },
+  {
+    id: 'kawaii',
+    label: 'kawaii',
+    pixel: true,
+    items: cartela('jogos', [
+      'laco', 'asinha', 'brilho', 'my-tears', 'retrato', 'aviaozinho', 'musica', 'trevo', 'golfinho', 'golfinho-rosa', 'coqueiro', 'fita',
+      'derretido', 'estatua', 'minhoca', 'minhoca-azul', 'rosquinha',
+    ]),
+  },
+  {
+    id: 'papelaria',
+    label: 'papelaria',
+    pixel: false,
+    items: cartela('papelaria', [
+      'washi', 'alfinete', 'alfinete-rosa', 'alfinete-verde', 'prendedor-lilas', 'prendedor-amarelo', 'prendedor-florzinha', 'prendedor-azul', 'prendedor-verde', 'prendedor-poa',
+      'selo-love', 'look-for-the-good', 'just-a-girl', 'polaroid', 'bilhete', 'post-it', 'camerazinha', 'lacre', 'livro', 'botao', 'botao-flor', 'botao-lilas', 'botao-rosa',
+    ]),
+  },
+]
 
 /* ---------------- finanças ---------------- */
 
