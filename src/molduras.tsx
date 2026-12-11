@@ -1,11 +1,11 @@
-import { useId } from 'react'
 import type { ReactNode } from 'react'
 
 /* ============================================================
    molduras da foto do perfil (estilo as decorações de avatar do discord), em pixel art.
    cada enfeite é uma gradezinha de letras (cada letra uma cor); o contorno escuro é gerado sozinho em volta.
    posições em % do lado da foto: x/y do canto de cima à esquerda, w = largura. "atras" fica por trás da foto.
-   as cores são fixas (não mudam com o tema), como adesivos.
+   a foto fica sempre inteira e quadrada: a moldura é uma faixa na borda dela, e os enfeites só saem pra cima.
+   as cores puxam um pouco pro tema (harmonia).
    ============================================================ */
 
 interface Peca {
@@ -120,224 +120,121 @@ export type PecaId = keyof typeof PECAS
 
 type Lugar = [peca: PecaId, x: number, y: number, w: number, atras?: boolean, espelho?: boolean]
 
-/** onde vai cada enfeite (o lado da foto = 100) */
+/**
+ * onde vai cada enfeite (o lado da foto = 100). y negativo = sai pra cima da foto (orelhas, coroa, laço...):
+ * esse espaço é reservado em cima, então nada cobre texto. dos lados e embaixo nunca sai do quadrado.
+ */
 const LUGARES: Record<string, Lugar[]> = {
   nenhuma: [],
   orelhas: [
-    ['orelha', 2, 0, 28],
-    ['orelha', 70, 0, 28, false, true],
+    ['orelha', 4, -19, 28],
+    ['orelha', 68, -19, 28, false, true],
   ],
   estrelas: [
-    ['brilho', -11, -9, 22],
-    ['brilhinho', 88, 4, 11],
-    ['brilho', 86, 70, 18],
-    ['brilhinho', -6, 74, 10],
-    ['brilhinho', 40, -11, 9],
+    ['brilho', 0, -10, 18],
+    ['brilhinho', 84, 2, 10],
+    ['brilhinho', 86, 84, 10],
   ],
   coracoes: [
-    ['coracao', -10, -9, 24],
-    ['coracao', 87, -6, 17],
-    ['coracao', -8, 84, 16],
-    ['coracao', 84, 80, 24],
+    ['coracao', 0, -9, 18],
+    ['coracao', 84, -6, 14],
+    ['coracao', 86, 86, 12],
   ],
   flores: [
-    ['flor', -11, -11, 26],
-    ['folha', 12, -6, 10],
-    ['florAzul', 86, -8, 18],
-    ['flor', 82, 78, 24],
-    ['folha', 74, 90, 10],
-    ['florAzul', -9, 82, 16],
+    ['flor', 0, -12, 22],
+    ['folha', 20, -6, 9],
+    ['florAzul', 82, -8, 16],
   ],
   nuvem: [
-    ['nuvem', -14, 76, 50],
-    ['nuvem', 64, 82, 46],
-    ['brilhinho', 88, -4, 11],
-    ['brilhinho', -6, 6, 9],
+    ['nuvem', 28, -17, 44],
+    ['brilhinho', 86, 2, 9],
   ],
   patinhas: [
-    ['pata', 4, 80, 15],
-    ['pata', 20, 70, 12],
-    ['pata', 80, 4, 15],
-    ['pata', 66, 14, 12],
+    ['pata', 0, -10, 15],
+    ['pata', 16, -4, 12],
+    ['pata', 84, 84, 13],
   ],
   moedas: [
-    ['moeda', -10, 78, 22],
-    ['moeda', 8, 90, 18],
-    ['moeda', 84, -9, 20],
-    ['brilhinho', 78, 8, 9],
+    ['moeda', 82, -10, 18],
+    ['moeda', 68, -6, 14],
+    ['brilhinho', 2, 86, 9],
   ],
-  laco: [['laco', 26, -24, 48]],
+  laco: [['laco', 28, -22, 44]],
   coroa: [
-    ['coroa', 30, 0, 40],
-    ['brilhinho', 12, -14, 9],
-    ['brilhinho', 80, -14, 9],
+    ['coroa', 30, -26, 40],
+    ['brilhinho', 14, -10, 9],
+    ['brilhinho', 78, -10, 9],
   ],
-  gatinho: [['pataBranca', 74, 74, 22]],
-  renda: [['laco', 30, -20, 40]],
-  coracao: [['laco', 32, -10, 36]],
+  gatinho: [
+    ['orelha', 4, -19, 28],
+    ['orelha', 68, -19, 28, false, true],
+  ],
+  renda: [['laco', 34, -16, 32]],
+  coracao: [['coracao', 38, -14, 24]],
   estrela: [
-    ['estrelinha', -8, 66, 18],
-    ['estrelinha', 82, -2, 16],
-    ['brilhinho', 4, 88, 10],
+    ['estrelinha', 0, -10, 18],
+    ['estrelinha', 84, -6, 14],
   ],
-  retro: [
-    ['brilho', 72, -4, 22],
-    ['brilhinho', 4, 78, 10],
-    ['brilhinho', 16, 92, 8],
-  ],
+  retro: [['brilho', 80, -10, 18]],
   anjinho: [
-    ['asa', -22, 62, 40],
-    ['asa', 82, 62, 40, false, true],
+    ['asa', 0, -16, 26],
+    ['asa', 74, -16, 26, false, true],
   ],
   bruxinha: [
-    ['chapeu', 0, 0, 40],
-    ['estrelinha', 82, 4, 14],
+    ['chapeu', 2, -32, 40],
+    ['estrelinha', 84, -6, 14],
   ],
 }
 
-/* ---------------- molduras com formato: a foto é recortada (gatinho, nuvem, coração...) e ganha um anel de pixels ---------------- */
+/* ---------------- moldura quadrada: uma faixa de pixels na borda da foto (a foto continua inteira, quadrada) ---------------- */
 
-/** a foto vira uma grade N x N; (u, v) vai de -1 a 1, v pra baixo */
+/** a foto vira uma grade N x N; a faixa ocupa as bordas */
 const N = 36
-interface Forma {
-  dentro: (u: number, v: number) => boolean
-  /** grossura do anel em pixels da grade */
+interface Faixa {
+  /** grossura da faixa em pixels da grade (sem contar o contorno de fora) */
   anel: number
-  /** cor de cada pixel do anel (d = 1 é o colado na foto); null = vazio */
+  /** cor de cada pixel da faixa (d = 1 é o colado na foto); null = vazio (a foto aparece) */
   cor: (x: number, y: number, d: number) => string | null
   /** contorno de fora (null = sem) */
   contorno: string | null
 }
-const ang = (u: number, v: number) => Math.atan2(v, u)
-const raio = (u: number, v: number) => Math.hypot(u, v)
-const recortado = (u: number, v: number, base = 0.84, onda = 0.07, n = 12) => raio(u, v) <= base + onda * Math.cos(n * ang(u, v))
-function noTriangulo(px: number, py: number, a: [number, number], b: [number, number], c: [number, number]) {
-  const s = (p: [number, number], q: [number, number], r: [number, number]) => (p[0] - r[0]) * (q[1] - r[1]) - (q[0] - r[0]) * (p[1] - r[1])
-  const pt: [number, number] = [px, py]
-  const d1 = s(pt, a, b), d2 = s(pt, b, c), d3 = s(pt, c, a)
-  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))
-}
 
-const FORMAS: Record<string, Forma> = {
-  // gatinho: cabeça recortada com orelhas, anel preto e branco
-  gatinho: {
-    dentro: (u, v) =>
-      recortado(u, v - 0.08, 0.8, 0.035, 8) ||
-      noTriangulo(u, v, [-0.84, -0.3], [-0.28, -0.66], [-0.76, -0.98]) ||
-      noTriangulo(u, v, [0.84, -0.3], [0.28, -0.66], [0.76, -0.98]),
-    anel: 3,
-    cor: (_x, _y, d) => (d === 1 ? '#2E2A33' : '#FFFFFF'),
-    contorno: '#2E2A33',
-  },
+const FAIXAS: Record<string, Faixa> = {
+  // gatinho: preto e branco
+  gatinho: { anel: 2, cor: (_x, _y, d) => (d === 1 ? '#2E2A33' : '#FFFFFF'), contorno: '#2E2A33' },
   // nuvem rendada: rosa com bolinhas
-  renda: {
-    dentro: (u, v) => recortado(u, v, 0.8, 0.07, 14),
-    anel: 3,
-    cor: (x, y, d) => (d === 1 ? '#FFFFFF' : (x * 5 + y * 3) % 7 === 0 ? (x % 2 ? '#B8D8F5' : '#FFF3A6') : '#F7B6D2'),
-    contorno: '#D27FA6',
-  },
-  // coração listrado rosa e amarelo
-  coracao: {
-    dentro: (u, v) => {
-      const x = u * 1.22
-      const y = -v * 1.22 + 0.32
-      return (x * x + y * y - 1) ** 3 - x * x * y ** 3 <= 0
-    },
-    anel: 3,
-    cor: (x, y, d) => (d === 1 ? '#E47AA6' : (x + y) % 4 < 2 ? '#F7A9C8' : '#FFE7A1'),
-    contorno: '#B4507E',
-  },
-  // estrela fofinha com xadrez azul
-  estrela: {
-    dentro: (u, v) => raio(u, v) <= 0.95 * (0.6 + 0.4 * ((Math.cos(5 * (ang(u, v) + Math.PI / 2)) + 1) / 2) ** 1.4),
-    anel: 3,
-    cor: (x, y, d) => (d === 1 ? '#4F86C6' : (Math.floor(x / 2) + Math.floor(y / 2)) % 2 ? '#8CC2F2' : '#D4E8FC'),
-    contorno: '#3A6AA6',
-  },
-  // retícula de jornal/computador antigo em volta (vai sumindo pra fora)
-  retro: {
-    dentro: (u, v) => raio(u, v) <= 0.86,
-    anel: 6,
-    cor: (x, y, d) => (d <= 2 ? ((x + y) % 2 === 0 || d === 1 ? '#2E2A33' : null) : d <= 4 ? (x % 2 === 0 && y % 2 === 0 ? '#2E2A33' : null) : x % 3 === 0 && y % 3 === 0 ? '#2E2A33' : null),
-    contorno: null,
-  },
-  // anjinho: anel azul tracejado
-  anjinho: {
-    dentro: (u, v) => raio(u, v) <= 0.86,
-    anel: 3,
-    cor: (x, y, d) => (d === 2 ? ((x + y) % 4 < 2 ? '#9CC2E5' : '#FFFFFF') : '#9CC2E5'),
-    contorno: '#5F86B4',
-  },
-  // bruxinha: anel marrom
-  bruxinha: {
-    dentro: (u, v) => raio(u, v) <= 0.86,
-    anel: 3,
-    cor: (_x, _y, d) => (d === 1 ? '#3A2418' : '#6E4A34'),
-    contorno: '#2A1A12',
-  },
+  renda: { anel: 2, cor: (x, y, d) => (d === 1 ? '#FFFFFF' : (x * 5 + y * 3) % 7 === 0 ? (x % 2 ? '#B8D8F5' : '#FFF3A6') : '#F7B6D2'), contorno: '#D27FA6' },
+  // coração: listrado rosa e amarelo
+  coracao: { anel: 2, cor: (x, y, d) => (d === 1 ? '#E47AA6' : (x + y) % 4 < 2 ? '#F7A9C8' : '#FFE7A1'), contorno: '#B4507E' },
+  // estrela: xadrez azul
+  estrela: { anel: 2, cor: (x, y, d) => (d === 1 ? '#4F86C6' : (Math.floor(x / 2) + Math.floor(y / 2)) % 2 ? '#8CC2F2' : '#D4E8FC'), contorno: '#3A6AA6' },
+  // retícula: pontinhos de computador antigo, sumindo pra dentro
+  retro: { anel: 3, cor: (x, y, d) => (d === 3 ? '#2E2A33' : d === 2 ? ((x + y) % 2 === 0 ? '#2E2A33' : null) : x % 2 === 0 && y % 2 === 0 ? '#2E2A33' : null), contorno: null },
+  // anjinho: azul tracejado
+  anjinho: { anel: 2, cor: (x, y, d) => (d === 2 ? ((x + y) % 4 < 2 ? '#9CC2E5' : '#FFFFFF') : '#9CC2E5'), contorno: '#5F86B4' },
+  // bruxinha: marrom
+  bruxinha: { anel: 2, cor: (_x, _y, d) => (d === 1 ? '#3A2418' : '#6E4A34'), contorno: '#2A1A12' },
 }
 
-/** forma -> recorte da foto (em fração do quadrado) e o anel (svg com margem) */
-const cacheForma = new Map<string, { recorte: string; anel: [string, string][]; m: number }>()
-function desenhoForma(id: string) {
-  const pronto = cacheForma.get(id)
+const cacheFaixa = new Map<string, [string, string][]>()
+function desenhoFaixa(id: string) {
+  const pronto = cacheFaixa.get(id)
   if (pronto) return pronto
-  const f = FORMAS[id]
-  // tudo cabe no quadrado da foto: a forma usa o miolo (N - 2m) e o anel fica na borda
-  const m = f.anel + 1
-  const T = N
-  const miolo = N - 2 * m
-  const dist = Array.from({ length: T }, () => new Array<number>(T).fill(Infinity))
-  const fila: [number, number][] = []
-  for (let y = 0; y < T; y++)
-    for (let x = 0; x < T; x++) {
-      const u = ((x - m + 0.5) / miolo) * 2 - 1
-      const v = ((y - m + 0.5) / miolo) * 2 - 1
-      if (x >= m && x < m + miolo && y >= m && y < m + miolo && f.dentro(u, v)) {
-        dist[y][x] = 0
-        fila.push([x, y])
-      }
-    }
-  // recorte da foto: linhas de pixels de dentro, em fração do quadrado
-  let recorte = ''
-  for (let y = 0; y < N; y++) {
-    let x = 0
-    while (x < N) {
-      if (dist[y][x] !== 0) {
-        x++
-        continue
-      }
-      let fim = x
-      while (fim < N && dist[y][fim] === 0) fim++
-      recorte += `M${x / N} ${y / N}h${(fim - x) / N}v${1 / N}h${-(fim - x) / N}z`
-      x = fim
-    }
-  }
-  // distância (em passos de 8 vizinhos) até a foto
-  for (let i = 0; i < fila.length; i++) {
-    const [x, y] = fila[i]
-    for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++) {
-        const nx = x + dx, ny = y + dy
-        if (nx < 0 || ny < 0 || nx >= T || ny >= T) continue
-        if (dist[ny][nx] > dist[y][x] + 1) {
-          dist[ny][nx] = dist[y][x] + 1
-          if (dist[ny][nx] <= f.anel + 1) fila.push([nx, ny])
-        }
-      }
-  }
+  const f = FAIXAS[id]
   const porCor = new Map<string, string>()
   const add = (cor: string, x: number, y: number) => porCor.set(cor, (porCor.get(cor) ?? '') + `M${x} ${y}h1v1h-1z`)
-  for (let y = 0; y < T; y++)
-    for (let x = 0; x < T; x++) {
-      const d = dist[y][x]
-      if (d >= 1 && d <= f.anel) {
-        const c = f.cor(x, y, d)
+  const borda = f.contorno ? 1 : 0
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const k = Math.min(x, y, N - 1 - x, N - 1 - y)
+      if (k < borda) add(harmoniaContorno(f.contorno ?? '#000'), x, y)
+      else if (k < borda + f.anel) {
+        const c = f.cor(x, y, borda + f.anel - k)
         if (c) add(harmonia(c), x, y)
-      } else if (d === f.anel + 1 && f.contorno) add(harmoniaContorno(f.contorno), x, y)
+      }
     }
-  const out = { recorte, anel: [...porCor.entries()], m }
-  cacheForma.set(id, out)
+  const out = [...porCor.entries()]
+  cacheFaixa.set(id, out)
   return out
 }
 
@@ -371,10 +268,10 @@ function desenho(id: PecaId) {
 
 function Enfeite({ lugar: [peca, x0, y0, w, atras, espelho] }: { lugar: Lugar }) {
   const d = desenho(peca)
-  // nunca sai do quadrado da foto (antes vazava e cobria o texto do lado)
+  // dos lados e embaixo nunca sai do quadrado da foto (antes vazava e cobria o texto do lado); pra cima pode (o espaço é reservado)
   const h = (w * d.h) / d.w
   const x = Math.min(Math.max(x0, 0), 100 - w)
-  const y = Math.min(Math.max(y0, 0), 100 - h)
+  const y = Math.min(y0, 100 - h)
   return (
     <svg
       viewBox={`0 0 ${d.w} ${d.h}`}
@@ -402,45 +299,37 @@ export function PecaPixel({ id, className = 'h-5 w-5' }: { id: PecaId; className
   )
 }
 
-/** envolve a foto (ou qualquer quadrado) com a moldura escolhida. o tamanho é o do filho */
+/** quanto (em % do lado da foto) os enfeites saem pra cima */
+function topoDe(lugares: Lugar[]) {
+  return Math.max(0, ...lugares.map(([, , y]) => -y))
+}
+
+/** envolve a foto (ou qualquer quadrado) com a moldura escolhida. o tamanho é o do filho + o espaço dos enfeites que saem pra cima */
 export function ComMoldura({ moldura, children, className = '' }: { moldura?: string; children: ReactNode; className?: string }) {
   const id = moldura ?? 'nenhuma'
   const lugares = LUGARES[id] ?? []
-  const clip = useId().replace(/:/g, '')
-  const forma = FORMAS[id] ? desenhoForma(id) : null
-  const T = N
+  const faixa = FAIXAS[id] ? desenhoFaixa(id) : null
+  const topo = topoDe(lugares)
   return (
-    <div className={`relative isolate shrink-0 ${className}`}>
-      {lugares.filter((l) => l[4]).map((l, i) => (
-        <Enfeite key={`a${i}`} lugar={l} />
-      ))}
-      {forma ? (
-        <>
-          <svg width="0" height="0" className="absolute" aria-hidden>
-            <clipPath id={clip} clipPathUnits="objectBoundingBox">
-              <path d={forma.recorte} />
-            </clipPath>
-          </svg>
-          <div className="relative z-10 [&_*]:!border-0 [&_*]:!shadow-none" style={{ clipPath: `url(#${clip})` }}>
-            {children}
-          </div>
-          <svg
-            viewBox={`0 0 ${T} ${T}`}
-            shapeRendering="crispEdges"
-            aria-hidden
-            className="pointer-events-none absolute inset-0 z-10 h-full w-full"
-          >
-            {forma.anel.map(([cor, path]) => (
+    <div className={`relative isolate w-fit shrink-0 ${className}`}>
+      {/* espaço reservado pros enfeites de cima (padding em % = % da largura, que é a da foto) */}
+      {topo > 0 && <div aria-hidden style={{ paddingTop: `${topo}%` }} />}
+      <div className="relative">
+        {lugares.filter((l) => l[4]).map((l, i) => (
+          <Enfeite key={`a${i}`} lugar={l} />
+        ))}
+        <div className="relative z-10">{children}</div>
+        {faixa && (
+          <svg viewBox={`0 0 ${N} ${N}`} shapeRendering="crispEdges" aria-hidden className="pointer-events-none absolute inset-0 z-10 h-full w-full">
+            {faixa.map(([cor, path]) => (
               <path key={cor} d={path} style={{ fill: cor }} />
             ))}
           </svg>
-        </>
-      ) : (
-        <div className="relative z-10">{children}</div>
-      )}
-      {lugares.filter((l) => !l[4]).map((l, i) => (
-        <Enfeite key={`f${i}`} lugar={l} />
-      ))}
+        )}
+        {lugares.filter((l) => !l[4]).map((l, i) => (
+          <Enfeite key={`f${i}`} lugar={l} />
+        ))}
+      </div>
     </div>
   )
 }
