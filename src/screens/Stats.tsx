@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { DiaryEntry, MoodId } from '../types'
 import { addDays, brl, dateKey, dayStat, marksBetween, norm, parseKey, shortDate, weekLabel, weekStart } from '../lib'
 import type { DayStat } from '../lib'
-import { DIAS, MOODS } from '../data'
+import { DIAS, TODOS_HUMORES } from '../data'
 import { Badge, CARD, Emoticon, HpBar, PixelCard, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
 
@@ -15,7 +15,8 @@ import { useApp } from '../store'
 type StatsTab = 'semana' | 'habitos' | 'arquivo'
 
 function countMoods(list: DiaryEntry[]) {
-  return MOODS.map((m) => ({ id: m.id, n: list.filter((e) => e.mood === m.id).length }))
+  // a calma só aparece se tiver log antigo com ela
+  return TODOS_HUMORES.map((m) => ({ id: m.id, n: list.filter((e) => e.mood === m.id).length })).filter((m) => m.n > 0 || m.id !== 'calma')
 }
 
 /** humor mais frequente do dia (empate: o mais recente) */

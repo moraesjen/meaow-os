@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
 import type { MoodId, Profile } from './types'
 import { BARRA, DAY_PRESETS, DIAS, DIAS_LETRA, moodLabel, SEMANA } from './data'
@@ -205,81 +205,104 @@ export function DaysView({ days }: { days: number[] }) {
 }
 
 /* ---------------- humores ----------------
-   carinhas em vetor: traço arredondado, brilho e bochechas esfumadas (nada de pixel duro).
-   a cor de cada uma vem do tema (classes .humor-* no src/index.css), então elas trocam junto com ele.
-   desenho numa caixa de 32x32: rosto no centro, olhos na altura 16, boca perto do 22 */
-const ROSTO_HUMOR: Record<MoodId, (bochecha: string) => ReactNode> = {
-  // olhos rindo, boca aberta com a linguinha e bochechas
-  feliz: (b) => (
-    <>
-      <path className="h-traco" d="M8.7 16.4Q11 13.4 13.3 16.4M18.7 16.4Q21 13.4 23.3 16.4" />
-      <path className="h-cheio" d="M12.2 19.6Q16 19.9 19.8 19.6Q19.4 25.4 16 25.4Q12.6 25.4 12.2 19.6Z" />
-      <path className="h-lingua" d="M13.9 23.6Q16 21.9 18.1 23.6Q17.3 25.1 16 25.1Q14.7 25.1 13.9 23.6Z" />
-      <ellipse cx="7.4" cy="20.2" rx="3" ry="2" fill={b} />
-      <ellipse cx="24.6" cy="20.2" rx="3" ry="2" fill={b} />
-    </>
-  ),
-  // sobrancelhas franzidas, olhos meia-lua, boca pra baixo e a veinha de bravo
-  raiva: () => (
-    <>
-      <path className="h-traco h-grosso" d="M7.6 11.2L12.9 13.6M24.4 11.2L19.1 13.6" />
-      <path className="h-cheio" d="M9 15.5L13 16.7Q12.9 19.3 11 19.3Q9 19.3 9 15.5ZM23 15.5L19 16.7Q19.1 19.3 21 19.3Q23 19.3 23 15.5Z" />
-      <path className="h-traco" d="M12.4 24.4Q16 20.9 19.6 24.4" />
-      <path className="h-veia" d="M22.6 6.4Q24 6.6 24 5.1M26 5.1Q26 6.6 27.4 6.4M27.4 8.6Q26 8.4 26 9.9M24 9.9Q24 8.4 22.6 8.6" />
-    </>
-  ),
-  // sobrancelhas preocupadas, olhos com brilho, boquinha triste e uma lágrima
-  triste: () => (
-    <>
-      <path className="h-traco h-fino" d="M8.2 12.7Q10.8 12.5 12.9 10.8M23.8 12.7Q21.2 12.5 19.1 10.8" />
-      <ellipse className="h-cheio" cx="11" cy="16.7" rx="1.8" ry="2.2" />
-      <ellipse className="h-cheio" cx="21" cy="16.7" rx="1.8" ry="2.2" />
-      <circle cx="11.7" cy="15.8" r=".7" fill="#fff" />
-      <circle cx="21.7" cy="15.8" r=".7" fill="#fff" />
-      <path className="h-traco" d="M13 23.7Q16 21.3 19 23.7" />
-      <path className="h-lagrima" d="M9.2 19.6Q7.8 21.8 7.8 22.6A1.4 1.4 0 0 0 10.6 22.6Q10.6 21.8 9.2 19.6Z" />
-    </>
-  ),
-  // olhos fechados de quem está em paz, sorrisinho e bochechas
-  calma: (b) => (
-    <>
-      <path className="h-traco" d="M8.8 15.8Q11 18.4 13.2 15.8M18.8 15.8Q21 18.4 23.2 15.8" />
-      <path className="h-traco" d="M13.6 21.5Q16 23.8 18.4 21.5" />
-      <ellipse cx="7.6" cy="20.4" rx="2.8" ry="1.8" fill={b} />
-      <ellipse cx="24.4" cy="20.4" rx="2.8" ry="1.8" fill={b} />
-    </>
-  ),
-  // pálpebras caídas por cima dos olhos e boca reta, meio torta
-  entediada: () => (
-    <>
-      <path className="h-traco" d="M8.6 16H13.4M18.6 16H23.4" />
-      <path className="h-cheio" d="M9.6 16H12.4Q12.4 18.3 11 18.3Q9.6 18.3 9.6 16ZM19.6 16H22.4Q22.4 18.3 21 18.3Q19.6 18.3 19.6 16Z" />
-      <path className="h-traco" d="M13.2 22.7L18.8 22.1" />
-    </>
-  ),
+   carinhas em pixel art, no estilo dos emojis amarelos de 8-bit: contorno marrom, brilho em cima à esquerda,
+   sombra laranja embaixo à direita e bochechas vermelhas. as cores são fixas (não mudam com o tema).
+   grade de 18x18: o rosto é o mesmo pra todos e cada humor desenha os traços por cima.
+   letras: O contorno · Y amarelo · L luz · W brilho · H sombra · K traço · R bochecha · M boca · A lágrima · V raiva · N risco escuro */
+const COR_HUMOR: Record<string, string> = {
+  O: '#8A4A0B', Y: '#FFE21A', L: '#FFF39A', W: '#FFFFFF', H: '#F7B500', K: '#7A3D05', R: '#F2553A', M: '#F06A7A', A: '#7FD6FF', V: '#E8352B', N: '#2E2A2B',
+}
+const ROSTO_BASE = [
+  '......OOOOOO......',
+  '....OOLLLYYYOO....',
+  '...OLLWWYYYYYYO...',
+  '..OLLWYYYYYYYYYO..',
+  '.OLLYYYYYYYYYYYYO.',
+  '.OLYYYYYYYYYYYYYO.',
+  'OLYYYYYYYYYYYYYYYO',
+  'OLYYYYYYYYYYYYYYYO',
+  'OYYYYYYYYYYYYYYYHO',
+  'OYYYYYYYYYYYYYYYHO',
+  'OYYYYYYYYYYYYYYYHO',
+  'OYYYYYYYYYYYYYYHHO',
+  '.OYYYYYYYYYYYYYHO.',
+  '.OYYYYYYYYYYYYHHO.',
+  '..OYYYYYYYYYYHHO..',
+  '...OYYYYYYYHHHO...',
+  '....OOHHHHHHOO....',
+  '......OOOOOO......',
+]
+/** traços de cada humor: [linha onde começa, linhas] ('.' = deixa o rosto aparecer) */
+const TRACOS_HUMOR: Record<MoodId, [number, string[]][]> = {
+  // alegria: olhinhos de quem está rindo, boca aberta com a língua e bochechas
+  feliz: [
+    [6, ['....KK......KK....', '...K..K....K..K...']],
+    [9, ['..RR..........RR..', '......KKKKKK......', '......KMMMMK......', '.......KMMK.......', '........KK........']],
+  ],
+  // tristeza: olhos fechados caídos, duas cachoeiras de lágrima e a boquinha pra baixo
+  triste: [
+    [6, ['.....KK....KK.....', '...KK........KK...']],
+    [8, [
+      '...AA........AA...',
+      '.R.AA........AA.R.',
+      '...AA........AA...',
+      '...AA...KK...AA...',
+      '...AA..K..K..AA...',
+      '...AA........AA...',
+      '...AA........AA...',
+      '....AA......AA....',
+    ]],
+  ],
+  // raiva: sobrancelhas em V, olhos fixos, boca pra baixo e a marquinha de bravo
+  raiva: [
+    [1, ['.............VV.VV', '.............V...V', '..................', '.............V...V', '.............VV.VV']],
+    [5, ['...KK........KK...', '.....KK....KK.....', '..................', '.....K......K.....', '.....K......K.....']],
+    [10, ['..RR..........RR..', '.......KKKK.......', '......K....K......']],
+  ],
+  // tédio: pálpebras pesadas olhando pro lado, boquinha reta e os risquinhos de "afe"
+  entediada: [
+    [0, ['............N.N.N.', '............N.N.N.', '............N.N.N.', '............N.N.N.', '..............N.N.']],
+    [7, ['...KKKK....KKKK...', '.....KK......KK...']],
+    [10, ['..RR..........RR..', '..................', '.......KKKK.......']],
+  ],
+  // calma (dos logs antigos): olhos fechados contentes e um sorrisinho
+  calma: [
+    [7, ['...K..K....K..K...', '....KK......KK....']],
+    [10, ['..RR..........RR..', '.......K..K.......', '........KK........']],
+  ],
+}
+/** rosto + traços -> um caminho por cor (pixels vizinhos da mesma cor viram um retângulo só) */
+const caminhosHumor = new Map<MoodId, [string, string][]>()
+function desenhoHumor(id: MoodId) {
+  const pronto = caminhosHumor.get(id)
+  if (pronto) return pronto
+  const grade = ROSTO_BASE.map((r) => r.split(''))
+  for (const [y0, linhas] of TRACOS_HUMOR[id])
+    linhas.forEach((linha, dy) => [...linha].forEach((ch, x) => ch !== '.' && grade[y0 + dy] && (grade[y0 + dy][x] = ch)))
+  const porCor = new Map<string, string>()
+  grade.forEach((row, y) => {
+    let x = 0
+    while (x < row.length) {
+      const ch = row[x]
+      let fim = x
+      while (fim < row.length && row[fim] === ch) fim++
+      if (ch !== '.') porCor.set(ch, (porCor.get(ch) ?? '') + `M${x} ${y}h${fim - x}v1h${x - fim}z`)
+      x = fim
+    }
+  })
+  const out = [...porCor.entries()]
+  caminhosHumor.set(id, out)
+  return out
 }
 
+/** carinha de humor em pixel art. sm 18px (1px por pixel), md 36px, lg 54px: sempre nítida */
 export function Emoticon({ id, onClick, size = 'md', label }: { id: MoodId; onClick?: () => void; size?: 'sm' | 'md' | 'lg'; label?: string }) {
-  // ids únicos pros degradês (o brilho e as bochechas), já que várias carinhas aparecem juntas
-  const uid = `h${useId().replace(/[^a-zA-Z0-9]/g, '')}`
-  const cls = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-12 h-12' : 'w-8 h-8'
+  const cls = size === 'sm' ? 'w-[18px] h-[18px]' : size === 'lg' ? 'w-[54px] h-[54px]' : 'w-9 h-9'
   const img = (
-    <svg viewBox="0 0 32 32" className={`humor humor-${id} shrink-0 ${cls}`} role="img" aria-label={`humor: ${moodLabel(id)}`}>
-      <defs>
-        <radialGradient id={`${uid}l`} cx=".34" cy=".28" r=".72">
-          <stop offset="0" stopColor="#fff" stopOpacity=".9" />
-          <stop offset=".5" stopColor="#fff" stopOpacity=".22" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </radialGradient>
-        <radialGradient id={`${uid}b`}>
-          <stop offset="0" className="h-blush" stopOpacity=".9" />
-          <stop offset="1" className="h-blush" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="16" cy="16.5" r="13.5" className="h-pele" />
-      <circle cx="16" cy="16.5" r="13.5" fill={`url(#${uid}l)`} />
-      <circle cx="16" cy="16.5" r="13.5" className="h-borda" />
-      {ROSTO_HUMOR[id](`url(#${uid}b)`)}
+    <svg viewBox="0 0 18 18" className={`shrink-0 ${cls}`} shapeRendering="crispEdges" role="img" aria-label={`humor: ${moodLabel(id)}`}>
+      {desenhoHumor(id).map(([ch, d]) => (
+        <path key={ch} d={d} fill={COR_HUMOR[ch]} />
+      ))}
     </svg>
   )
   if (!onClick) return img
@@ -595,97 +618,104 @@ export function SubTitle({ children, help }: { children: ReactNode; help?: React
    minimalistas, a partir dos desenhos de referência: contorno, corpo claro e um detalhe de cor.
    todos na mesma grade de 15x15 (mesmo tamanho de pixel e mesma caixa), centralizados.
    cada letra é um papel de cor do tema (src/index.css, --color-ic-*), então o ícone muda junto com o tema:
-   T traço · C corpo · M meio · S sombra · R cor forte · A pastel (faixa) · D destaque · B barra · P bochecha · . vazio */
+   T traço · C corpo · L luz (brilho) · M meio · S sombra · R cor forte · A pastel (faixa) · D destaque · B barra · P bochecha · . vazio */
 const COR_ICONE: Record<string, string> = {
   T: 'fill-ic-traco', C: 'fill-ic-corpo', M: 'fill-ic-meio', S: 'fill-ic-sombra', R: 'fill-ic-cor',
-  A: 'fill-ic-pastel', D: 'fill-ic-destaque', B: 'fill-ic-clara', P: 'fill-ic-bochecha',
+  A: 'fill-ic-pastel', D: 'fill-ic-destaque', B: 'fill-ic-clara', P: 'fill-ic-bochecha', L: 'fill-ic-luz',
 }
 const GRADE_ICONE = 15
 
 export const ICONES = {
   computador: [
     '.TTTTTTTTTTTTT.',
-    '.TCCCCCCCCCCCT.',
-    '.TCTTTTTTTTTCT.',
-    '.TCTTRRTRRTTCT.',
-    '.TCTTRRRRRTTCT.',
-    '.TCTTTRRRTTTCT.',
-    '.TCTTTTRTTTTCT.',
-    '.TCTTTTTTTTTCT.',
-    '.TCCCCCCCCCCCT.',
+    '.TLLLLLLLLLLST.',
+    '.TLTTTTTTTTTST.',
+    '.TLTLLDDDDDTST.',
+    '.TLTLRRDRRDTST.',
+    '.TLTDRRRRRDTST.',
+    '.TLTDDRRRDDTST.',
+    '.TLTDDDRDDDTST.',
+    '.TLTTTTTTTTTST.',
+    '.TCCCCCCCCBPST.',
     '.TTTTTTTTTTTTT.',
-    '.....TCCCT.....',
-    '...TTTCCCTTT...',
-    '...TTTTTTTTT...',
+    '....TSCCCST....',
+    '..TTTTTTTTTTT..',
+    '..TSSSSSSSSST..',
+    '..TTTTTTTTTTT..',
   ],
   calendario: [
-    '....T.....T....',
-    '.TTTTTTTTTTTTT.',
-    '.TAAAAAAAAAAAT.',
-    '.TAAAAAAAAAAAT.',
-    '.TTTTTTTTTTTTT.',
-    '.TCCCCCCCCCCCT.',
-    '.TCCCRRCRRCCCT.',
-    '.TCCCRRRRRCCCT.',
-    '.TCCCCRRRCCCCT.',
-    '.TCCCCCRCCCCCT.',
-    '.TCCCCCCCCCCCT.',
-    '.TCCCCCCCCCCCT.',
-    '.TTTTTTTTTTTTT.',
+    '...T...T...T...',
+    '..TLT.TLT.TLT..',
+    'TTTLTTTLTTTLTTT',
+    'TRRTRRRTRRRTRRT',
+    'TRRRRRRRRRRRRRT',
+    'TTTTTTTTTTTTTTT',
+    'TLCCCCCCCCCCCCT',
+    'TCLRCRRCCCCCCCT',
+    'TCRRRRRCTCTCTCT',
+    'TCRRRRRCCCCCCCT',
+    'TCCRRRCCTCTCTCT',
+    'TCCCRCCCCCCCCCT',
+    'TSSSSSSSSSSSSST',
+    'TAAAAAAAAAAAAAT',
+    'TTTTTTTTTTTTTTT',
   ],
   prancheta: [
     '.....TTTTT.....',
+    '....TLMMMST....',
     '.TTTTTTTTTTTTT.',
-    '.TCCCCCCCCCCCT.',
-    '.TCRRCTTTTTTCT.',
-    '.TCRRCCCCCCCCT.',
-    '.TCCCCCCCCCCCT.',
-    '.TCRRCTTTTTCCT.',
-    '.TCRRCCCCCCCCT.',
-    '.TCCCCCCCCCCCT.',
-    '.TCSSCTTTTTTCT.',
-    '.TCSSCCCCCCCCT.',
-    '.TCCCCCCCCCCCT.',
+    '.TAAAAAAAAAAST.',
+    '.TACCCCCCCCAST.',
+    '.TACRCMMMMCAST.',
+    '.TACCCCCCCCAST.',
+    '.TACRCMMMMCAST.',
+    '.TACCCCCCCCAST.',
+    '.TACSCMMMCCAST.',
+    '.TACCCCCCCCAST.',
+    '.TAAAAAAAAAAST.',
+    '.TSSSSSSSSSSST.',
     '.TTTTTTTTTTTTT.',
   ],
   envelope: [
-    'TTTTTTTTTTTTTTT',
-    'TTCCCCCCCCCCCTT',
-    'TCTCCCCCCCCCTCT',
-    'TCCTCCCCCCCTCCT',
+    '.....TT.TT.....',
+    '....TRLTRRT....',
+    'TTTTTRRRRRTTTTT',
+    'TTLLLTRRRTLLLTT',
+    'TCTLLLTRTLLLTCT',
+    'TCCTLLLTLLLTCCT',
+    'TCCCTLLLLLTCCCT',
+    'TCCCCTTTTTCCCCT',
     'TCCCTCCCCCTCCCT',
-    'TCCCCRRCRRCCCCT',
-    'TCCCCRRRRRCCCCT',
-    'TCCCCCRRRCCCCCT',
-    'TCCCCCCRCCCCCCT',
-    'TCCCCCCCCCCCCCT',
+    'TCCTCCCCCCCTCCT',
+    'TCTCCCCCCCCCTCT',
+    'TTSSSSSSSSSSSTT',
     'TTTTTTTTTTTTTTT',
   ],
   notas: [
-    '.TTTTTTTTTT....',
-    '.TCCCCCCCCTT...',
-    '.TCCCCCCCCTCT..',
-    '.TCCCCCCCCTTTT.',
-    '.TCTTTTTTTCCCT.',
-    '.TCCCCCCCCCCCT.',
-    '.TCTTTTTTCCCCT.',
-    '.TCCCCCCCCCCCT.',
-    '.TCCCCRRCRRCCT.',
-    '.TCCCCRRRRRCCT.',
-    '.TCCCCCRRRCCCT.',
-    '.TCCCCCCRCCCCT.',
     '.TTTTTTTTTTTTT.',
+    '.TDDDDDDDDDDDT.',
+    '.TTTTTTTTTTTTT.',
+    '.TLCCCCCCCCCCT.',
+    '.TLMMMMMMMCCCT.',
+    '.TCCCCCCCCCCCT.',
+    '.TCMMMMMMCCCCT.',
+    '.TCCCCCCCCCCCT.',
+    '.TCMMMMMCCCCCT.',
+    '.TCCCCCCCCTSST.',
+    '.TCCCCCCCCTST..',
+    '.TCCCCCCCCTT...',
+    '.TTTTTTTTTT....',
   ],
   grafico: [
     '..........TTTT.',
-    '..........TBBT.',
+    '..........TLBT.',
     '..........TBBT.',
     '.....TTTT.TBBT.',
-    '.....TAAT.TBBT.',
+    '.....TLAT.TBBT.',
     '.....TAAT.TBBT.',
     '.....TAAT.TBBT.',
     'TTTT.TAAT.TBBT.',
-    'TDDT.TAAT.TBBT.',
+    'TLDT.TAAT.TBBT.',
     'TDDT.TAAT.TBBT.',
     'TDDT.TAAT.TBBT.',
     'TDDT.TAAT.TBBT.',
@@ -696,7 +726,7 @@ export const ICONES = {
     '.TT.........TT.',
     '.TAT.......TAT.',
     '.TAATTTTTTTAAT.',
-    'TAAAAAAAAAAAAAT',
+    'TALLAAAAAAAAAAT',
     'TAAAATAAATAAAAT',
     'TAAAAAAAAAAAAAT',
     'TAAAASSSSSAAAAT',
@@ -709,7 +739,7 @@ export const ICONES = {
   ],
   geladeira: [
     '..TTTTTTTTTTT..',
-    '..TCCCCCCCCCT..',
+    '..TLLCCCCCCCT..',
     '..TCTCCCCCCCT..',
     '..TCTCCCCCCCT..',
     '..TCCCCCCCCCT..',
@@ -724,12 +754,12 @@ export const ICONES = {
   ],
   patinha: [
     '....TT...TT....',
-    '...TAAT.TAAT...',
+    '...TLAT.TLAT...',
     '...TAAT.TAAT...',
     '.TT.TT...TT.TT.',
-    'TAAT.......TAAT',
+    'TLAT.......TLAT',
     'TAAT..TTT..TAAT',
-    '.TT..TAAAT..TT.',
+    '.TT..TLAAT..TT.',
     '....TAAAAAT....',
     '...TAAAAAAAT...',
     '...TAAAAAAAT...',

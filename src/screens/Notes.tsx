@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Note, NoteTheme, Sticker } from '../types'
 import { uid } from '../lib'
-import { NOTE_THEMES, STICKER_PACK } from '../data'
+import { NOTE_THEMES, STICKER_SHEETS } from '../data'
 import { processSticker } from '../device'
 import { BlockBtn, CARD, ConfirmDelete, ScreenHeader, Segmented, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
@@ -13,10 +13,72 @@ import { useApp } from '../store'
 
 interface ThemeLook {
   patterned: boolean // estampa no fundo inteiro + texto num contêiner translúcido por cima
-  frame?: { className: string; style: CSSProperties }
+  /** moldura em volta do papel (estampa, janela de programa, cortiça...) */
+  frame?: { className: string; style?: CSSProperties }
+  /** em cima do papel, dentro da moldura (barra de título, bichinho espiando) */
+  header?: ReactNode
+  /** enfeites soltos por cima da moldura (não atrapalham o toque) */
+  deco?: ReactNode
   paper: { className: string; style?: CSSProperties }
   editor?: CSSProperties
+  /** ajuste do texto na miniatura da lista (pra não ficar embaixo dos enfeites) */
+  cartao?: CSSProperties
   swatch: CSSProperties
+}
+
+/* ---- papéis em forma de janela e de cartão (das referências): tudo em css, então crescem junto com o texto ---- */
+
+/** linhas de caderno a cada `passo` px */
+const pautado = (cor: string, passo: number) => `repeating-linear-gradient(to bottom, transparent 0 ${passo - 1}px, ${cor} ${passo - 1}px ${passo}px)`
+/** quadriculado: linhas nas duas direções */
+const quadros = (cor: string, passo: number) =>
+  `repeating-linear-gradient(to right, transparent 0 ${passo - 1}px, ${cor} ${passo - 1}px ${passo}px), ${pautado(cor, passo)}`
+/** borda de ondinhas: bolinhas nas 4 beiradas + o miolo cheio */
+const ondinhas = (cor: string, r: number) => {
+  const bola = `radial-gradient(circle, ${cor} ${r - 0.5}px, transparent ${r}px)`
+  const t = `${r * 2}px ${r * 2}px`
+  return {
+    backgroundImage: [bola, bola, bola, bola, `linear-gradient(${cor}, ${cor})`].join(', '),
+    backgroundSize: [t, t, t, t, `calc(100% - ${r * 2}px) calc(100% - ${r * 2}px)`].join(', '),
+    backgroundPosition: 'left top, left bottom, left top, right top, center',
+    backgroundRepeat: 'repeat-x, repeat-x, repeat-y, repeat-y, no-repeat',
+  } satisfies CSSProperties
+}
+/** papel rasgado: zigue-zague em cima e embaixo (máscara) */
+const RASGADO: CSSProperties = {
+  WebkitMaskImage:
+    'linear-gradient(#000 0 0), conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg), conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)',
+  WebkitMaskSize: '100% calc(100% - 14px), 10px 7px, 10px 7px',
+  WebkitMaskPosition: '0 7px, 0 0, 0 100%',
+  WebkitMaskRepeat: 'no-repeat, repeat-x, repeat-x',
+}
+
+/** os três quadradinhos do canto da janela */
+function BotoesJanela({ cores, borda }: { cores: [string, string, string]; borda: string }) {
+  return (
+    <span className="flex shrink-0 gap-1" aria-hidden>
+      {(['–', '□', '✕'] as const).map((g, i) => (
+        <span key={g} className="flex h-4 w-[18px] items-center justify-center rounded-[3px] border text-[10px] leading-none font-bold" style={{ background: cores[i], borderColor: borda, color: i === 2 ? '#fff' : borda }}>
+          {g}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** bichinho espiando por cima de um cartão (a imagem tem o bicho e as patinhas; o cartão é css).
+    as medidas vêm da imagem original: largura da imagem / largura do cartão, onde o cartão começa e onde a borda de cima fica */
+function espiando(img: string, imgW: number, caixaX: number, caixaW: number, imgH: number, caixaY: number): ReactNode {
+  return (
+    <img
+      src={img}
+      alt=""
+      aria-hidden
+      draggable={false}
+      className="pointer-events-none relative z-10 block max-w-none select-none"
+      style={{ width: `${(imgW / caixaW) * 100}%`, marginLeft: `${(-caixaX / caixaW) * 100}%`, marginBottom: `${(-(imgH - caixaY) / caixaW) * 100}%` }}
+    />
+  )
 }
 
 export function themeLook(t: NoteTheme): ThemeLook {
@@ -52,6 +114,184 @@ export function themeLook(t: NoteTheme): ThemeLook {
       return pattern('pattern-lavanda.png', '#F1EAFF')
     case 'pessego':
       return pattern('pattern-pessego.png', '#FFEDE4')
+
+    // janela rosa de programa de desenho: barra de título, menu e o papel quadriculado
+    case 'pintura':
+      return {
+        patterned: false,
+        frame: { className: 'm-2 border-[3px] border-[#9C6A9E] bg-[#F2B2CD] p-[3px] pt-0 shadow-[3px_3px_0_0_#D7A9CF]' },
+        header: (
+          <>
+            <div className="-mx-[3px] flex items-center gap-1.5 px-2 py-1 font-pixel text-[13px] font-bold text-[#5E3A63]" style={{ background: 'linear-gradient(90deg, #C595CF, #E7A6D2 55%, #F2B6D1)' }}>
+              <span className="inline-block h-3 w-4 shrink-0 border-2 border-[#5E3A63] bg-[#9C7FC0]" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">sem título</span>
+              <BotoesJanela cores={['#F6C6DA', '#F6C6DA', '#F6C6DA']} borda="#7B4B80" />
+            </div>
+            <div className="-mx-[3px] mb-[3px] flex gap-3 overflow-hidden whitespace-nowrap border-y-2 border-[#9C6A9E] bg-[#F5BDD5] px-2 py-0.5 font-pixel text-[12px] text-[#6E4774]" aria-hidden>
+              <span>arquivo</span>
+              <span>editar</span>
+              <span>exibir</span>
+              <span>imagem</span>
+            </div>
+          </>
+        ),
+        paper: { className: 'border-2 border-[#9C6A9E]', style: { backgroundColor: '#FFFFFF', backgroundImage: quadros('#F6CFE0', 22) } },
+        editor: { lineHeight: '22px', paddingTop: 11, color: '#4A2E4F' },
+        swatch: { backgroundColor: '#fff', backgroundImage: `linear-gradient(#E7A6D2 0 9px, #9C6A9E 9px 11px, transparent 11px), ${quadros('#F6CFE0', 7)}` },
+      }
+    // bloco de notas do windows 7, em rosa
+    case 'notepad':
+      return {
+        patterned: false,
+        frame: {
+          className: 'm-2 rounded-t-[8px] border border-[#7D6A80] p-[6px] pt-0 shadow-[2px_3px_0_0_rgba(90,60,90,.25)]',
+          style: { background: 'linear-gradient(180deg, #FCE6F8, #F4C6EC 30px, #F6D3F0)' },
+        },
+        header: (
+          <div className="flex h-8 items-center gap-1.5 text-[12px] text-[#2B2430]" style={{ fontFamily: 'system-ui, sans-serif' }}>
+            <span className="inline-block h-4 w-3.5 shrink-0 border border-[#5B8FB0] bg-[repeating-linear-gradient(#DDF2FF_0_2px,#8CC4E8_2px_3px)]" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">sem título - bloco de notas</span>
+            <span className="flex shrink-0 self-start overflow-hidden rounded-b-[5px] border border-t-0 border-[#7D6A80] text-[11px] leading-none" aria-hidden>
+              <span className="flex h-5 w-7 items-center justify-center border-r border-[#9C8AA0] bg-gradient-to-b from-[#F8EEF7] to-[#E2CFE0]">–</span>
+              <span className="flex h-5 w-7 items-center justify-center border-r border-[#9C8AA0] bg-gradient-to-b from-[#F8EEF7] to-[#E2CFE0]">□</span>
+              <span className="flex h-5 w-11 items-center justify-center bg-gradient-to-b from-[#EB9A8E] to-[#C2392C] font-bold text-white">✕</span>
+            </span>
+          </div>
+        ),
+        paper: { className: 'border border-[#A895A8]', style: { backgroundColor: '#F8F8F8' } },
+        editor: { color: '#222', fontFamily: 'system-ui, sans-serif' },
+        swatch: { backgroundColor: '#F8F8F8', backgroundImage: 'linear-gradient(#F4C6EC 0 9px, #7D6A80 9px 10px, transparent 10px)', borderRadius: 0 },
+      }
+    // janela de post-it: barra lilás, ferramentas e o papel amarelo com a pontinha dobrada
+    case 'postit':
+      return {
+        patterned: false,
+        frame: { className: 'm-2 rounded-[6px] border-2 border-[#8D90CC] bg-[#EEEEF3] p-[3px] pt-0 shadow-[3px_3px_0_0_#C9CBEA]' },
+        header: (
+          <>
+            <div className="-mx-[3px] flex items-center gap-1.5 rounded-t-[3px] px-2 py-1 font-pixel text-[13px] text-white" style={{ background: 'linear-gradient(90deg, #8BA6F6, #B7A9F4 60%, #CDA8F2)' }}>
+              <span className="inline-block h-3 w-4 shrink-0 rounded-[2px] border border-[#B7872E] bg-[#F7D57E]" aria-hidden />
+              <span className="min-w-0 flex-1 truncate [text-shadow:1px_1px_0_#7C82C9]">sticky note</span>
+              <BotoesJanela cores={['#AFC4FF', '#C8B8F7', '#F59CC0']} borda="#6A6FB8" />
+            </div>
+            <div className="flex items-center gap-2.5 px-1.5 py-1 text-[11px] font-bold text-[#7C7FB8]" aria-hidden>
+              <span className="inline-block h-3 w-3.5 rounded-[2px] border border-[#B7872E] bg-[#F7D57E]" />
+              <span className="h-3 w-px bg-[#C9CAD8]" />
+              <span className="border border-dashed border-[#8D90CC] px-0.5 leading-3">T</span>
+              <span className="inline-block h-3 w-3 border border-[#8D6FC4] bg-[#CDB2F2]" />
+              <span className="h-3 w-px bg-[#C9CAD8]" />
+              <span className="text-[#E0679B]">▥</span>
+              <span className="ml-auto tracking-[-1px] text-[#B9BAD0]">⠿</span>
+            </div>
+          </>
+        ),
+        paper: { className: 'border border-[#D8CE9C]', style: { backgroundColor: '#FDF3C2' } },
+        deco: (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute bottom-[4px] right-[4px] z-[18] h-9 w-9"
+            style={{ background: 'linear-gradient(315deg, #EEEEF3 0 50%, #F2D27C 50% 100%)', boxShadow: '-1px -1px 2px rgba(150,120,40,.25)' }}
+          />
+        ),
+        editor: { color: '#4B3F1E', paddingBottom: 44 },
+        swatch: { backgroundColor: '#FDF3C2', backgroundImage: 'linear-gradient(#B7A9F4 0 9px, #EEEEF3 9px 13px, transparent 13px)' },
+      }
+    // folha quadriculada azulada com estrelinhas e o coelhinho lendo
+    case 'quadriculado':
+      return {
+        patterned: false,
+        paper: { className: '', style: { backgroundColor: '#E1E8F7', backgroundImage: quadros('rgba(108,114,140,.42)', 18) } },
+        deco: (
+          <>
+            <img src="/papel/quadri-estrelas.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute left-1.5 top-1.5 z-[15] w-14 select-none" />
+            <img src="/papel/quadri-coelho.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute bottom-1.5 right-2 z-[15] w-9 select-none" />
+          </>
+        ),
+        editor: { lineHeight: '18px', paddingTop: 54, paddingBottom: 84, color: '#28305A' },
+        cartao: { paddingTop: 30 },
+        swatch: { backgroundColor: '#E1E8F7', backgroundImage: quadros('rgba(108,114,140,.5)', 6) },
+      }
+    // recorte de caderno rasgado, com a fita azul pautada atrás e as estrelas bordadas
+    case 'recorte':
+      return {
+        patterned: false,
+        frame: {
+          className: 'relative m-2 pb-7 pr-4',
+          // a fita azul pautada aparece só embaixo, à direita
+          style: {
+            backgroundImage: `${pautado('#2E3352', 14)}, linear-gradient(#97A2CF, #97A2CF)`,
+            backgroundSize: '58% 40%, 58% 40%',
+            backgroundPosition: 'right bottom, right bottom',
+            backgroundRepeat: 'no-repeat',
+          },
+        },
+        paper: {
+          className: '',
+          style: { backgroundColor: '#EFE5CC', backgroundImage: pautado('#DDAE9F', 28), ...RASGADO, boxShadow: 'none' },
+        },
+        deco: (
+          <>
+            <img src="/papel/recorte-estrelas.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute -left-1 top-0 z-[18] w-[72px] select-none" />
+            <img src="/papel/recorte-estrelas.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute -bottom-1 right-0 z-[18] w-12 rotate-[25deg] select-none" />
+          </>
+        ),
+        editor: { lineHeight: '28px', paddingTop: 58, paddingLeft: 26, color: '#3E3324' },
+        cartao: { paddingTop: 34 },
+        swatch: { backgroundColor: '#EFE5CC', backgroundImage: `linear-gradient(135deg, transparent 70%, #97A2CF 70%), ${pautado('#DDAE9F', 7)}` },
+      }
+    // cartão creme pautado com borda de ondinhas rosa
+    case 'ondinha':
+      return {
+        patterned: false,
+        frame: { className: 'm-2 p-[15px]', style: ondinhas('#E9B4C4', 8) },
+        paper: { className: '', style: { backgroundColor: '#F5E5D5', backgroundImage: pautado('#A8B0AE', 28) } },
+        editor: { lineHeight: '28px', paddingTop: 0, color: '#5A3B3B' },
+        swatch: { ...ondinhas('#E9B4C4', 4), backgroundColor: '#F5E5D5' },
+      }
+    // mural de cortiça com um bilhete rosa preso por fita
+    case 'mural':
+      return {
+        patterned: false,
+        frame: {
+          className: 'relative border-[7px] border-[#D59A5E] p-4 pt-6 shadow-[inset_0_0_0_2px_#B77B42]',
+          style: { backgroundImage: "url('/papel/cortica.jpg')", backgroundSize: '280px auto', backgroundColor: '#C08A55' },
+        },
+        paper: { className: 'shadow-[2px_3px_0_0_rgba(90,50,20,.35)]', style: { backgroundColor: '#F8C9DC' } },
+        deco: (
+          <>
+            <img src="/stickers/papelaria/washi.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute left-1/2 top-2.5 z-[18] w-28 -translate-x-1/2 -rotate-3 select-none" />
+            <img src="/stickers/papelaria/alfinete-verde.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute bottom-1 right-2 z-[18] w-7 select-none" />
+          </>
+        ),
+        editor: { paddingTop: 22, color: '#6A2F4A' },
+        swatch: { backgroundImage: "linear-gradient(#F8C9DC, #F8C9DC), url('/papel/cortica.jpg')", backgroundSize: '60% 60%, cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat', borderColor: '#D59A5E' },
+      }
+    // o cachorrinho de boina espiando por cima do cartão creme pontilhado
+    case 'pudim':
+      return {
+        patterned: false,
+        frame: { className: 'm-2 mt-1 [container-type:inline-size]' },
+        header: espiando('/papel/pudim-topo.png', 736, 28, 684, 380, 325),
+        paper: {
+          className: 'border-[#45260F] [border-width:1.6cqw] [border-radius:5.5cqw] before:pointer-events-none before:absolute before:[inset:1.6cqw] before:rounded-[3.5cqw] before:border-dashed before:border-[#7B5C47] before:[border-width:max(2px,0.6cqw)]',
+          style: { backgroundColor: '#FDF6DA' },
+        },
+        editor: { paddingTop: 22, paddingLeft: 22, paddingRight: 22, color: '#4A2C17' },
+        swatch: { backgroundColor: '#FDF6DA', backgroundImage: "url('/papel/pudim-topo.png')", backgroundSize: '100% auto', backgroundRepeat: 'no-repeat', backgroundPosition: 'center -2px' },
+      }
+    // o hamster branquinho espiando por cima do cartão branco com tracejado rosa
+    case 'hamster':
+      return {
+        patterned: false,
+        frame: { className: 'm-2 mt-1 [container-type:inline-size]' },
+        header: espiando('/papel/hamster-topo.png', 370, 2, 360, 162, 145),
+        paper: {
+          className: 'border-[#E4C3D1] [border-width:max(2px,0.6cqw)] [border-radius:3.5cqw] before:pointer-events-none before:absolute before:[inset:1.6cqw] before:rounded-[2.5cqw] before:border-dashed before:border-[#E9C9D6] before:[border-width:2px]',
+          style: { backgroundColor: '#FFFFFF' },
+        },
+        editor: { paddingTop: 20, paddingLeft: 20, paddingRight: 20, color: '#5A4049' },
+        swatch: { backgroundColor: '#FFFFFF', backgroundImage: "url('/papel/hamster-topo.png')", backgroundSize: '100% auto', backgroundRepeat: 'no-repeat', backgroundPosition: 'center 2px' },
+      }
     default:
       return { patterned: false, paper: { className: 'bg-campo' }, swatch: { backgroundColor: '#ffffff' } }
   }
@@ -111,21 +351,27 @@ function NoteCard({ n }: { n: Note }) {
   const look = themeLook(n.theme)
   const preview = plainPreview(n.html)
   return (
-    // arquivar / apagar ficam dentro da nota: a lista mostra só o papel
+    // arquivar / apagar ficam dentro da nota: a lista mostra só o papel (com a moldura e os enfeites do papel de parede)
     <button
       type="button"
       onClick={() => app.openNote(n.id)}
-      className={`${CARD} block h-40 w-full overflow-hidden text-left text-xs leading-snug active:translate-x-[2px] active:translate-y-[2px] ${
-        look.patterned ? `p-2 ${look.frame?.className ?? ''}` : ''
-      }`}
+      className={`${CARD} flex h-40 w-full flex-col overflow-hidden text-left text-xs leading-snug active:translate-x-[2px] active:translate-y-[2px] ${look.patterned ? 'pixelated p-2' : ''}`}
       style={look.patterned ? look.frame?.style : undefined}
     >
       <span
-        className={`papel block h-full overflow-hidden p-2.5 ${look.patterned ? 'glass-text moldura bg-campo/55' : look.paper.className}`}
-        style={look.patterned ? undefined : look.paper.style}
+        className={`relative flex min-h-0 flex-1 flex-col ${look.patterned ? '' : (look.frame?.className ?? '')}`}
+        style={look.patterned ? undefined : look.frame?.style}
       >
-        <b className="mb-1 block truncate text-sm">{n.title || 'sem título'}</b>
-        {preview || <span className="text-tinta-clara">(vazia)</span>}
+        {look.header && <span className="block shrink-0">{look.header}</span>}
+        <span
+          className={`papel relative block min-h-0 flex-1 overflow-hidden p-2.5 ${look.patterned ? 'glass-text moldura bg-campo/55' : look.paper.className}`}
+          style={look.patterned ? undefined : { ...look.paper.style, color: look.editor?.color, fontFamily: look.editor?.fontFamily, ...look.cartao }}
+        >
+          <b className="relative z-[16] mb-1 block truncate text-sm">{n.title || 'sem título'}</b>
+          <span className="relative z-[16]">{preview || <span className="opacity-60">(vazia)</span>}</span>
+        </span>
+        {/* na miniatura os enfeites ficam menores */}
+        <span className="contents [&>img]:max-w-[40px]">{look.deco}</span>
       </span>
     </button>
   )
@@ -208,6 +454,8 @@ export function NoteEditor({ note }: { note: Note }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const savedRange = useRef<Range | null>(null)
   const [panel, setPanel] = useState(false)
+  const [cartela, setCartela] = useState(STICKER_SHEETS[0].id)
+  const folha = STICKER_SHEETS.find((c) => c.id === cartela) ?? STICKER_SHEETS[0]
   const [busy, setBusy] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
   const [dragging, setDragging] = useState<Sticker[] | null>(null)
@@ -413,13 +661,27 @@ export function NoteEditor({ note }: { note: Note }) {
               className="mb-2"
               help="png com fundo transparente vira adesivo. no papel: arraste pra mover · quadradinho rosa muda o tamanho · ↻ gira · x tira."
             >
-              <p className="text-xs font-bold">adesivos prontos</p>
+              <p className="text-xs font-bold">cartelas de adesivo</p>
             </WithHelp>
-            {/* 6 por linha: 18 adesivos fecham 3 linhas e cada um fica grande o bastante pro dedo */}
-            <div className="grid grid-cols-6 gap-1.5">
-              {STICKER_PACK.map((p) => (
-                <button key={p.id} type="button" onClick={() => addSticker(p.src, true)} className="aspect-square moldura bg-campo p-0.5 active:bg-destaque" title={p.id}>
-                  <img src={p.src} alt={p.id} className="pixelated h-full w-full" draggable={false} />
+            {/* uma aba por cartela (desliza pro lado se não couber) */}
+            <div className="no-scrollbar -mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3">
+              {STICKER_SHEETS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCartela(c.id)}
+                  aria-pressed={c.id === folha.id}
+                  className={`min-h-[32px] shrink-0 moldura px-2 text-[11px] font-bold ${c.id === folha.id ? 'bg-forte text-white' : 'bg-campo'}`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            {/* a cartela: papel branco com os adesivos soltos, 5 por linha (grandes o bastante pro dedo) */}
+            <div className="grid max-h-[248px] grid-cols-5 gap-1.5 overflow-y-auto moldura bg-campo p-1.5">
+              {folha.items.map((p) => (
+                <button key={p.id} type="button" onClick={() => addSticker(p.src, folha.pixel)} className="flex aspect-square items-center justify-center p-1 active:bg-destaque" title={p.id}>
+                  <img src={p.src} alt={p.id} className="max-h-full max-w-full object-contain" loading="lazy" draggable={false} />
                 </button>
               ))}
             </div>
@@ -448,8 +710,12 @@ export function NoteEditor({ note }: { note: Note }) {
           className="min-h-[48px] border-b-2 border-linha px-4 text-base font-bold outline-none placeholder:text-tinta-clara"
         />
 
-        {/* moldura (estampa) > papel > texto + adesivos — a mesma estrutura em todos os temas */}
-        <div className={`flex flex-1 flex-col ${look.patterned ? `p-3 ${look.frame?.className ?? ''}` : ''}`} style={look.patterned ? look.frame?.style : undefined}>
+        {/* moldura (estampa, janela, cortiça...) > cabeçalho > papel > texto + adesivos — a mesma estrutura em todos os temas */}
+        <div
+          className={`relative flex flex-1 flex-col ${look.frame ? look.frame.className : ''} ${look.patterned ? 'p-3' : ''}`}
+          style={look.frame?.style}
+        >
+          {look.header}
           <div
             ref={paperRef}
             onPointerDown={(e) => {
@@ -475,7 +741,7 @@ export function NoteEditor({ note }: { note: Note }) {
                   sync()
                 }
               }}
-              className={`rich min-h-[45vh] p-4 text-[15px] ${look.patterned ? 'glass-text' : ''}`}
+              className={`rich relative z-[16] min-h-[45vh] p-4 text-[15px] ${look.patterned ? 'glass-text' : ''}`}
               style={look.editor}
             />
             {stickers.map((s) => {
@@ -532,6 +798,7 @@ export function NoteEditor({ note }: { note: Note }) {
               )
             })}
           </div>
+          {look.deco}
         </div>
       </div>
     </div>

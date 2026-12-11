@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DiaryEntry } from '../types'
 import { norm, pad, todayKey } from '../lib'
-import { MOODS } from '../data'
+import { MOODS, TODOS_HUMORES } from '../data'
 import { LF_NO_IMAGE, lastfm, montarCollage, salvarImagem } from '../lastfm'
 import type { LadoCollage } from '../lastfm'
 import { Badge, BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Coracoes, Emoticon, Field, HelpBox, Labeled, PixelCard, QBtn, ScreenHeader, TxtBtn } from '../ui'
@@ -442,7 +442,7 @@ export function DiaryScreen() {
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([d, list]) => [d, list.sort((a, b) => b.time.localeCompare(a.time))] as const)
   }, [app.diary, app.activeLogId])
 
-  const todayCounts = MOODS.map((m) => ({ id: m.id, n: app.todayMoods.filter((x) => x === m.id).length })).filter((x) => x.n > 0)
+  const todayCounts = TODOS_HUMORES.map((m) => ({ id: m.id, n: app.todayMoods.filter((x) => x === m.id).length })).filter((x) => x.n > 0)
 
   const editEntry = (id: string) => {
     app.closeLog()
