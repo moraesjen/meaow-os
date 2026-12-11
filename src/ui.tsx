@@ -297,7 +297,7 @@ function desenhoHumor(id: MoodId) {
 
 /** carinha de humor em pixel art. sm 18px (1px por pixel), md 36px, lg 54px: sempre nítida */
 export function Emoticon({ id, onClick, size = 'md', label }: { id: MoodId; onClick?: () => void; size?: 'sm' | 'md' | 'lg'; label?: string }) {
-  const cls = size === 'sm' ? 'w-[18px] h-[18px]' : size === 'lg' ? 'w-[54px] h-[54px]' : 'w-9 h-9'
+  const cls = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-10 h-10' : 'w-[26px] h-[26px]'
   const img = (
     <svg viewBox="0 0 18 18" className={`shrink-0 ${cls}`} shapeRendering="crispEdges" role="img" aria-label={`humor: ${moodLabel(id)}`}>
       {desenhoHumor(id).map(([ch, d]) => (
