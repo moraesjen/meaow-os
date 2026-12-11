@@ -6,6 +6,8 @@ import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
 import { BlockBtn, Coracao, Coracoes, Field, HpBar, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
+import { ComMoldura } from '../molduras'
+import { MISSOES, MOLDURAS, nomeMoldura, TITULO_INICIAL } from '../missoes'
 import { ABAS, ABAS_PADRAO, abasDe, ARCANOS, cartaDoNivel, MAX_ABAS, TEMAS, temaDe, XP, XP_PER_LEVEL } from '../data'
 import type { View } from '../types'
 
@@ -57,7 +59,9 @@ export function ProfileScreen() {
         bodyClass="flex flex-col items-center gap-3 p-4"
         help={`a foto é recortada no centro (quadrada)${cloudOn ? ' e vai junto pra nuvem.' : ' e fica salva neste aparelho.'} o efeito 8-bit deixa ela pixelada.`}
       >
-        <ProfilePhoto profile={p} className="h-48 w-48 border-2 border-linha" />
+        <ComMoldura moldura={app.molduraAtual} className="my-3">
+          <ProfilePhoto profile={p} className="h-40 w-40 border-2 border-linha" />
+        </ComMoldura>
         <input
           ref={photoInput}
           type="file"
@@ -112,6 +116,9 @@ export function ProfileScreen() {
         </BlockBtn>
       </PixelCard>
 
+
+      <EnfeitesCard />
+      <MissoesCard />
 
       <PixelCard title="tema" help="muda as cores do app todo. cada tema tem o nome da cor principal e o código dela (o # da cor, como num computador). cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). nos escuros o fundo é preto e a letra é clara, mas o papel das notas continua claro. vale na hora e vai junto pra nuvem, se ela estiver ligada. os ícones e os humores trocam de cor junto.">
         {[
@@ -646,6 +653,123 @@ function CloudCard() {
           [ !! ] {err}
         </p>
       )}
+    </PixelCard>
+  )
+}
+
+/* ---------------- missões, títulos e molduras ---------------- */
+
+/** escolher o título (embaixo do nome) e a moldura da foto, entre os ganhos nas missões */
+function EnfeitesCard() {
+  const app = useApp()
+  const p = app.profile
+  const { titulos, molduras } = app.missoes
+  const { tituloAtual, molduraAtual } = app
+  const todosTitulos = [TITULO_INICIAL, ...MISSOES.flatMap((m) => m.premios.filter((x) => x.tipo === 'titulo').map((x) => x.id))]
+  return (
+    <PixelCard
+      title="título e moldura"
+      help="o título aparece embaixo do seu nome na home e a moldura enfeita a sua foto. cada missão completa libera um título ou uma moldura nova. os que ainda estão trancados aparecem apagadinhos: veja em missões o que falta pra cada um."
+    >
+      <SubTitle>título</SubTitle>
+      <div className="flex flex-wrap gap-1.5">
+        {todosTitulos.map((t) => {
+          const tem = titulos.includes(t)
+          const on = t === tituloAtual
+          return (
+            <button
+              key={t}
+              type="button"
+              disabled={!tem}
+              aria-pressed={on}
+              onClick={() => app.setProfile((x) => ({ ...x, titulo: t }))}
+              className={`px-2 py-1 text-xs font-bold ${on ? 'cantos bg-forte text-white' : tem ? 'moldura bg-campo active:bg-claro' : 'moldura bg-claro text-tinta-clara'}`}
+            >
+              {tem ? `★ ${t}` : '[ trancado ]'}
+            </button>
+          )
+        })}
+      </div>
+      <SubTitle>moldura</SubTitle>
+      <div className="grid grid-cols-3 gap-x-2 gap-y-3 pt-3">
+        {MOLDURAS.map((m) => {
+          const tem = molduras.includes(m.id)
+          const on = m.id === molduraAtual
+          return (
+            <button
+              key={m.id}
+              type="button"
+              disabled={!tem}
+              aria-pressed={on}
+              onClick={() => app.setProfile((x) => ({ ...x, moldura: m.id }))}
+              className={`flex flex-col items-center gap-2 px-1 pb-1.5 pt-3 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'active:bg-claro'} ${tem ? '' : 'opacity-45'}`}
+            >
+              <ComMoldura moldura={m.id}>
+                <ProfilePhoto profile={p} className="h-12 w-12 border-2 border-linha" />
+              </ComMoldura>
+              <span className="leading-tight">
+                {m.nome}
+                {!tem && <span className="block text-[10px] font-normal">(trancada)</span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </PixelCard>
+  )
+}
+
+/** a lista de missões, com quanto falta e o que cada uma dá */
+function MissoesCard() {
+  const app = useApp()
+  const { contagem, completas } = app.missoes
+  const [verFeitas, setVerFeitas] = useState(false)
+  const lista = MISSOES.filter((m) => verFeitas || !completas.has(m.id))
+  return (
+    <PixelCard
+      title="missões"
+      action={
+        <b className="text-sm">
+          {completas.size}/{MISSOES.length}
+        </b>
+      }
+      help="as missões contam tudo o que você já fez no meaow (tarefas, hábitos, diário, notas, finanças, despensa e pets), desde o começo. completou, ganhou: o título ou a moldura já ficam liberados aqui em cima."
+    >
+      <div className="space-y-3">
+        {lista.length === 0 && <p className="text-sm text-tinta-suave">// todas completas! você é lenda ★</p>}
+        {lista.map((m) => {
+          const feito = completas.has(m.id)
+          const v = Math.min(m.conta(contagem), m.meta)
+          return (
+            <div key={m.id} className={feito ? 'opacity-70' : ''}>
+              <div className="flex items-baseline justify-between gap-2">
+                <b className="min-w-0 truncate text-sm">
+                  {feito ? '[x]' : '[ ]'} {m.nome}
+                </b>
+                <span className="shrink-0 text-xs font-bold tabular-nums">
+                  {v}/{m.meta}
+                </span>
+              </div>
+              <p className="text-xs text-tinta-suave">{m.desc}</p>
+              <div className="mt-1 flex items-center gap-2">
+                <HpBar value={v} max={m.meta} />
+              </div>
+              <p className="mt-0.5 text-[11px]">
+                prêmio:{' '}
+                {m.premios.map((x, i) => (
+                  <span key={x.id}>
+                    {i > 0 && ' + '}
+                    <span className="bg-destaque px-1 font-bold">{x.tipo === 'titulo' ? `★ ${x.id}` : `moldura ${nomeMoldura(x.id)}`}</span>
+                  </span>
+                ))}
+              </p>
+            </div>
+          )
+        })}
+      </div>
+      <TxtBtn className="mt-3" onClick={() => setVerFeitas((v) => !v)}>
+        {verFeitas ? 'esconder as completas' : `ver as completas (${completas.size})`}
+      </TxtBtn>
     </PixelCard>
   )
 }

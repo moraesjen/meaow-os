@@ -1,6 +1,7 @@
 import type { Habit, View } from '../types'
 import { addDays, dateKey, dayStat, fmtIn, hm, parseKey, remainingDays, toMin, weekStart } from '../lib'
 import { DIAS_LETRA, MOODS } from '../data'
+import { ComMoldura } from '../molduras'
 import { BlockBtn, CARD, Emoticon, HpBar, Icone, PixelCard, ProfilePhoto, Tag, TxtBtn, WithHelp } from '../ui'
 import type { IconeId } from '../ui'
 import { useApp } from '../store'
@@ -123,17 +124,22 @@ export function Dashboard() {
       {/* HEADER: foto + saudação + humores */}
       <section className={`${CARD} p-4`}>
         <div className="flex items-start gap-3">
-          <button
-            type="button"
-            onClick={() => app.setView('perfil')}
-            title="./perfil"
-            aria-label="perfil e foto"
-            className="shrink-0 moldura shadow-[2px_2px_0_0_var(--color-sombra)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-          >
-            <ProfilePhoto profile={app.profile} className="h-[88px] w-[88px]" />
-          </button>
+          <ComMoldura moldura={app.molduraAtual}>
+            <button
+              type="button"
+              onClick={() => app.setView('perfil')}
+              title="./perfil"
+              aria-label="perfil e foto"
+              className="block shrink-0 moldura shadow-[2px_2px_0_0_var(--color-sombra)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+            >
+              <ProfilePhoto profile={app.profile} className="h-[88px] w-[88px]" />
+            </button>
+          </ComMoldura>
           <div className="min-w-0 flex-1">
             <p className="break-words font-pixel text-[22px] leading-tight">&gt;_ olá, {app.profile.name || 'você'}</p>
+            <button type="button" onClick={() => app.setView('perfil')} className="mt-1 block max-w-full truncate text-left text-[11px] font-bold">
+              <span className="bg-destaque px-1">★ {app.tituloAtual}</span>
+            </button>
             <p className="mt-1.5 text-xs text-tinta-suave">{date}</p>
             <div className="mt-1 flex min-h-4 flex-wrap items-center gap-1">
               <span className="text-xs text-tinta-suave">humor hoje:</span>
