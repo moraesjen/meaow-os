@@ -1089,10 +1089,10 @@ function AReceber({ c }: { c: FinanceCalc }) {
   return (
     <section className={CARD}>
       <header className="flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha bg-faixa px-3">
-        <div className="flex min-w-0 items-center gap-1">
-          <Coracoes className="mr-1" />
+        <div className="flex min-w-0 items-center gap-2">
+          <Coracoes />
           <h2 className="font-pixel text-xl leading-none">a receber</h2>
-          <QBtn open={help} onClick={() => setHelp((h) => !h)} />
+          <QBtn open={help} onClick={() => setHelp((h) => !h)} className="ml-0.5" />
         </div>
         <span className="text-sm font-bold text-tinta-suave">{brl(c.aReceber)}</span>
       </header>
@@ -1727,7 +1727,7 @@ function Cofre({ c }: { c: FinanceCalc }) {
   return (
     <section className={CARD}>
       <header className="flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha bg-salmao px-4">
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="flex min-w-0 items-center gap-2.5">
           <h2 className="flex items-center gap-2 font-pixel text-xl leading-none">
             <Lock />o cofre
           </h2>
