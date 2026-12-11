@@ -173,6 +173,9 @@ function readUi(): UiState {
 
 export type Status = 'operacional' | 'otimizado' | 'pendente'
 
+/** partes do app que dá pra apagar em ~/perfil */
+export type AreaDados = 'cron' | 'habitos' | 'diario' | 'notas' | 'financas' | 'despensa' | 'pets' | 'erva' | 'tudo'
+
 export function useAppStore() {
   const now = useNow(30_000)
   const today = dateKey(now)
@@ -664,16 +667,19 @@ export function useAppStore() {
   }, [meta.since, today, taskArchive, diary, habits, routine])
 
   /* ---------------- missões: títulos e molduras ganhos com o que já foi feito ---------------- */
+  const petsLigado = settings.pets ?? (pets.pets.length > 0 || pets.suprimentos.length > 0 || pets.cuidados.length > 0)
+  const telaLigada = (v: View) => (v === 'erva' ? !!settings.erva : v === 'pets' ? petsLigado : true)
   const devEnfeites = !!(settings.dev && settings.devEnfeites)
   const missoes = useMemo(() => {
-    const m = estadoMissoes({ taskArchive, routine, habits, diary, notes, fin, despensa, pets, since, today })
+    const m = estadoMissoes({ taskArchive, routine, habits, diary, notes, fin, despensa, pets, erva, profile, settings }, telaLigada)
     if (!devEnfeites) return m
     // modo dev: tudo liberado pra escolher (as missões continuam contando de verdade)
     const titulos = [TITULO_INICIAL, ...MISSOES.flatMap((x) => x.premios.filter((p) => p.tipo === 'titulo').map((p) => p.id))]
     return { ...m, titulos, molduras: MOLDURAS.map((x) => x.id), efeitos: EFEITOS.map((x) => x.id) }
-  }, [taskArchive, routine, habits, diary, notes, fin, despensa, pets, since, today, devEnfeites])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskArchive, routine, habits, diary, notes, fin, despensa, pets, erva, profile.name, profile.photo, settings, devEnfeites])
   /** emblemas que dá pra usar (as missões completas; no modo dev com enfeites, todos) */
-  const emblemasLiberados = devEnfeites ? MISSOES.map((m) => m.id) : MISSOES.filter((m) => missoes.completas.has(m.id)).map((m) => m.id)
+  const emblemasLiberados = devEnfeites ? missoes.lista.map((m) => m.id) : missoes.lista.filter((m) => missoes.completas.has(m.id)).map((m) => m.id)
   /** os da home: os escolhidos (se ainda liberados) ou os últimos 6 ganhos */
   const emblemasHome = profile.emblemas ? profile.emblemas.filter((id) => emblemasLiberados.includes(id)) : emblemasLiberados.slice(-6)
   /** o que está em uso, só se já foi ganho */
@@ -684,7 +690,7 @@ export function useAppStore() {
   useEffect(() => {
     if (booting) return
     const vistas = profile.missoesVistas
-    const novas = MISSOES.filter((m) => missoes.completas.has(m.id) && !vistas?.includes(m.id))
+    const novas = missoes.lista.filter((m) => missoes.completas.has(m.id) && !vistas?.includes(m.id))
     if (novas.length === 0) return
     setProfile((p) => ({ ...p, missoesVistas: [...new Set([...(p.missoesVistas ?? []), ...novas.map((m) => m.id)])] }))
     if (novas.length === 1) {
@@ -694,6 +700,55 @@ export function useAppStore() {
     } else log(`[ ★ ] ${novas.length} missões completas! títulos e molduras novos no ./perfil`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missoes, booting])
+
+  /* ---------------- apagar dados (recomeçar do zero uma parte do app, ou tudo) ---------------- */
+  const apagarDados = (areas: AreaDados[]) => {
+    const tem = (a: AreaDados) => areas.includes(a) || areas.includes('tudo')
+    // guarda como estava, pro [ desfazer ]
+    const antes = { routine, tasks, taskArchive, habits, habitWeeks, diary, notes, quickNote, finRaw, despensaRaw, petsRaw, ervaRaw, xp, xpLog, profile, meta }
+    if (tem('cron')) {
+      setRoutine([])
+      setTasks([])
+      setTaskArchive([])
+    }
+    if (tem('habitos')) {
+      setHabits([])
+      setHabitWeeks([])
+    }
+    if (tem('diario')) setDiary([])
+    if (tem('notas')) {
+      setNotes([])
+      setQuickNote('')
+    }
+    if (tem('financas')) setFinRaw(migrateFinance(null, today))
+    if (tem('despensa')) setDespensaRaw(defaultDespensa())
+    if (tem('pets')) setPetsRaw(defaultPets())
+    if (tem('erva')) setErvaRaw(defaultErva)
+    if (areas.includes('tudo')) {
+      setXp(0)
+      setXpLog({})
+      setProfile(defaultProfile())
+      setMeta((m) => ({ ...m, since: today }))
+    }
+    log(areas.includes('tudo') ? '[ ok ] tudo apagado: o meaow começou do zero' : '[ ok ] dados apagados', () => {
+      setRoutine(antes.routine)
+      setTasks(antes.tasks)
+      setTaskArchive(antes.taskArchive)
+      setHabits(antes.habits)
+      setHabitWeeks(antes.habitWeeks)
+      setDiary(antes.diary)
+      setNotes(antes.notes)
+      setQuickNote(antes.quickNote)
+      setFinRaw(antes.finRaw)
+      setDespensaRaw(antes.despensaRaw)
+      setPetsRaw(antes.petsRaw)
+      setErvaRaw(antes.ervaRaw)
+      setXp(antes.xp)
+      setXpLog(antes.xpLog)
+      setProfile(antes.profile)
+      setMeta(antes.meta)
+    })
+  }
 
   return {
     now,
@@ -739,11 +794,12 @@ export function useAppStore() {
     /** ~/erva ligada em ~/perfil (desligada, some de tudo, mas os dados ficam guardados) */
     ervaLigada: !!settings.erva,
     /** ~/pets ligado em ~/perfil (sem escolha: ligado se já tem pet, ração ou cuidado cadastrado) */
-    petsLigado: settings.pets ?? (pets.pets.length > 0 || pets.suprimentos.length > 0 || pets.cuidados.length > 0),
+    petsLigado,
     /** telas opcionais (erva, pets): desligada some do meu computador e da barra */
-    telaLigada: (v: View) => (v === 'erva' ? !!settings.erva : v === 'pets' ? (settings.pets ?? (pets.pets.length > 0 || pets.suprimentos.length > 0 || pets.cuidados.length > 0)) : true),
+    telaLigada,
     settings,
     setSettings,
+    apagarDados,
     // derivados
     status,
     pending,

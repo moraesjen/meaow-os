@@ -152,22 +152,40 @@ export interface AdjustPart {
   valor: number
   /** só no ajuste pra mais: foi alguém pagando um "a receber" (empréstimo, freela...) */
   receivableId?: string
+  /** só no ajuste pra menos: emprestei (`categoria` = pra quem). vira "a receber" e não conta como gasto */
+  emprestimo?: boolean
 }
 
 /**
  * "ajustar saldo": lança a diferença p/ o saldo em conta ficar igual ao do banco.
  * faltou dinheiro e você lembra com o que foi (`parts`)? essas partes viram gastos comuns
  * (contam na categoria e no limite); só o resto fica como ajuste "sem categoria".
+ * sem explicação nenhuma e já tem ajuste de hoje pro outro lado: desfaz esse ajuste primeiro (erro no ajuste).
  */
 export function adjustBalance(f: FinanceState, real: number, date: string, desc = 'ajuste de saldo', parts: AdjustPart[] = []): FinanceState {
   const diff = round2(real - balanceOf(f))
   if (Math.abs(diff) < 0.01) return f
+  // reajuste no mesmo dia pro outro lado (digitou errado no ajuste, ou o dinheiro voltou): desfaz o ajuste de hoje
+  // em vez de lançar outro. ex.: tinha 1200, pôs 600 (−600), depois 2000 → fica um ajuste só de +800
   let out = f
-  let resto = Math.abs(diff)
+  let falta = Math.abs(diff)
+  const opostos = parts.length > 0 ? [] : f.entries.filter((e) => e.date === date && (diff > 0 ? isOpenAdjust(e) : isOpenIncomeAdjust(e)))
+  for (const a of opostos) {
+    if (falta < 0.01) break
+    const t = round2(Math.min(falta, a.valor))
+    out = { ...out, entries: out.entries.flatMap((e) => (e.id !== a.id ? [e] : e.valor - t < 0.01 ? [] : [{ ...e, valor: round2(e.valor - t) }])) }
+    falta = round2(falta - t)
+  }
+  if (falta < 0.01) return out
+  let resto = falta
   for (const p of parts) {
     const v = round2(Math.min(p.valor, resto))
     if (v < 0.01) continue
-    if (diff < 0) out = addEntry(out, { kind: 'gasto', date, desc: `${p.categoria} (não lançado)`, categoria: p.categoria, valor: v })
+    if (diff < 0 && p.emprestimo) {
+      // saiu porque emprestei: vira "a receber" (a devolução não é renda) e não conta como gasto
+      const item: Receivable = { id: uid(), desc: p.categoria, valor: v, emprestimo: true }
+      out = addEntry({ ...out, receivables: [...out.receivables, item] }, { kind: 'gasto', date, desc: `emprestei: ${p.categoria}`, categoria: 'empréstimo', valor: v, origem: { tipo: 'emprestimo', item } })
+    } else if (diff < 0) out = addEntry(out, { kind: 'gasto', date, desc: `${p.categoria} (não lançado)`, categoria: p.categoria, valor: v })
     else if (p.receivableId) out = receiveMoney(out, p.receivableId, v, date, true)
     else out = addEntry(out, { kind: 'entrada', date, desc: `${p.categoria} (não lançado)`, categoria: p.categoria, valor: v })
     resto = round2(resto - v)
@@ -221,7 +239,11 @@ export const isOpenIncomeAdjust = (e: Entry) => e.kind === 'entrada' && e.origem
  * lembrou de onde veio um ajuste pra mais (todo ou parte): o salário, um pix, alguém te pagando...
  * o valor sai do ajuste e vira a entrada certa, no mesmo dia. o saldo não muda.
  */
-export function classifyIncomeAdjust(f: FinanceState, adjustId: string, p: { categoria: string; valor: number; receivableId?: string; desc?: string }): FinanceState {
+export function classifyIncomeAdjust(
+  f: FinanceState,
+  adjustId: string,
+  p: { categoria: string; valor: number; receivableId?: string; desc?: string; devolucao?: boolean },
+): FinanceState {
   const a = f.entries.find((e) => e.id === adjustId)
   if (!a || !isOpenIncomeAdjust(a)) return f
   const v = round2(Math.min(p.valor, a.valor))
@@ -229,6 +251,10 @@ export function classifyIncomeAdjust(f: FinanceState, adjustId: string, p: { cat
   const left = round2(a.valor - v)
   const base = { ...f, entries: left < 0.01 ? f.entries.filter((e) => e.id !== a.id) : f.entries.map((e) => (e.id === a.id ? { ...e, valor: left } : e)) }
   if (p.receivableId) return receiveMoney(base, p.receivableId, v, a.date, true)
+  if (p.devolucao) {
+    // devolveram um empréstimo que não estava anotado: não é renda
+    return addEntry(base, { kind: 'entrada', date: a.date, desc: `devolveu: ${p.desc?.trim() || 'empréstimo'}`, categoria: 'devolução', valor: v, origem: { tipo: 'receber', devolucao: true } })
+  }
   if (norm(p.categoria) === 'salário') {
     return addEntry(base, { kind: 'entrada', date: a.date, desc: p.desc?.trim() || `salário de ${cycleLabel(a.date)}`, categoria: 'salário', valor: v, origem: { tipo: 'salario' } })
   }
@@ -284,7 +310,7 @@ export function classifyAdjust(
  */
 export function lendMoney(
   f: FinanceState,
-  o: { desc: string; valor: number; date: string; jaNoSaldo: boolean; start: string; end: string },
+  o: { desc: string; valor: number; date: string; jaNoSaldo: boolean; start: string; end: string; fromIds?: string[] },
 ): { fin: FinanceState; absorbed: number } {
   const item: Receivable = { id: uid(), desc: o.desc, valor: o.valor, emprestimo: true }
   const base = { ...f, receivables: [...f.receivables, item] }
@@ -292,7 +318,7 @@ export function lendMoney(
   if (!o.jaNoSaldo) {
     return { fin: addEntry(base, { kind: 'gasto', date: o.date, desc, categoria: 'empréstimo', valor: o.valor, origem: { tipo: 'emprestimo', item } }), absorbed: 0 }
   }
-  const t = takeFromAdjusts(base, o.valor, o.start, o.end)
+  const t = takeFromAdjusts(base, o.valor, o.start, o.end, o.fromIds)
   if (t.absorbed < 0.01) return { fin: base, absorbed: 0 }
   const fin = addEntry({ ...base, entries: t.entries }, { kind: 'gasto', date: t.date, desc, categoria: 'empréstimo', valor: t.absorbed, origem: { tipo: 'emprestimo', item } })
   return { fin, absorbed: t.absorbed }
@@ -306,13 +332,13 @@ const isInitial = (e: Entry) => e.origem?.tipo === 'ajuste' && (e.desc === 'sald
 export interface MonthSummary {
   /** salário + extras + "a receber" que não era empréstimo */
   renda: number
-  /** ajustes pra mais do mês: entrou, mas você não disse de onde */
+  /** ajustes do mês, já compensados, quando sobra pra mais: entrou, mas você não disse de onde */
   semOrigem: number
   /** renda + sem origem */
   entrou: number
   /** gastos, contas e compras (sem empréstimos) */
   gastos: number
-  /** ajustes pra menos do mês: saiu, mas você não disse com o quê */
+  /** ajustes do mês, já compensados, quando sobra pra menos: saiu, mas você não disse com o quê */
   semCategoria: number
   /** gastos + sem categoria */
   saiu: number
@@ -334,7 +360,7 @@ export function monthSummary(entries: Entry[]): MonthSummary {
     if (isInitial(e)) continue
     const o = e.origem
     if (o?.tipo === 'emprestimo') emprestou += e.valor
-    else if (o?.tipo === 'receber' && o.item?.emprestimo) devolveram += e.valor
+    else if (o?.tipo === 'receber' && (o.item?.emprestimo || o.devolucao)) devolveram += e.valor
     else if (o?.tipo === 'ajuste') {
       if (e.kind === 'entrada') ajMais += e.valor
       else ajMenos += e.valor
@@ -344,10 +370,11 @@ export function monthSummary(entries: Entry[]): MonthSummary {
       byCat.set(norm(e.categoria), (byCat.get(norm(e.categoria)) ?? 0) + e.valor)
     }
   }
-  // ajuste pra mais = dinheiro que entrou de verdade (sem dizer de onde); pra menos = saiu de verdade (sem dizer com o quê).
-  // um não apaga o outro. erro de digitação não vira ajuste: corrige o próprio lançamento (corrigirLancamento)
-  const semOrigem = ajMais
-  const semCategoria = ajMenos
+  // ajustes do mesmo mês se compensam: ajustar pra 600 e depois pra 2000 (ou tirar o que emprestou e pôr de volta quando devolveram)
+  // não é "saiu 600 e entrou 1400", é só +800 sem explicação. assim os vai-e-voltas não inflam o entrou e o saiu,
+  // e a conta fecha: entrou − saiu = quanto o saldo mudou (fora os empréstimos).
+  const semOrigem = Math.max(0, ajMais - ajMenos)
+  const semCategoria = Math.max(0, ajMenos - ajMais)
   if (semCategoria > 0.005) byCat.set('sem categoria (ajuste)', semCategoria)
   const entrou = round2(renda + semOrigem)
   const saiu = round2(gastos + semCategoria)
