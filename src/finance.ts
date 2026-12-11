@@ -285,6 +285,9 @@ export interface MonthSummary {
   devolveram: number
   /** entrou − saiu (quanto o mês rendeu de verdade) */
   resultado: number
+  /** ajustes pra mais e pra menos do mês, antes de um compensar o outro */
+  ajMais: number
+  ajMenos: number
   /** gastos por categoria (com "sem categoria" se tiver) */
   porCategoria: [string, number][]
 }
@@ -323,6 +326,8 @@ export function monthSummary(entries: Entry[]): MonthSummary {
     emprestou: round2(emprestou),
     devolveram: round2(devolveram),
     resultado: round2(entrou - saiu),
+    ajMais: round2(ajMais),
+    ajMenos: round2(ajMenos),
     porCategoria: [...byCat.entries()].map(([k, v]) => [k, round2(v)] as [string, number]).sort((a, b) => b[1] - a[1]),
   }
 }

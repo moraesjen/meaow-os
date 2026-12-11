@@ -1087,7 +1087,7 @@ function AReceber({ c }: { c: FinanceCalc }) {
   const [help, setHelp] = useState(false)
   const list = app.fin.receivables
   return (
-    <section className={`${CARD_FRAME} bg-claro`}>
+    <section className={CARD}>
       <header className="flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha bg-faixa px-3">
         <div className="flex min-w-0 items-center gap-1">
           <Coracoes className="mr-1" />
@@ -2167,6 +2167,13 @@ function Extrato({ c }: { c: FinanceCalc }) {
             </p>
           )}
         </div>
+        {r.ajMais > 0.005 && r.ajMenos > 0.005 && (
+          <p className="mt-1 border-l-2 border-linha pl-2 text-[11px] text-tinta-suave">
+            seus ajustes se compensaram: +{brl(r.ajMais)} e -{brl(r.ajMenos)}. só a diferença ({signed(round2(r.ajMais - r.ajMenos))}) conta. se algum
+            ajuste pra mais foi dinheiro que você recebeu, toque em [ editar ] nele no extrato e diga de onde veio: aí ele entra no &quot;entrou&quot;
+            e o ajuste pra menos vira gasto sem categoria.
+          </p>
+        )}
         <div className="mt-1 flex min-h-[36px] items-center justify-between gap-2 border-t-2 border-linha pt-1 font-bold">
           <span>{r.resultado >= 0 ? 'sobrou no mês' : 'gastou mais do que ganhou'}</span>
           <span>{signed(r.resultado)}</span>
