@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import type { Habit, View } from '../types'
 import { addDays, dateKey, dayStat, fmtIn, hm, parseKey, remainingDays, toMin, weekStart } from '../lib'
 import { DIAS_LETRA, HUMOR_SECRETO, MOODS } from '../data'
-import { ComMoldura, EfeitoCard, PecaPixel } from '../molduras'
-import { MISSOES } from '../missoes'
+import { ComMoldura, EfeitoCard } from '../molduras'
+import { categoriaDe, MISSOES, nomeNivel } from '../missoes'
+import { Emblema } from '../emblemas'
 import { BlockBtn, CARD, Emoticon, HpBar, Icone, PixelCard, ProfilePhoto, Tag, TxtBtn, WithHelp } from '../ui'
 import type { IconeId } from '../ui'
 import { useApp } from '../store'
@@ -118,6 +120,9 @@ export function Dashboard() {
   const app = useApp()
   const atalhos = ATALHOS.filter((a) => app.telaLigada(a.v))
   const weekend = app.period === 'fds'
+  /** emblema tocado no card: mostra o nome e o que é (sem sair da home) */
+  const [emblema, setEmblema] = useState<string | null>(null)
+  const emblemaAberto = emblema ? (MISSOES.find((m) => m.id === emblema) ?? null) : null
   const date = app.now.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })
   const total = app.todayItems.length
   const next = app.nextItem
@@ -154,20 +159,41 @@ export function Dashboard() {
               )}
             </div>
             {app.emblemasHome.length > 0 && (
-              <button type="button" onClick={() => app.setView('perfil')} className="mt-1 flex flex-wrap gap-1" aria-label="emblemas das missões">
-                {MISSOES.filter((m) => app.emblemasHome.includes(m.id))
-                  .map((m) => (
-                    <span key={m.id} title={m.nome} className="flex h-6 w-6 items-center justify-center moldura bg-campo">
-                      <PecaPixel id={m.emblema} className="h-4 w-4" />
-                    </span>
-                  ))}
-              </button>
+              <div className="mt-1 flex flex-wrap gap-1" aria-label="emblemas das missões">
+                {MISSOES.filter((m) => app.emblemasHome.includes(m.id)).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={emblema === m.id}
+                    aria-label={`emblema: ${m.nome}`}
+                    onClick={() => setEmblema(emblema === m.id ? null : m.id)}
+                    className={emblema === m.id ? 'outline outline-2 outline-offset-1 outline-[var(--color-barra)]' : ''}
+                  >
+                    <Emblema m={m} tam="sm" />
+                  </button>
+                ))}
+              </div>
             )}
             <BlockBtn tone="neon" size="sm" className="mt-2" onClick={() => app.startLog(null)}>
               [ + diário ]
             </BlockBtn>
           </div>
         </div>
+        {emblemaAberto && (
+          <div className="mt-3 flex items-start gap-2.5 moldura afundado bg-claro p-2 text-xs">
+            <Emblema m={emblemaAberto} />
+            <p className="min-w-0 flex-1 leading-snug">
+              <b>{emblemaAberto.nome}</b>
+              <span className="text-tinta-suave">
+                {' '}
+                · {categoriaDe(emblemaAberto.categoria).nome} · {nomeNivel(emblemaAberto)}
+              </span>
+              <br />
+              {emblemaAberto.desc}
+            </p>
+            <TxtBtn onClick={() => setEmblema(null)}>x</TxtBtn>
+          </div>
+        )}
         <div className="mt-4 border-t-2 border-dashed border-linha pt-3">
           <WithHelp help="toque num humor pra abrir um log novo no diário, já com ele.">
             <p className="text-xs font-bold">qual o humor agora?</p>
