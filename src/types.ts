@@ -244,6 +244,10 @@ export interface FinanceState {
   cycleStart: string
   /** dia em que o saldo foi informado pela 1ª vez (gastos de antes já estão nele) */
   inicio: string
+  /** o "em conta" informado nesse dia. com ele, lançar algo com data de antes do `inicio` não muda o saldo (já estava nele) */
+  saldoInicio?: number
+  /** (opcional) quanto tinha logo antes do começo do mês financeiro: o que não for lançado vira "antes de voltar pro app" */
+  antesDoApp?: number
   bills: Bill[]
   limits: Limit[]
   purchases: Purchase[]

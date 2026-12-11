@@ -35,6 +35,7 @@ import {
   salaryPlan,
   salaryWindowStart,
   setupFinance,
+  antesDoInicio,
 } from '../finance'
 import type { AdjustPart, FinanceCalc, LimitCalc, PurchaseCalc, SalaryPlan } from '../finance'
 import { CATEGORIAS_GASTO, defaultFinance } from '../data'
@@ -244,6 +245,9 @@ function SalaryForm({ onDone }: { onDone: () => void }) {
         </Labeled>
       </div>
       <PlanHint>{salaryPlanText(plan, app.fin.diaPagamento, app.today)}</PlanHint>
+      {antesDoInicio(app.fin, { date } as Entry) && (
+        <p className="text-[11px] text-tinta-suave">é de antes de você voltar pro app: já está no saldo, então o &quot;em conta&quot; não muda.</p>
+      )}
       <div className="flex gap-2">
         <BlockBtn tone="neon" size="sm" onClick={save}>
           [ salvar ]
@@ -920,7 +924,10 @@ function LancarCard({ c }: { c: FinanceCalc }) {
             onChange={setWhen}
           />
           {when === 'outro' && (
-            <Field type="date" className="mt-2" value={date} min={app.fin.inicio || undefined} max={app.today} onChange={(e) => setDate(e.target.value)} aria-label="data" />
+            <Field type="date" className="mt-2" value={date} min={app.fin.cycleStart || app.fin.inicio || undefined} max={app.today} onChange={(e) => setDate(e.target.value)} aria-label="data" />
+          )}
+          {antesDoInicio(app.fin, { date: dia } as Entry) && (
+            <p className="mt-1.5 text-[11px] text-tinta-suave">é de antes de você voltar pro app: já está no saldo, então o &quot;em conta&quot; não muda (só o entrou, o saiu e os limites).</p>
           )}
         </Labeled>
         {match?.bill && (
@@ -2470,13 +2477,28 @@ function Setup() {
   const diaOk = !!dia.trim() && d >= 1 && d <= 31
   const payday = diaOk ? dueOnOrAfter(app.today, d) : ''
   const naJanela = diaOk && payday > app.today && app.today >= salaryWindowStart(payday)
+  /** começando no meio do mês: o mês começou num dia que já passou */
+  const comecoMes = diaOk ? dateKey(cycleStartFor(parseKey(app.today), d)) : ''
+  const meioDoMes = diaOk && comecoMes < app.today && !(naJanela && jaCaiu)
+  const [caiu, setCaiu] = useState(true)
+  const [salario, setSalario] = useState('')
+  const [antes, setAntes] = useState('')
   const start = () => {
     if (!diaOk) return app.log('[ !! ] diga em que dia o dinheiro cai (1 a 31)')
     if (!saldo.trim()) return app.log('[ !! ] diga quanto tem na conta (pode ser 0)')
+    const sal = meioDoMes && caiu ? parseMoney(salario) || parseMoney(renda) : 0
     app.setFin((f) =>
-      setupFinance(f, { saldo: parseMoney(saldo) * (neg ? -1 : 1), dia: d, renda: parseMoney(renda), today: app.today, jaCaiu: naJanela && jaCaiu }),
+      setupFinance(f, {
+        saldo: parseMoney(saldo) * (neg ? -1 : 1),
+        dia: d,
+        renda: parseMoney(renda),
+        today: app.today,
+        jaCaiu: naJanela && jaCaiu,
+        salario: sal,
+        antesDoApp: meioDoMes && antes.trim() ? parseMoney(antes) : undefined,
+      }),
     )
-    app.log('[ ok ] finanças prontas')
+    app.log(meioDoMes ? `[ ok ] finanças prontas: lance o que entrou e saiu desde ${finDate(comecoMes, app.today)} com a data certa` : '[ ok ] finanças prontas')
   }
   return (
     <PixelCard
@@ -2509,6 +2531,28 @@ function Setup() {
         >
           <MoneyField value={renda} onChange={setRenda} placeholder="2.500,00" onEnter={start} />
         </Labeled>
+        {meioDoMes && (
+          <div className="space-y-2 moldura bg-claro p-3 text-xs">
+            <p>
+              <b>começando no meio do mês?</b> o seu mês começou dia <b>{finDate(comecoMes, app.today)}</b>. o que entrou e saiu desde lá você lança depois,
+              com a data certa: como já está no saldo de agora, o &quot;em conta&quot; não muda, mas o entrou, o saiu e os limites do cofre ficam certos.
+            </p>
+            <OptToggle on={caiu} onChange={setCaiu}>
+              o salário deste mês já caiu (dia {finDate(comecoMes, app.today)})
+            </OptToggle>
+            {caiu && (
+              <Labeled label="quanto caiu" help="se deixar vazio, vale o valor do item 3.">
+                <MoneyField value={salario} onChange={setSalario} placeholder={renda.trim() ? renda : '0,00'} />
+              </Labeled>
+            )}
+            <Labeled
+              label={`quanto tinha na conta antes do dia ${finDate(comecoMes, app.today)}? (opcional)`}
+              help={'se souber, o app consegue mostrar o que saiu sem você lançar: fica como "saiu antes de voltar pro app" e vai diminuindo conforme você lança os gastos dessas datas. sem isso, o que você não lançar simplesmente não aparece no saiu.'}
+            >
+              <MoneyField value={antes} onChange={setAntes} placeholder="ex: 50,00" />
+            </Labeled>
+          </div>
+        )}
         <BlockBtn tone="neon" className="w-full" onClick={start}>
           [ começar ]
         </BlockBtn>
