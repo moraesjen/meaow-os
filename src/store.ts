@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import type { DayItem, DiaryEntry, DoneTask, FinanceState, Habit, HabitWeek, Meta, MoodId, Note, PantryData, PetsData, Profile, RoutineItem, Settings, Task, View } from './types'
 import { calcFinance, currentEnd, migrateFinance, turnDue } from './finance'
 import { defaultDespensa, defaultPets, fixDespensa, fixPets } from './casa'
-import { estadoMissoes, MISSOES, TITULO_INICIAL } from './missoes'
+import { estadoMissoes, MISSOES, nomePremio, TITULO_INICIAL } from './missoes'
 import {
   addDays,
   dateKey,
@@ -665,6 +665,7 @@ export function useAppStore() {
   /** o que está em uso, só se já foi ganho */
   const tituloAtual = profile.titulo && missoes.titulos.includes(profile.titulo) ? profile.titulo : TITULO_INICIAL
   const molduraAtual = profile.moldura && missoes.molduras.includes(profile.moldura) ? profile.moldura : 'nenhuma'
+  const efeitoAtual = profile.efeito && missoes.efeitos.includes(profile.efeito) ? profile.efeito : 'nenhum'
   // avisa missão completa (só as novas; na primeira vez avisa quantas já estavam completas)
   useEffect(() => {
     if (booting) return
@@ -674,7 +675,7 @@ export function useAppStore() {
     setProfile((p) => ({ ...p, missoesVistas: [...new Set([...(p.missoesVistas ?? []), ...novas.map((m) => m.id)])] }))
     if (novas.length === 1) {
       const m = novas[0]
-      const premio = m.premios.map((x) => (x.tipo === 'titulo' ? `título "${x.id}"` : 'uma moldura nova')).join(' e ')
+      const premio = m.premios.map(nomePremio).join(' + ')
       log(`[ ★ ] missão completa: ${m.nome}! ganhou ${premio} (veja no ./perfil)`)
     } else log(`[ ★ ] ${novas.length} missões completas! títulos e molduras novos no ./perfil`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -703,6 +704,7 @@ export function useAppStore() {
     missoes,
     tituloAtual,
     molduraAtual,
+    efeitoAtual,
     diary,
     setDiary,
     notes,

@@ -1,7 +1,8 @@
 import type { Habit, View } from '../types'
 import { addDays, dateKey, dayStat, fmtIn, hm, parseKey, remainingDays, toMin, weekStart } from '../lib'
 import { DIAS_LETRA, MOODS } from '../data'
-import { ComMoldura } from '../molduras'
+import { ComMoldura, EfeitoCard, PecaPixel } from '../molduras'
+import { MISSOES } from '../missoes'
 import { BlockBtn, CARD, Emoticon, HpBar, Icone, PixelCard, ProfilePhoto, Tag, TxtBtn, WithHelp } from '../ui'
 import type { IconeId } from '../ui'
 import { useApp } from '../store'
@@ -122,7 +123,8 @@ export function Dashboard() {
   return (
     <div className="space-y-4">
       {/* HEADER: foto + saudação + humores */}
-      <section className={`${CARD} p-4`}>
+      <section className={`${CARD} relative p-4`}>
+        <EfeitoCard efeito={app.efeitoAtual} />
         <div className="flex items-start gap-3">
           <ComMoldura moldura={app.molduraAtual}>
             <button
@@ -149,6 +151,17 @@ export function Dashboard() {
                 app.todayMoods.map((m, i) => <Emoticon key={i} id={m} size="sm" />)
               )}
             </div>
+            {app.missoes.completas.size > 0 && (
+              <button type="button" onClick={() => app.setView('perfil')} className="mt-1 flex flex-wrap gap-1" aria-label="emblemas das missões">
+                {MISSOES.filter((m) => app.missoes.completas.has(m.id))
+                  .slice(-8)
+                  .map((m) => (
+                    <span key={m.id} title={m.nome} className="flex h-6 w-6 items-center justify-center moldura bg-campo">
+                      <PecaPixel id={m.emblema} className="h-4 w-4" />
+                    </span>
+                  ))}
+              </button>
+            )}
             <BlockBtn tone="neon" size="sm" className="mt-2" onClick={() => app.startLog(null)}>
               [ + diário ]
             </BlockBtn>

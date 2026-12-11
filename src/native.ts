@@ -59,3 +59,9 @@ export function onAppPause(handler: () => void): () => void {
     void sub.then((h) => h.remove())
   }
 }
+
+/** abre um site fora do app (no navegador do celular). no app, o Capacitor manda links de outro site pro navegador */
+export function abrirSite(url: string) {
+  if (isNativeApp()) window.location.href = url
+  else window.open(url, '_blank', 'noopener,noreferrer')
+}
