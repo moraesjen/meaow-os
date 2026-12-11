@@ -11,8 +11,7 @@ import {
   casaData,
   casaDias,
   casaQuando,
-  casaSoma,
-  comprasMercado,
+  compraItem,
   duracaoItem,
   ESTADOS_ITEM,
   fimPrevisto,
@@ -24,11 +23,11 @@ import {
   sugestoesMercado,
 } from '../casa'
 import type { Sugestao } from '../casa'
-import { CasaChips, CasaLista, CasaNum, CasaSugestoes } from './Casa'
+import { CasaChips, CasaLista, CasaSugestoes } from './Casa'
 
 /* ============================================================
    ~/despensa — o que tem em casa (geladeira, despensa, limpeza...) e a lista do mercado.
-   o app aprende quanto cada coisa dura e sugere o que levar na próxima ida
+   o app aprende quanto cada coisa dura e sugere o que comprar
    ============================================================ */
 
 type DespAba = 'lista' | 'casa'
@@ -247,64 +246,7 @@ function DespCasaTab() {
   )
 }
 
-/** de quantos em quantos dias vai ao mercado e quando é a próxima ida */
-function DespIda() {
-  const app = useApp()
-  const d = app.despensa
-  const [editando, setEditando] = useState(() => !d.proxima)
-  const n = d.proxima ? casaDias(app.today, d.proxima) : 0
-  const ultima = [...d.idas].sort().pop()
-  const setIntervalo = (v: number) => app.setDespensa((p) => ({ ...p, intervalo: Math.max(1, Math.min(120, Math.round(v) || 1)) }))
-  return (
-    <PixelCard
-      title="mercado"
-      action={
-        <TxtBtn active={editando} onClick={() => setEditando((e) => !e)}>
-          {editando ? 'pronto' : 'mudar'}
-        </TxtBtn>
-      }
-      help="diga de quanto em quanto tempo vai ao mercado e quando é a próxima ida. as sugestões levam em conta o que deve acabar antes da ida seguinte. [ fiz as compras ] já marca a próxima pra daqui a esse tanto de dias."
-    >
-      {d.proxima ? (
-        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
-          próxima ida: <b>{casaData(d.proxima)}</b>
-          {n < 0 ? <Tag tone="salmao">era {casaQuando(n)}</Tag> : n <= 1 ? <Tag tone="neon">{casaQuando(n)}</Tag> : <span className="text-tinta-suave">· {casaQuando(n)}</span>}
-        </p>
-      ) : (
-        <p className="text-sm text-tinta-suave">// marque quando vai ao mercado</p>
-      )}
-      <p className="mt-1 text-xs text-tinta-suave">
-        vai a cada {d.intervalo} dias{ultima ? ` · última ida ${casaData(ultima)}` : ''}
-      </p>
-      {editando && (
-        <div className="mt-3 space-y-3 border-t-2 border-dashed border-linha pt-3">
-          <Labeled label="vou ao mercado a cada">
-            <div className="flex flex-wrap items-center gap-1">
-              {[7, 15, 30].map((v) => (
-                <TxtBtn key={v} active={d.intervalo === v} onClick={() => setIntervalo(v)} title={`a cada ${v} dias`}>
-                  {v}
-                </TxtBtn>
-              ))}
-              {/* o número e o "dias" andam juntos (antes o "dias" caía sozinho na linha de baixo) */}
-              <span className="flex items-center gap-1.5">
-                <CasaNum value={d.intervalo} onChange={setIntervalo} className="w-14" label="outro intervalo, em dias" />
-                <span className="text-xs">dias</span>
-              </span>
-            </div>
-          </Labeled>
-          <Labeled label="próxima ida">
-            <div className="flex flex-wrap items-center gap-2">
-              <Field type="date" className="w-44" value={d.proxima} onChange={(e) => app.setDespensa((p) => ({ ...p, proxima: e.target.value }))} aria-label="próxima ida" />
-              <TxtBtn onClick={() => app.setDespensa((p) => ({ ...p, proxima: casaSoma(app.today, p.intervalo) }))}>daqui a {d.intervalo} dias</TxtBtn>
-            </div>
-          </Labeled>
-        </div>
-      )}
-    </PixelCard>
-  )
-}
-
-/** aba "lista": a ida ao mercado, as sugestões e a lista por seção do mercado */
+/** aba "lista": as sugestões (pela despensa) e a lista por seção do mercado */
 function DespListaTab() {
   const app = useApp()
   const d = app.despensa
@@ -317,33 +259,31 @@ function DespListaTab() {
   }
   const pular = (s: Sugestao) => {
     set((p) => ({ ...p, dispensadas: [...p.dispensadas, s.id] }))
-    app.log(`[ ok ] "${s.nome}" fica pra outra ida`, () => set((p) => ({ ...p, dispensadas: p.dispensadas.filter((x) => x !== s.id) })))
+    app.log(`[ ok ] "${s.nome}" fica pra próxima compra`, () => set((p) => ({ ...p, dispensadas: p.dispensadas.filter((x) => x !== s.id) })))
   }
   const secaoDe = (i: ShopItem) => (d.itens.find((x) => x.id === i.ref) ?? d.itens.find((x) => mesmoNome(x.nome, i.nome)))?.lugar ?? adivinhaLugar(i.nome)
-  const comprar = (valor: number) => {
+  // marcou na lista = comprou: o item já vai pra despensa (dá pra desfazer pelo aviso)
+  const comprouItem = (it: ShopItem) => {
     const prev = app.despensa
-    const feitos = prev.lista.filter((x) => x.feito).length
-    const next = comprasMercado(prev, app.today)
+    const next = compraItem(prev, it.id, app.today)
     set(next)
-    const entry = valor > 0 && app.fin.cycleStart ? uid() : ''
-    if (entry) app.setFin((f) => addEntry(f, { id: entry, kind: 'gasto', date: app.today, desc: 'compras do mercado', categoria: 'mercado', valor }))
-    app.log(
-      `[ ok ] compras feitas${feitos ? `: ${feitos} ${feitos === 1 ? 'item voltou' : 'itens voltaram'} pra casa` : ''}${entry ? ` · -${brl(valor)} em mercado` : ''} · próxima ida ${casaData(next.proxima)}`,
-      () => {
-        set((cur) => (cur === next ? prev : cur))
-        if (entry) app.setFin((f) => removeEntry(f, entry))
-      },
-    )
+    app.log(`[ ok ] "${it.nome}" comprado: já está em casa`, () => set((cur) => (cur === next ? prev : cur)))
+  }
+  // o botão de baixo só lança o gasto do mercado nas finanças
+  const lancarGasto = (valor: number) => {
+    if (!(valor > 0) || !app.fin.cycleStart) return
+    const entry = uid()
+    app.setFin((f) => addEntry(f, { id: entry, kind: 'gasto', date: app.today, desc: 'compras do mercado', categoria: 'mercado', valor }))
+    app.log(`[ ok ] -${brl(valor)} em mercado`, () => app.setFin((f) => removeEntry(f, entry)))
   }
   return (
     <>
-      <DespIda />
       <CasaSugestoes
         itens={sugestoes}
         onAdd={addSug}
         onAll={addTodas}
         onSkip={pular}
-        help="o que acabou ou está acabando, o que é 'sempre compro' e o que, pelo tanto que costuma durar, deve acabar antes da ida seguinte. [ x ] deixa pra outra ida."
+        help="pela despensa: o que acabou ou está acabando, o que deve acabar nos próximos 7 dias (pelo tanto que costuma durar), o que é 'sempre compro' e o que você compra muito. [ x ] tira a sugestão até a próxima compra."
       />
       <CasaLista
         titulo="lista do mercado"
@@ -354,8 +294,9 @@ function DespListaTab() {
         categoria="mercado"
         placeholder="ex: café, pão, banana"
         depois='volta pra casa como "tem", com a data de hoje'
-        onComprar={comprar}
-        help="marque [X] o que for pegando. no fim, [ fiz as compras ]: o que estava no carrinho volta pra casa como 'tem' (e o app aprende de quanto em quanto tempo você compra), o resto fica pra próxima, e a próxima ida é marcada sozinha."
+        onComprar={lancarGasto}
+        onCheck={comprouItem}
+        help="marque [X] o que comprou: sai da lista e já entra em 'em casa' como 'tem', com a data de hoje (o app aprende de quanto em quanto tempo você compra). [ lançar quanto gastei ] põe o valor em ./financas, se quiser."
       />
     </>
   )

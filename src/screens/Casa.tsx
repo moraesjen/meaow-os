@@ -76,7 +76,7 @@ export function CasaSugestoes({ itens, onAdd, onAll, onSkip, help }: {
             </p>
             <p className="mt-0.5 text-[11px] leading-snug text-tinta-suave">{s.peso === 0 ? <Tag tone="salmao">{s.motivo}</Tag> : s.motivo}</p>
           </div>
-          <TxtBtn className="shrink-0" title="agora não (volta na próxima ida)" onClick={() => onSkip(s)}>
+          <TxtBtn className="shrink-0" title="agora não (volta depois da próxima compra)" onClick={() => onSkip(s)}>
             x
           </TxtBtn>
           <BlockBtn size="sm" tone="neon" onClick={() => onAdd(s)}>
@@ -92,7 +92,7 @@ export function CasaSugestoes({ itens, onAdd, onAll, onSkip, help }: {
  * lista de compras: [ ] / [X] (no carrinho), [ x ] tira, campo pra pôr mais coisa
  * e [ fiz as compras ] (com o valor gasto opcional, que vai pras finanças)
  */
-export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar, categoria, placeholder, help, depois }: {
+export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar, categoria, placeholder, help, depois, onCheck }: {
   titulo: string
   lista: ShopItem[]
   setLista: (fn: (l: ShopItem[]) => ShopItem[]) => void
@@ -107,6 +107,8 @@ export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar,
   help: ReactNode
   /** o que acontece com o que foi pro carrinho, em poucas palavras */
   depois: string
+  /** comprou: marcar já leva o item pra casa (sem carrinho); o botão de baixo fica só pra lançar o gasto */
+  onCheck?: (it: ShopItem) => void
 }) {
   const app = useApp()
   const [nome, setNome] = useState('')
@@ -121,7 +123,11 @@ export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar,
     setLista((l) => poeNaLista(l, n))
     setNome('')
   }
-  const toggle = (id: string) => setLista((l) => l.map((x) => (x.id === id ? { ...x, feito: !x.feito } : x)))
+  const toggle = (id: string) => {
+    const it = lista.find((x) => x.id === id)
+    if (onCheck && it) return onCheck(it)
+    setLista((l) => l.map((x) => (x.id === id ? { ...x, feito: !x.feito } : x)))
+  }
   const tirar = (it: ShopItem) => {
     const i = lista.findIndex((x) => x.id === it.id)
     setLista((l) => l.filter((x) => x.id !== it.id))
@@ -148,6 +154,8 @@ export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar,
       </div>
       {lista.length === 0 ? (
         <p className="pt-3 text-xs text-tinta-suave">// lista vazia</p>
+      ) : onCheck ? (
+        <p className="pt-2 text-xs text-tinta-suave">marque o que comprou: já vai pra casa</p>
       ) : (
         <p className="pt-2 text-xs text-tinta-suave">
           no carrinho:{' '}
@@ -180,10 +188,12 @@ export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar,
       ))}
       {fechando ? (
         <div className="mt-3 space-y-3 border-t-2 border-dashed border-linha pt-3 text-xs">
-          <p className="font-bold leading-relaxed">
-            {feitos ? `${feitos} no carrinho: ${depois}.` : 'nada marcado no carrinho.'}
-            {lista.length - feitos > 0 && ` ${lista.length - feitos} continua${lista.length - feitos > 1 ? 'm' : ''} na lista pra próxima.`}
-          </p>
+          {!onCheck && (
+            <p className="font-bold leading-relaxed">
+              {feitos ? `${feitos} no carrinho: ${depois}.` : 'nada marcado no carrinho.'}
+              {lista.length - feitos > 0 && ` ${lista.length - feitos} continua${lista.length - feitos > 1 ? 'm' : ''} na lista pra próxima.`}
+            </p>
+          )}
           {app.fin.cycleStart ? (
             <Labeled label="quanto gastou? (opcional)" hint={`vai pro extrato de ./financas, na categoria ${categoria}.`}>
               <MoneyField value={valor} onChange={setValor} onEnter={fechar} label="quanto gastou" />
@@ -201,8 +211,8 @@ export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar,
           </div>
         </div>
       ) : (
-        <BlockBtn tone="neon" className="mt-3 w-full" onClick={() => setFechando(true)}>
-          [ fiz as compras ]
+        <BlockBtn tone={onCheck ? 'white' : 'neon'} className="mt-3 w-full" onClick={() => setFechando(true)}>
+          {onCheck ? '[ lançar quanto gastei ]' : '[ fiz as compras ]'}
         </BlockBtn>
       )}
     </PixelCard>

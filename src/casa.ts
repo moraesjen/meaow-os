@@ -151,26 +151,29 @@ export function poeNaLista(l: ShopItem[], nome: string, ref?: string, qtd?: stri
   return [...l, { id: uid(), nome: n, ref, qtd: qtd?.trim() || undefined, feito: false }]
 }
 
+/** até quantos dias pra frente as sugestões olham (o que deve acabar nesse tempo já entra) */
+export const SUGESTAO_DIAS = 7
+
 /**
- * o que levar na próxima ida ao mercado: o que acabou ou está acabando, o que deve acabar antes
- * da ida depois dessa (pelo tanto que costuma durar) e o que é "sempre compro"
+ * o que comprar: o que acabou ou está acabando, o que pelo tanto que costuma durar deve acabar nos próximos dias,
+ * o que é "sempre compro" e o que você compra muito (3 vezes ou mais). não depende de dia de mercado: é pela despensa
  */
 export function sugestoesMercado(d: PantryData, hoje: string): Sugestao[] {
-  const ida = d.proxima && d.proxima >= hoje ? d.proxima : hoje
-  const seguinte = casaSoma(ida, d.intervalo)
+  const limite = casaSoma(hoje, SUGESTAO_DIAS)
   const out: Sugestao[] = []
   for (const it of d.itens) {
     if (d.dispensadas.includes(it.id) || naLista(d.lista, it.id, it.nome)) continue
     const dur = duracaoItem(it)
     const fim = fimPrevisto(it)
     const dura = dur ? (dur.base === 'acabou' ? `dura ~${dur.dias} dias` : `compra a cada ~${dur.dias} dias`) : ''
+    const vezes = unicos(it.compras).length
     let s: [number, string] | null = null
     if (it.estado === 'acabou') s = [0, 'acabou']
     else if (it.estado === 'acabando') s = [1, 'tá acabando']
     else if (fim && fim <= hoje) s = [2, `já deve estar no fim · ${dura}`]
-    else if (fim && fim <= ida) s = [2, `deve acabar ~${shortDate(fim)}, antes da ida · ${dura}`]
+    else if (fim && fim <= limite) s = [2, `deve acabar ~${shortDate(fim)} · ${dura}`]
     else if (it.sempre) s = [3, 'sempre compro']
-    else if (fim && fim <= seguinte) s = [4, `deve acabar ~${shortDate(fim)}, antes da ida seguinte · ${dura}`]
+    else if (vezes >= 3 && fim && casaDias(hoje, fim) <= SUGESTAO_DIAS * 2) s = [4, `você compra muito (${vezes}x) · ${dura}`]
     if (s) out.push({ id: it.id, nome: it.nome, qtd: it.qtd, peso: s[0], motivo: s[1] })
   }
   return out.sort((a, b) => a.peso - b.peso || a.nome.localeCompare(b.nome))
@@ -189,17 +192,17 @@ export function marcaEstado(it: PantryItem, estado: EstadoItem, hoje: string): P
 }
 
 /**
- * "fiz as compras": o que foi pro carrinho volta pra casa como "tem" (com a data da compra),
- * o que era novo vira item da despensa, e a próxima ida fica pra daqui a N dias
+ * comprou um item da lista: ele sai da lista e já entra na despensa como "tem", com a data de hoje
+ * (o app aprende de quanto em quanto tempo você compra). o que não existia na despensa vira item novo
  */
-export function comprasMercado(d: PantryData, hoje: string): PantryData {
-  let itens = d.itens
-  for (const s of d.lista.filter((x) => x.feito)) {
-    const it = itens.find((i) => i.id === s.ref) ?? itens.find((i) => mesmoNome(i.nome, s.nome))
-    if (it) itens = itens.map((i) => (i.id === it.id ? { ...i, estado: 'tem' as const, compras: comDia(i.compras, hoje), qtd: i.qtd || s.qtd } : i))
-    else itens = [...itens, { id: uid(), nome: s.nome, lugar: adivinhaLugar(s.nome), estado: 'tem', compras: [hoje], acabou: [], qtd: s.qtd }]
-  }
-  return { ...d, itens, lista: d.lista.filter((x) => !x.feito), idas: comDia(d.idas, hoje), proxima: casaSoma(hoje, d.intervalo), dispensadas: [] }
+export function compraItem(d: PantryData, shopId: string, hoje: string): PantryData {
+  const s = d.lista.find((x) => x.id === shopId)
+  if (!s) return d
+  const it = d.itens.find((i) => i.id === s.ref) ?? d.itens.find((i) => mesmoNome(i.nome, s.nome))
+  const itens = it
+    ? d.itens.map((i) => (i.id === it.id ? { ...i, estado: 'tem' as const, compras: comDia(i.compras, hoje), qtd: i.qtd || s.qtd } : i))
+    : [...d.itens, { id: uid(), nome: s.nome, lugar: adivinhaLugar(s.nome), estado: 'tem' as const, compras: [hoje], acabou: [], qtd: s.qtd }]
+  return { ...d, itens, lista: d.lista.filter((x) => x.id !== shopId), idas: comDia(d.idas, hoje), dispensadas: [] }
 }
 
 /* ---------------- pets ---------------- */
@@ -401,15 +404,9 @@ export interface Lembrete {
   aba: string
 }
 
-/** o que avisar no ~/: dia de mercado chegando, cuidado vencendo ou atrasado, ração/areia acabando */
+/** o que avisar no ~/: cuidado vencendo ou atrasado, ração/areia acabando */
 export function lembretesCasa(d: PantryData, p: PetsData, hoje: string): Lembrete[] {
   const out: Lembrete[] = []
-  if (d.proxima) {
-    const n = casaDias(hoje, d.proxima)
-    const na = d.lista.length ? ` · ${d.lista.length} na lista` : ''
-    if (n < 0) out.push({ id: 'mercado', dias: n, tom: 'salmao', etiqueta: 'mercado', tela: 'despensa', aba: 'lista', texto: `a ida ao mercado era ${casaQuando(n)}${na}` })
-    else if (n <= 1) out.push({ id: 'mercado', dias: n, tom: 'neon', etiqueta: 'mercado', tela: 'despensa', aba: 'lista', texto: `dia de mercado ${casaQuando(n)}${na}` })
-  }
   for (const c of p.cuidados) {
     const pet = p.pets.find((x) => x.id === c.petId)
     if (!pet) continue

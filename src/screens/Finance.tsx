@@ -36,6 +36,7 @@ import type { AdjustPart, FinanceCalc, LimitCalc, PurchaseCalc, SalaryPlan } fro
 import { CATEGORIAS_GASTO, defaultFinance } from '../data'
 import { BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Coracoes, Field, HelpBox, Labeled, MoneyField, PixelCard, QBtn, ScreenHeader, Segmented, SubTitle, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
+import { statsAba } from './StatsCasa'
 
 /* ============================================================
    ~/financas — saldo · cofre · extrato  (regras em ../finance.ts)
@@ -2121,6 +2122,16 @@ function Extrato({ c }: { c: FinanceCalc }) {
 
       <PixelCard
         title="resumo do mês"
+        action={
+          <TxtBtn
+            onClick={() => {
+              statsAba.inicial = 'gastos'
+              app.setView('stats')
+            }}
+          >
+            gráfico
+          </TxtBtn>
+        }
         help={
           <>
             <b>entrou</b>: o que você ganhou (salário, extras, pix...). ajuste pra mais entra como &quot;sem origem&quot;.

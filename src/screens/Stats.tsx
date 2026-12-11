@@ -6,13 +6,14 @@ import type { DayStat } from '../lib'
 import { DIAS, TODOS_HUMORES } from '../data'
 import { Badge, CARD, Emoticon, HpBar, PixelCard, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
+import { CasaView, GastosView, statsAba } from './StatsCasa'
 
 /* ============================================================
    ~/stats — progresso e métricas, calculados a partir do que fica
-   arquivado: tarefas concluídas, marcações de hábito, cronograma, diário, XP
+   arquivado: tarefas, hábitos, cronograma, diário, gastos (finanças) e casa (pets e despensa)
    ============================================================ */
 
-type StatsTab = 'semana' | 'habitos' | 'arquivo'
+type StatsTab = 'semana' | 'habitos' | 'gastos' | 'casa' | 'arquivo'
 
 function countMoods(list: DiaryEntry[]) {
   // a calma só aparece se tiver log antigo com ela
@@ -386,7 +387,11 @@ function ArchiveView() {
 
 export function StatsScreen() {
   const app = useApp()
-  const [tab, setTab] = useState<StatsTab>('semana')
+  const [tab, setTab] = useState<StatsTab>(() => {
+    const t = (statsAba.inicial || 'semana') as StatsTab
+    statsAba.inicial = ''
+    return t
+  })
   return (
     <div className="space-y-4">
       <ScreenHeader path="~/stats" onBack={() => app.setView('dashboard')} />
@@ -394,6 +399,8 @@ export function StatsScreen() {
         options={[
           { id: 'semana', label: 'semana' },
           { id: 'habitos', label: 'hábitos' },
+          { id: 'gastos', label: 'gastos' },
+          { id: 'casa', label: 'casa' },
           { id: 'arquivo', label: 'arquivo' },
         ]}
         value={tab}
@@ -401,6 +408,8 @@ export function StatsScreen() {
       />
       {tab === 'semana' && <WeekView />}
       {tab === 'habitos' && <HabitsProgress />}
+      {tab === 'gastos' && <GastosView />}
+      {tab === 'casa' && <CasaView />}
       {tab === 'arquivo' && <ArchiveView />}
     </div>
   )

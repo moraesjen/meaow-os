@@ -2,7 +2,7 @@
 
 App de gestão pessoal em pixel art fofo — React + Tailwind v4 + Vite, mobile-first (PWA / Capacitor).
 
-Visual: OS antigo fofo em pixel art. Cada card é uma janelinha com barra de título e três coraçõezinhos, a barra de abas embaixo é uma barra de tarefas (o `~/` na ponta, feito o botão iniciar, e até 4 atalhos com o caminho), e o `~/` tem a janela **meu computador**, como num explorador de arquivos antigo: barra de endereço, as 9 telas do app em ícone numa grade 3x3 e o contador de objetos. Os ícones (`Icone` em `src/ui.tsx`) são versões minimalistas dos desenhos de referência, todos na mesma grade de 15x15 e do mesmo tamanho (30px): cada letra vira uma cor do tema (`--color-ic-*` em `src/index.css`), então eles trocam de cor junto com o tema. O endereço mostra `C:\meaow\<nome>\`. Borda fina de cantos de pixel (`moldura`) e sombra suave. Em `~/perfil → tema` dá pra escolher a paleta, cada uma mostrada como uma janelinha, uma pra cada paleta de referência. Cada tema tem o nome da cor principal e o código dela, como num computador. Claros: rosa `#ca217c` (padrão), vinho `#7e2a53`, púrpura `#872d72`, violeta `#7546e8`, marinho `#2f3a6e`, azul `#1747bb`, azul-aço `#477698`, vermelho `#a30002`, bordô `#781727`, castanho `#724e4d`, marrom `#7a3b2e` e bege `#dcc8a4`. Escuros: preto `#0e0e12` (só tons de preto e cinza), azul-noite `#0f1328` e escarlate `#bb040b`. A cor principal é a forte do tema, menos no bege (as janelas), no preto (o fundo) e no azul-noite (as janelas). Por dentro cada tema guarda o id antigo (rosa, framboesa, amora, uva, hortensia, mirtilo, algodao, morango, cereja, figo, chocolate, outono, preto, noite, brasa), que é o que fica salvo, então ninguém perde o tema escolhido. Cada paleta vai do bem claro ao bem escuro: fundo e janelas, a barra de título, uma cor forte pro que está escolhido, uma de destaque (botão principal, o que já foi feito, barras) e o tom mais escuro (ou o mais claro, nos escuros) no texto. Campos, botões e caixinhas usam a cor `campo` (branca nos claros, cinza-escura nos escuros), e nos escuros o papel das notas continua claro (classe `papel`). Quem tinha escolhido um tema antigo (lavanda, menta, pêssego, céu, baunilha) passa pro parecido de agora. As cores ficam em `src/index.css` com nome de papel (fundo, janela, faixa, forte, destaque, tinta...), e cada tema troca só os valores. Os humores (alegria, raiva, tristeza, calma e tédio) são carinhas desenhadas em vetor (`Emoticon` em `src/ui.tsx`), de traço macio, com brilho e bochechas esfumadas, e cada uma puxa uma cor do tema (classes `.humor-*` em `src/index.css`): alegria o pastel, raiva a cor forte, tristeza o destaque, calma a cor das barras e tédio um pastel apagado. Assim elas mudam junto com o tema, inclusive nos escuros.
+Visual: OS antigo fofo em pixel art. Cada card é uma janelinha com barra de título e três coraçõezinhos, a barra de abas embaixo é uma barra de tarefas (o `~/` na ponta, feito o botão iniciar, e até 4 atalhos com o caminho), e o `~/` tem a janela **meu computador**, como num explorador de arquivos antigo: barra de endereço, as 9 telas do app em ícone numa grade 3x3 e o contador de objetos. Os ícones (`Icone` em `src/ui.tsx`) são versões minimalistas dos desenhos de referência, todos na mesma grade de 15x15 e do mesmo tamanho (30px): cada letra vira uma cor do tema (`--color-ic-*` em `src/index.css`), então eles trocam de cor junto com o tema. O endereço mostra `C:\meaow\<nome>\`. Borda fina de cantos de pixel (`moldura`) e sombra suave. Em `~/perfil → tema` dá pra escolher a paleta, cada uma mostrada como uma janelinha, uma pra cada paleta de referência. Cada tema tem o nome da cor principal e o código dela, como num computador. Claros: rosa `#ca217c` (padrão), vinho `#7e2a53`, púrpura `#872d72`, violeta `#7546e8`, marinho `#2f3a6e`, azul `#1747bb`, azul-aço `#477698`, vermelho `#a30002`, bordô `#781727`, castanho `#724e4d`, marrom `#7a3b2e`, bege `#dcc8a4`, orquídea `#a577b5`, hortelã `#7c5687`, carmesim `#9b1f39` e oliva `#626749`. Escuros: preto `#0e0e12` (só tons de preto e cinza), azul-noite `#0f1328`, escarlate `#bb040b`, pink `#cf3c72` e laranja `#fd6d3b`. A cor principal é a forte do tema, menos no bege (as janelas), no preto (o fundo) e no azul-noite (as janelas). Por dentro cada tema guarda o id antigo (rosa, framboesa, amora, uva, hortensia, mirtilo, algodao, morango, cereja, figo, chocolate, outono, preto, noite, brasa), que é o que fica salvo, então ninguém perde o tema escolhido. Cada paleta vai do bem claro ao bem escuro: fundo e janelas, a barra de título, uma cor forte pro que está escolhido, uma de destaque (botão principal, o que já foi feito, barras) e o tom mais escuro (ou o mais claro, nos escuros) no texto. Campos, botões e caixinhas usam a cor `campo` (branca nos claros, cinza-escura nos escuros), e nos escuros o papel das notas continua claro (classe `papel`). Quem tinha escolhido um tema antigo (lavanda, menta, pêssego, céu, baunilha) passa pro parecido de agora. As cores ficam em `src/index.css` com nome de papel (fundo, janela, faixa, forte, destaque, tinta...), e cada tema troca só os valores. Os humores (alegria, tristeza, raiva e tédio) são carinhas em pixel art no estilo dos emojis amarelos de 8-bit (`Emoticon` em `src/ui.tsx`, grade de 18x18): contorno marrom, brilho, sombra e bochechas. As cores delas são fixas, não mudam com o tema. A calma saiu da escolha, mas continua nos logs antigos.
 
 ## Rodar
 
@@ -21,9 +21,9 @@ npm run dev
 | --- | --- |
 | `~/` | humor, to-do de hoje (cronograma fixo + tarefas), sua semana, hábitos, notas rápidas. Toque na foto → perfil |
 | `./cron` | só o cronograma: **ver o dia** (00h–23h, qualquer dia) e **cronograma fixo** (a semana padrão) |
-| `./diario` | logs com humor opcional, tags e Last.fm |
-| `./notas` | notas com rich text, 7 papéis de parede, adesivos (PNG) e arquivo |
-| `./stats` | progresso: semana dia a dia, hábitos nas últimas 8 semanas, semanas e tarefas arquivadas |
+| `./diario` | logs com humor opcional e tags |
+| `./notas` | notas com rich text, 16 papéis de parede (estampas, janelinhas de programa, post-it, quadriculado, recorte, ondinha, mural, pudim, hamster), cartelas de adesivo e arquivo |
+| `./stats` | progresso: semana dia a dia, hábitos nas últimas 8 semanas, gastos (gráfico do que saiu por mês e pra onde foi), casa (cuidados dos pets, ração por mês, o que mais compra na despensa), semanas e tarefas arquivadas |
 | `./financas` | saldo · cofre · extrato |
 
 A barra de baixo mostra o `~/` e até 4 atalhos (no começo: `./cron`, `./diario`, `./notas` e `./financas`). Em `~/perfil → barra de baixo` dá pra escolher quais telas ficam nela, na mesma ordem do meu computador. As outras (perfil, hábitos, stats, despensa, pets...) abrem pelo **meu computador**, no `~/`, que fica aceso na barra quando a tela aberta não tem atalho.
@@ -86,7 +86,7 @@ src/
     Cron.tsx         ./cron
     Profile.tsx      ~/perfil
     Habits.tsx       ~/habitos
-    Diary.tsx        ./diario + Last.fm
+    Diary.tsx        ./diario
     Notes.tsx        ./notas
     Stats.tsx        ./stats
     Finance.tsx      ./financas
@@ -111,6 +111,8 @@ scripts/gen-assets.ps1   regenera os PNGs (npm run assets, Windows)
 
 **Diário**: o log aberto salva sozinho; dá pra mudar o **dia e a hora** (esqueceu de escrever na hora) e apagar a entrada.
 
+**Despensa**: a lista do mercado está ligada à despensa: marcar `[X]` num item = comprei, e ele já sai da lista e entra em "em casa" como "tem", com a data de hoje (dá pra desfazer pelo aviso). `[ lançar quanto gastei ]` põe o valor em `./financas`, se quiser. Não tem mais dia de ida ao mercado: as sugestões vêm da própria despensa (o que acabou, está acabando, deve acabar nos próximos 7 dias pelo tanto que costuma durar, "sempre compro" e o que você compra muito).
+
 **Notas**: estampas no fundo inteiro com o texto num contêiner translúcido; adesivos prontos ou PNG do celular (arrastar, girar, mudar tamanho), sempre dentro do papel da nota (até os salvos num aparelho de tela maior). A lista mostra só o papel com o título e o começo do texto; arquivar (tira da lista sem apagar) e apagar ficam dentro da nota. Nota criada e deixada vazia some sozinha ao sair.
 
 **Finanças**: `em conta − cofre − sobras guardadas = saldo livre`. A tela mostra só números e botões: cada card, cada parte do cofre e os campos que precisam de explicação têm um `[ ? ]`, que abre o "como funciona" ali mesmo (toque de novo pra fechar).
@@ -133,25 +135,6 @@ scripts/gen-assets.ps1   regenera os PNGs (npm run assets, Windows)
 - **Entrou dinheiro sem esperar?** No card "registrar", escolha `+ recebi (entrada)`, diga de onde veio (pix da tia, reembolso, venda...) e, se quiser, o tipo (presente, reembolso, venda, pix, extra; sem escolher fica "extra"). Vai pro "em conta" e pro saldo livre e aparece com + verde. No extrato, cada dia mostra o **saldo no fim do dia**, como no app do banco.
 - **Lançou errado?** Logo depois de lançar aparece `lançado: … [ editar ] [ desfazer ]` no card "registrar"; a aba saldo mostra os **últimos 5 lançamentos** e o extrato mostra todos (toque em qualquer um pra mudar valor, descrição, categoria ou data, ou apagar). O saldo se corrige na hora, e apagar desfaz o que o lançamento tinha feito (conta paga volta pro cofre, compra volta pra lista, "recebi" volta pro a receber). Lançou um gasto que era entrada (ou o contrário)? Na edição dá pra trocar o lado. Contas, limites, compras, "a receber" e sobras também se editam tocando no nome (não dá pra ter dois limites com o mesmo nome). Valores são formatados enquanto você digita (1200 → 1.200).
 - Dados da versão anterior são convertidos sozinhos, mantendo o mesmo saldo.
-
-## Last.fm (opcional)
-
-1. Entre no Last.fm e crie uma chave em https://www.last.fm/api/account/create (qualquer nome de aplicação).
-2. Copie a **API key** (o "shared secret" não é necessário — não compartilhe).
-3. No app, abra `./diario`, toque em `[ conectar ]` no card last.fm, preencha usuário e API key e toque em `[ conectar ]` (a conexão é testada antes de salvar). A chave fica nas configurações do app e, com a nuvem ligada, vai junto pros outros aparelhos.
-
-Ou crie um `.env` (veja `.env.example`) com `VITE_LASTFM_USER` e `VITE_LASTFM_API_KEY`.
-
-### Collage da semana
-
-No card last.fm, `[ collage da semana ]` abre ali mesmo (sem pop-up) uma collage com as capas dos álbuns que você mais ouviu nos **últimos 7 dias**, do mais ouvido pro menos (no empate, o que tocou por último vem antes):
-
-- o app conta os seus **scrobbles das últimas 168 horas até agora**, um por um (`user.getrecenttracks`, 200 por página, no máximo 3 páginas ao mesmo tempo). O ranking pronto do Last.fm (`user.gettopalbums`) fica em cache e demora pra atualizar, por isso não bate com o perfil e não é usado. Não contam a faixa tocando agora (ainda não virou scrobble) nem faixa sem álbum; o mesmo álbum escrito com maiúsculas ou espaços diferentes conta como um só (artista + álbum);
-- escolha a grade (3x3, 4x4 ou 5x5) e se os **nomes** vão em cima das capas (álbum, artista e quantas vezes tocou), e toque em `[ montar collage ]`;
-- a imagem é um PNG com 300 px por capa e um rodapé nas cores do tema (os três coraçõezinhos, seu usuário e a janela contada, ex.: 22/11 a 29/11). Álbum sem capa no Last.fm vira o disquinho do card. Se a semana teve menos álbuns que a grade, os quadrados que sobram ficam vazios e o app avisa;
-- `[ salvar imagem ]` baixa o `meaow-lastfm-AAAA-MM-DD.png` no navegador; no APK, abre o compartilhar do Android (galeria, WhatsApp, Drive...).
-
-A chamada da API e o desenho da collage ficam em `src/lastfm.ts`.
 
 ## Android (APK)
 
