@@ -2272,6 +2272,55 @@ function EntryRow({ e, showDate }: { e: Entry; showDate?: boolean }) {
   )
 }
 
+/**
+ * voltou pro app no meio do mês: o que saiu antes disso e não foi lançado não aparece no "saiu".
+ * dizendo quanto tinha antes do mês começar, o app mostra esse resto como "saiu antes de voltar pro app" e a conta fecha.
+ */
+function AntesDoApp() {
+  const app = useApp()
+  const f = app.fin
+  const [edit, setEdit] = useState(false)
+  const [v, setV] = useState(f.antesDoApp != null ? moneyToInput(f.antesDoApp) : '')
+  const salvar = () => {
+    if (!v.trim()) return app.log('[ !! ] digite quanto tinha (pode ser 0)')
+    const valor = parseMoney(v)
+    app.setFin((x) => ({ ...x, antesDoApp: valor }))
+    app.log('[ ok ] agora o saiu do mês conta o que saiu antes de voltar pro app')
+    setEdit(false)
+  }
+  const dia = finDate(f.cycleStart || f.inicio, app.today)
+  if (f.antesDoApp != null && !edit)
+    return (
+      <p className="mt-2 text-[11px] text-tinta-suave">
+        antes do dia {dia} você tinha <b>{brl(f.antesDoApp)}</b>.{' '}
+        <TxtBtn className="inline-flex min-h-0" onClick={() => setEdit(true)}>
+          mudar
+        </TxtBtn>
+      </p>
+    )
+  return (
+    <div className="mt-3 space-y-2 moldura bg-claro p-3 text-xs">
+      <p>
+        <b>sobrou demais?</b> você voltou pro app no dia {finDate(f.inicio, app.today)}, no meio do mês. o que saiu entre o dia {dia} e esse dia e não
+        foi lançado não entra no <b>saiu</b>, então o <b>sobrou</b> fica maior do que foi.
+      </p>
+      <p>
+        quanto tinha na conta <b>antes do dia {dia}</b> (antes do salário cair)? o resto vira &quot;saiu antes de voltar pro app&quot; e vai diminuindo conforme você
+        lança os gastos dessas datas.
+      </p>
+      <div className="flex items-end gap-2">
+        <Labeled label="tinha" className="flex-1">
+          <MoneyField value={v} onChange={setV} onEnter={salvar} placeholder="ex: 0,00" />
+        </Labeled>
+        <BlockBtn tone="neon" size="sm" onClick={salvar}>
+          [ salvar ]
+        </BlockBtn>
+      </div>
+      {edit && <TxtBtn onClick={() => setEdit(false)}>cancelar</TxtBtn>}
+    </div>
+  )
+}
+
 function Extrato({ c }: { c: FinanceCalc }) {
   const app = useApp()
   const f = app.fin
@@ -2382,6 +2431,7 @@ function Extrato({ c }: { c: FinanceCalc }) {
           <span>{r.resultado >= 0 ? 'sobrou no mês' : 'gastou mais do que ganhou'}</span>
           <span>{signed(r.resultado)}</span>
         </div>
+        {f.saldoInicio != null && f.inicio > start && f.inicio < end && <AntesDoApp />}
         {(r.emprestou > 0.005 || r.devolveram > 0.005) && (
           <div className="mt-2 border-t border-dashed border-linha/60 pt-2 text-xs">
             <p className="mb-1 font-bold">empréstimos (fora da conta acima)</p>
