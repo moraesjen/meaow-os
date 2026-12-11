@@ -17,7 +17,7 @@ type StatsTab = 'semana' | 'habitos' | 'gastos' | 'casa' | 'arquivo'
 
 function countMoods(list: DiaryEntry[]) {
   // a calma só aparece se tiver log antigo com ela
-  return TODOS_HUMORES.map((m) => ({ id: m.id, n: list.filter((e) => e.mood === m.id).length })).filter((m) => m.n > 0 || m.id !== 'calma')
+  return TODOS_HUMORES.map((m) => ({ id: m.id, n: list.filter((e) => e.mood === m.id).length })).filter((m) => m.n > 0 || (m.id !== 'calma' && m.id !== 'chapado'))
 }
 
 /** humor mais frequente do dia (empate: o mais recente) */

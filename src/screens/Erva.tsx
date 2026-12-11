@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { addEntry, removeEntry } from '../finance'
 import { brl, parseMoney, shortDate, uid } from '../lib'
 import { useApp } from '../store'
-import { BlockBtn, ConfirmDelete, Field, HelpBox, HpBar, Labeled, MoneyField, PixelCard, ScreenHeader, Stepper, Tag, TxtBtn } from '../ui'
+import { BlockBtn, ConfirmDelete, Emoticon, Field, HelpBox, HpBar, Icone, Labeled, MoneyField, PixelCard, ScreenHeader, Stepper, Tag, TxtBtn } from '../ui'
 import { comprar, estoque, fumar, gramas, nomeMes, pesar, porMes, precoGrama, previsao, ritmo, ultimaPesagem } from '../erva'
 import type { ErvaData } from '../erva'
 import { CasaNum } from './Casa'
@@ -55,7 +55,8 @@ function Estoque() {
       help={`toque [ + 1 beck ] cada vez que fumar: sai ${gramas(d.porBeck)} do estoque (fino tira menos, gordo tira mais). a previsão usa o seu ritmo dos últimos 14 dias. de vez em quando pese o que sobrou: o app acerta o estoque e descobre quanto vai num beck seu de verdade.`}
     >
       <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
+        <Icone id="folha" className="h-[45px] w-[45px] shrink-0" />
+        <div className="min-w-0 flex-1">
           <p className="font-pixel text-4xl leading-none">{gramas(tem)}</p>
           <p className="mt-1 text-xs text-tinta-suave">≈ {becksTxt(Math.floor(tem / d.porBeck + 0.001))} de {gramas(d.porBeck)}</p>
         </div>
@@ -98,6 +99,19 @@ function Estoque() {
       <BlockBtn tone="neon" className="mt-2 w-full" onClick={fumou}>
         + 1 beck ({gramas(g)})
       </BlockBtn>
+      {/* o humor secreto: abre um log no diário já com ele (no dia que tem beck, ele também aparece na home e no diário) */}
+      <button
+        type="button"
+        onClick={() => app.startLog('chapado')}
+        className="-mx-4 -mb-4 mt-4 flex w-[calc(100%+2rem)] items-center gap-2 border-t-2 border-dashed border-linha bg-claro px-4 py-2 text-left text-xs active:bg-destaque"
+      >
+        <Emoticon id="chapado" />
+        <span className="min-w-0 flex-1">
+          <b>humor secreto: chapadão</b>
+          <span className="block text-tinta-suave">anotar no diário</span>
+        </span>
+        <span className="shrink-0 font-bold">[ abrir ]</span>
+      </button>
     </PixelCard>
   )
 }

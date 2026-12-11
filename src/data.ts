@@ -126,7 +126,9 @@ export const MOODS: { id: MoodId; label: string }[] = [
   { id: 'entediada', label: 'tédio' },
 ]
 /** todos, com a calma (que saiu da escolha, mas continua nos logs antigos e nas contas) */
-export const TODOS_HUMORES: { id: MoodId; label: string }[] = [...MOODS, { id: 'calma', label: 'calma' }]
+/** humor secreto: só aparece pra escolher no dia em que teve beck marcado em ~/erva (e sempre dentro da ~/erva) */
+export const HUMOR_SECRETO: { id: MoodId; label: string } = { id: 'chapado', label: 'chapadão' }
+export const TODOS_HUMORES: { id: MoodId; label: string }[] = [...MOODS, { id: 'calma', label: 'calma' }, HUMOR_SECRETO]
 // os ids ficam como estavam (o diário guarda eles); o que aparece na tela é o label
 export const moodLabel = (id: MoodId) => TODOS_HUMORES.find((m) => m.id === id)?.label ?? id
 

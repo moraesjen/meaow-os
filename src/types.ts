@@ -17,7 +17,7 @@ export type View =
   | 'erva' // ~/erva: estoque em gramas, becks, compras e quanto gasta por mês
 
 /** 5 humores (carinhas desenhadas nas cores do tema) */
-export type MoodId = 'feliz' | 'raiva' | 'triste' | 'calma' | 'entediada'
+export type MoodId = 'feliz' | 'raiva' | 'triste' | 'calma' | 'entediada' | 'chapado'
 
 /* ---------------- cronograma + to-do ---------------- */
 

@@ -237,6 +237,8 @@ const PALETA_HUMOR: Record<MoodId, Record<string, string>> = {
   raiva: { O: '#B05E62', Y: '#F8BDB8', L: '#FDE0DC', H: '#EE9F99', K: '#6E2F35', R: '#EC8C8F', V: '#D9464F' },
   entediada: { O: '#877B9F', Y: '#DED6EC', L: '#F2EEF8', H: '#C5BBDA', K: '#4F4664', R: '#EEC3D4', N: '#8C82A6' },
   calma: { O: '#6F9B6B', Y: '#CDEBC9', L: '#E9F6E7', H: '#ADD6A8', K: '#3F5E3D', R: '#F2BDC6' },
+  // o secreto: verdinho, olho vermelho e caído, sorrisão e a fumacinha
+  chapado: { O: '#4F8A45', Y: '#BFE6A3', L: '#E4F6D6', H: '#93CC78', K: '#2B4524', R: '#F2B8B8', V: '#EE7F7F', N: '#A3AE9F' },
 }
 const ROSTO_BASE = [
   '......OOOOOO......',
@@ -295,6 +297,12 @@ const TRACOS_HUMOR: Record<MoodId, [number, string[]][]> = {
   calma: [
     [7, ['...K..K....K..K...', '....KK......KK....']],
     [10, ['..RR..........RR..', '.......K..K.......', '........KK........']],
+  ],
+  // chapadão: pálpebra pesada em cima do olho vermelho, sorrisão bobo e fumacinha subindo
+  chapado: [
+    [0, ['.............NN...', '............N..N..', '..............N.N.', '...............NN.']],
+    [6, ['...KKKK....KKKK...', '...VVKV....VVKV...', '....VV......VV....']],
+    [10, ['..RR..........RR..', '.....K......K.....', '......KKKKKK......']],
   ],
 }
 /** rosto + traços -> um caminho por cor (pixels vizinhos da mesma cor viram um retângulo só) */
@@ -795,19 +803,19 @@ export const ICONES = {
   ],
   folha: [
     '.......T.......',
+    '......TET......',
     '......TFT......',
-    '.....TEFET.....',
-    '.T...TEFET...T.',
-    'TLT..TLFET..TET',
-    'TEET.TEFET.TEET',
-    '.TEETTEFETTEET.',
-    '..TEEFEFEFEET..',
-    'TTTTTEEFEETTTTT',
-    'TLEEEEFFFEEEEET',
-    '.TTTEEEFEEETTT.',
-    '....TTTDTTT....',
-    '......TDT......',
-    '......TDT......',
+    '.TT..TEFFT..TT.',
+    '.TETTEFFFFTTFT.',
+    '.TEFFFFFFFFFFT.',
+    'TTFFFWFFFWFFFTT',
+    'TFFFFTFFFTFFFFT',
+    '.TTFFTFFFTFFTT.',
+    '.TFTFFFFFFFTFT.',
+    'TTFFFFFFFFFFFTT',
+    '.TFFFFFFFFFFFT.',
+    '..TTTTTFTTTTT..',
+    '......TFT......',
     '......TTT......',
   ],
 } satisfies Record<string, readonly string[]>

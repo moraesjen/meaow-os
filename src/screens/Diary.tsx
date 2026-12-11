@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DiaryEntry } from '../types'
 import { norm } from '../lib'
-import { MOODS, TODOS_HUMORES } from '../data'
+import { HUMOR_SECRETO, MOODS, TODOS_HUMORES } from '../data'
 import { Badge, BlockBtn, CARD, ConfirmDelete, Emoticon, Field, Labeled, PixelCard, ScreenHeader, TxtBtn } from '../ui'
 import { useApp } from '../store'
 
@@ -89,6 +89,8 @@ export function DiaryScreen() {
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([d, list]) => [d, list.sort((a, b) => b.time.localeCompare(a.time))] as const)
   }, [app.diary, app.activeLogId])
 
+  /** humor secreto (chapadão): aparece no dia em que teve beck em ~/erva */
+  const secreto = app.erva.becks.some((b) => b.date === app.today)
   const todayCounts = TODOS_HUMORES.map((m) => ({ id: m.id, n: app.todayMoods.filter((x) => x === m.id).length })).filter((x) => x.n > 0)
 
   const editEntry = (id: string) => {
@@ -115,7 +117,7 @@ export function DiaryScreen() {
           <div>
             <p className="mb-1 text-xs font-bold">humor (opcional)</p>
             <div className="flex justify-around">
-              {MOODS.map((m) => (
+              {(secreto || active.mood === 'chapado' ? [...MOODS, HUMOR_SECRETO] : MOODS).map((m) => (
                 <span key={m.id} className={`border-2 ${active.mood === m.id ? 'border-linha bg-destaque' : 'border-transparent'}`}>
                   <Emoticon id={m.id} label={m.label} onClick={() => patch(active.id, { mood: active.mood === m.id ? null : m.id })} />
                 </span>
@@ -154,7 +156,7 @@ export function DiaryScreen() {
             ))}
           </div>
           <div className="flex justify-around">
-            {MOODS.map((m) => (
+            {(secreto ? [...MOODS, HUMOR_SECRETO] : MOODS).map((m) => (
               <Emoticon key={m.id} id={m.id} label={m.label} onClick={() => app.startLog(m.id)} />
             ))}
           </div>
