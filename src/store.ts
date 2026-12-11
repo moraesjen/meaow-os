@@ -2,6 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import type { DayItem, DiaryEntry, DoneTask, FinanceState, Habit, HabitWeek, Meta, MoodId, Note, PantryData, PetsData, Profile, RoutineItem, Settings, Task, View } from './types'
 import { calcFinance, currentEnd, migrateFinance, turnDue } from './finance'
 import { defaultDespensa, defaultPets, fixDespensa, fixPets } from './casa'
+import { defaultErva, fixErva } from './erva'
+import type { ErvaData } from './erva'
 import { estadoMissoes, MISSOES, nomePremio, TITULO_INICIAL } from './missoes'
 import {
   addDays,
@@ -207,6 +209,10 @@ export function useAppStore() {
   const [petsRaw, setPetsRaw] = usePersisted<PetsData>('pets', defaultPets)
   const pets = useMemo(() => fixPets(petsRaw), [petsRaw])
   const setPets = (v: PetsData | ((p: PetsData) => PetsData)) => setPetsRaw((r) => (typeof v === 'function' ? v(fixPets(r)) : v))
+  /** ~/erva: estoque em gramas, becks e compras */
+  const [ervaRaw, setErvaRaw] = usePersisted<ErvaData>('erva', defaultErva)
+  const erva = useMemo(() => fixErva(ervaRaw), [ervaRaw])
+  const setErva = (v: ErvaData | ((p: ErvaData) => ErvaData)) => setErvaRaw((r) => (typeof v === 'function' ? v(fixErva(r)) : v))
 
   const [activeLogId, setActiveLogId] = useState<string | null>(null)
   const [activeNoteId, setActiveNoteId] = useState<string | null>(() => ui0.note ?? null)
@@ -718,6 +724,8 @@ export function useAppStore() {
     setDespensa,
     pets,
     setPets,
+    erva,
+    setErva,
     settings,
     setSettings,
     // derivados

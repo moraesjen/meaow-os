@@ -63,6 +63,7 @@
   --color-ic-vermelho-escuro: color-mix(in oklab, #B93A45 88%, var(--color-forte));
   --color-ic-azul: color-mix(in oklab, #86CDF2 86%, var(--color-forte));
   --color-ic-verde: color-mix(in oklab, #7FCF72 86%, var(--color-forte));
+  --color-ic-verde-escuro: color-mix(in oklab, #3F8F47 86%, var(--color-forte));
   --color-ic-papel: color-mix(in oklab, #FFF9EA 92%, var(--color-forte));
   --color-ic-madeira: color-mix(in oklab, #D59A63 88%, var(--color-forte));
   --color-ic-madeira-escura: color-mix(in oklab, #A56A3E 88%, var(--color-forte));

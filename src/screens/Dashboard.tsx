@@ -27,6 +27,7 @@ const ATALHOS: { v: View; label: string; icone: IconeId }[] = [
   { v: 'financas', label: 'finanças', icone: 'porquinho' },
   { v: 'despensa', label: 'despensa', icone: 'geladeira' },
   { v: 'pets', label: 'pets', icone: 'patinha' },
+  { v: 'erva', label: 'erva', icone: 'folha' },
 ]
 
 function HabitRow({ habit }: { habit: Habit }) {
