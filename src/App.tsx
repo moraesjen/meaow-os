@@ -84,7 +84,7 @@ function BootScreen({ onDone }: { onDone: () => void }) {
 function StatusBar() {
   const app = useApp()
   const { totalItems: total, doneItems: feitos } = app
-  const chip = app.status === 'otimizado' ? 'bg-forte px-1 text-white' : app.status === 'pendente' ? 'bg-salmao px-1' : ''
+  const chip = app.status === 'otimizado' ? 'bg-forte px-1.5 text-white' : app.status === 'pendente' ? 'bg-salmao px-1.5' : ''
   const texto = total === 0 ? 'nada pra hoje' : app.status === 'otimizado' ? 'tudo feito' : app.status === 'pendente' ? 'atrasado' : 'em andamento'
   return (
     <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] text-xs font-bold">
@@ -92,12 +92,14 @@ function StatusBar() {
         type="button"
         onClick={() => app.setView('dashboard')}
         aria-label={`hoje: ${texto}, ${feitos} de ${total} feitos. abre o to-do de hoje`}
-        className="min-w-0 truncate text-left"
+        className="flex min-h-[24px] min-w-0 items-center gap-1.5 text-left leading-none"
       >
-        hoje: <span className={chip}>{texto}</span>
+        <span className="shrink-0">hoje:</span>
+        {/* a etiqueta tem altura fixa e o texto centrado nela: fica na mesma linha da barrinha da direita */}
+        <span className={`inline-flex h-5 min-w-0 items-center truncate ${chip}`}>{texto}</span>
       </button>
       {total > 0 && (
-        <span className="flex shrink-0 items-center gap-2" aria-hidden>
+        <span className="flex h-5 shrink-0 items-center gap-2 leading-none" aria-hidden>
           <span className="relative block h-3 w-16 moldura bg-campo">
             <span className="absolute inset-y-0 left-0 bg-barra" style={{ width: `${(feitos / total) * 100}%` }} />
           </span>
@@ -197,6 +199,9 @@ function useAppHeight() {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
         root.style.setProperty('--app-h', `${Math.round(vv.height)}px`)
+        // quando o Android não encolhe a janela (tela de ponta a ponta), o navegador desliza a "janela visível" pra baixo
+        // pra mostrar o cursor; o app acompanha esse deslize, então ele fica sempre inteiro em cima do teclado
+        root.style.setProperty('--app-top', `${Math.max(0, Math.round(vv.offsetTop))}px`)
         // se o navegador já tinha empurrado a página, desfaz (o cursor continua visível: o <main> rola até ele)
         if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) window.scrollTo(0, 0)
         const el = document.activeElement
@@ -205,8 +210,8 @@ function useAppHeight() {
             // texto longo (notas): leva só a linha do cursor pra cima do teclado, sem pular pro fim da nota
             const sel = window.getSelection()
             const r = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null
-            if (r && r.height && r.bottom > vv.height - 16) document.querySelector('main')?.scrollBy({ top: r.bottom - vv.height + 48 })
-          } else if (el.getBoundingClientRect().bottom > vv.height - 16) {
+            if (r && r.height && r.bottom - vv.offsetTop > vv.height - 16) document.querySelector('main')?.scrollBy({ top: r.bottom - vv.offsetTop - vv.height + 48 })
+          } else if (el.getBoundingClientRect().bottom - vv.offsetTop > vv.height - 16) {
             el.scrollIntoView({ block: 'nearest' })
           }
         }
@@ -220,6 +225,7 @@ function useAppHeight() {
       vv.removeEventListener('resize', update)
       vv.removeEventListener('scroll', update)
       root.style.removeProperty('--app-h')
+      root.style.removeProperty('--app-top')
     }
   }, [])
 }
@@ -371,7 +377,7 @@ function Shell() {
   }
 
   return (
-    <div className="flex h-[var(--app-h,100dvh)] w-full justify-center overflow-hidden bg-fundo font-mono text-tinta">
+    <div className="fixed inset-x-0 top-[var(--app-top,0px)] flex h-[var(--app-h,100dvh)] w-full justify-center overflow-hidden bg-fundo font-mono text-tinta">
       <div className="relative flex h-full w-full max-w-md flex-col">
         <StatusBar />
         <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2">

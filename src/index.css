@@ -273,14 +273,9 @@ body {
 }
 .toast-in { animation: toast-in 140ms steps(2, end) both; }
 
-/* equalizador 8-bit do last.fm */
-@keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
-.eq span { animation: eq 900ms steps(4) infinite; }
-.eq span:nth-child(2) { animation-delay: -300ms; }
-.eq span:nth-child(3) { animation-delay: -600ms; }
 
 @media (prefers-reduced-motion: reduce) {
-  .screen-in, .toast-in, .cursor-blink, .eq span { animation: none; }
+  .screen-in, .toast-in, .cursor-blink { animation: none; }
 }
 
 /* Rich text das notas (o preflight do Tailwind zera listas) */

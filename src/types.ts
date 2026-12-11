@@ -273,8 +273,6 @@ export type TemaId =
 export interface Settings {
   /** modo teste: desliga a trava de 1 marcação por dia nos hábitos */
   testMode: boolean
-  lastfmUser: string
-  lastfmKey: string
   /** tema de cor escolhido em ~/perfil (sem nada = rosa) */
   tema?: TemaId
   /** atalhos da barra de baixo, escolhidos em ~/perfil (sem nada = os padrão; o ~/ fica sempre) */
@@ -294,7 +292,7 @@ export interface PantryItem {
   nome: string
   lugar: Lugar
   estado: EstadoItem
-  /** entra em toda ida ao mercado (arroz, leite...) */
+  /** sempre sugerido (arroz, leite...) */
   sempre?: boolean
   /** quanto costuma comprar (texto livre: "2 pacotes", "1 kg") */
   qtd?: string
@@ -319,13 +317,13 @@ export interface PantryData {
   v: 1
   /** vai ao mercado a cada quantos dias */
   intervalo: number
-  /** próxima ida (YYYY-MM-DD); '' = ainda não marcou */
+  /** (não é mais usado: as sugestões vêm da despensa) próxima ida */
   proxima: string
   /** dias em que fez as compras */
   idas: string[]
   itens: PantryItem[]
   lista: ShopItem[]
-  /** sugestões dispensadas até a próxima ida (ids dos itens) */
+  /** sugestões dispensadas até a próxima compra (ids dos itens) */
   dispensadas: string[]
 }
 

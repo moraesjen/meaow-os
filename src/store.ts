@@ -198,7 +198,7 @@ export function useAppStore() {
   const [taskArchive, setTaskArchive] = usePersisted<DoneTask[]>('taskArchive', [])
   /** XP ganho em cada dia */
   const [xpLog, setXpLog] = usePersisted<Record<string, number>>('xpLog', {})
-  const [settings, setSettings] = usePersisted<Settings>('settings', { testMode: false, lastfmUser: '', lastfmKey: '', tema: 'rosa' })
+  const [settings, setSettings] = usePersisted<Settings>('settings', { testMode: false, tema: 'rosa' })
   /** casa: o que tem em casa + lista do mercado (~/despensa) e os pets (~/pets). fixDespensa/fixPets completam dado de outra versão */
   const [despensaRaw, setDespensaRaw] = usePersisted<PantryData>('despensa', defaultDespensa)
   const despensa = useMemo(() => fixDespensa(despensaRaw), [despensaRaw])
