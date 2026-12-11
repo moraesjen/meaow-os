@@ -333,6 +333,10 @@ function Shell() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.fundo)
     setStatusBarColor(t.fundo, t.escuro)
   }, [tema])
+  const fonte = app.settings.fonte ?? 'terminal'
+  useEffect(() => {
+    document.documentElement.dataset.fonte = fonte
+  }, [fonte])
   const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 })

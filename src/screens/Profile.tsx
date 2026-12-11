@@ -120,6 +120,19 @@ export function ProfileScreen() {
       <EnfeitesCard />
       <MissoesCard />
 
+      <PixelCard title="fonte" help="terminal: letrinhas de computador antigo (o padrão). clássica: a fonte de antes, mais lisinha.">
+        <Segmented
+          flat
+          options={[
+            { id: 'terminal', label: 'terminal' },
+            { id: 'classica', label: 'clássica' },
+          ]}
+          value={app.settings.fonte ?? 'terminal'}
+          onChange={(v) => app.setSettings((x) => ({ ...x, fonte: v }))}
+        />
+        <p className="mt-3 text-sm">o rato roeu a roupa do rei de roma. R$ 1.234,56</p>
+      </PixelCard>
+
       <PixelCard title="tema" help="muda as cores do app todo. cada tema tem o nome da cor principal e o código dela (o # da cor, como num computador). cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). nos escuros o fundo é preto e a letra é clara, mas o papel das notas continua claro. vale na hora e vai junto pra nuvem, se ela estiver ligada. os ícones e os humores trocam de cor junto.">
         {[
           { nome: 'claros', lista: TEMAS.filter((t) => !t.escuro) },

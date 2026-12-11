@@ -283,6 +283,8 @@ export interface Settings {
   tema?: TemaId
   /** atalhos da barra de baixo, escolhidos em ~/perfil (sem nada = os padrão; o ~/ fica sempre) */
   abas?: View[]
+  /** fonte do app: terminal (VT323 + Jersey 10, o padrão) ou clássica (JetBrains Mono + Pixelify Sans) */
+  fonte?: 'terminal' | 'classica'
 }
 
 /* ---------------- casa: despensa ---------------- */
