@@ -197,7 +197,7 @@ export type EntryOrigin =
   | { tipo: 'ajuste' } // ajuste de saldo / saldo inicial
   /** dinheiro que você emprestou: sai da conta mas não é gasto (item: o "a receber" criado junto; apagar tira ele da lista) */
   | { tipo: 'emprestimo'; item: Receivable }
-  | { tipo: 'receber'; item?: Receivable } // veio de "a receber" (item: pra voltar pra lista se apagar)
+  | { tipo: 'receber'; item?: Receivable; devolucao?: boolean } // veio de "a receber" (item: pra voltar pra lista se apagar). devolucao: alguém devolvendo um empréstimo que não estava anotado
   /** salário: o automático do dia do pagamento ou um lançado à mão.
       reabre: ele abriu o mês antes do dia; apagar volta pro mês anterior (e tira a sobra que ele guardou)
       item: veio do "a receber" (salário que atrasou); apagar devolve ele pra lista */

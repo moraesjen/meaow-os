@@ -523,16 +523,24 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
   const lembrado = round2(sum(parts.map((p) => p.valor)))
   const resto = round2(Math.max(0, Math.abs(diff) - lembrado))
   const recs = app.fin.receivables.filter((r) => !parts.some((p) => p.receivableId === r.id))
+  /** faltou porque emprestei (aí `pCat` é pra quem) */
+  const [emp, setEmp] = useState(false)
+  /** ajuste de hoje pro outro lado: sem explicação, este reajuste desfaz ele (erro no ajuste anterior) */
+  const opostoHoje = round2(
+    sum(app.fin.entries.filter((e) => e.date === app.today && (sobra ? isOpenAdjust(e) : falta ? isOpenIncomeAdjust(e) : false)).map((e) => e.valor)),
+  )
 
   const addPart = () => {
     const rec = pRid ? app.fin.receivables.find((r) => r.id === pRid) : null
-    const cat = rec ? rec.desc : norm(pCat)
+    const emprestimo = falta && emp
+    const cat = rec ? rec.desc : emprestimo ? pCat.trim() : norm(pCat)
     let val = parseMoney(pVal) || (rec ? Math.min(rec.valor, resto) : resto)
-    if (!cat) return app.log(sobra ? '[ !! ] escolha de onde veio' : '[ !! ] escolha a categoria')
+    if (!cat) return app.log(emprestimo ? '[ !! ] pra quem você emprestou?' : sobra ? '[ !! ] escolha de onde veio' : '[ !! ] escolha a categoria')
     if (val <= 0) return app.log('[ !! ] informe o valor')
     if (val > resto + 0.005) return app.log(`[ !! ] só faltam ${brl(resto)} pra explicar`)
     if (rec && val > rec.valor) val = rec.valor
-    setParts((ps) => [...ps, { categoria: cat, valor: round2(val), receivableId: rec?.id }])
+    setParts((ps) => [...ps, { categoria: cat, valor: round2(val), receivableId: rec?.id, emprestimo: emprestimo || undefined }])
+    setEmp(false)
     setPCat('')
     setPRid(null)
     setPVal('')
@@ -595,7 +603,7 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
           </p>
           {parts.map((p, i) => (
             <div key={i} className="flex min-h-[32px] items-center gap-2 border-b border-dashed border-linha/40 text-xs">
-              <span className="min-w-0 flex-1 font-bold">{p.categoria}</span>
+              <span className="min-w-0 flex-1 font-bold">{p.emprestimo ? `emprestei: ${p.categoria}` : p.categoria}</span>
               <b>
                 {falta ? '-' : '+'}
                 {brl(p.valor)}
@@ -634,7 +642,27 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
                 </div>
               )}
               {falta ? (
-                <CatPicker value={pCat} onChange={setPCat} />
+                <>
+                  <Segmented
+                    flat
+                    options={[
+                      { id: 'gasto', label: 'gastei' },
+                      { id: 'emp', label: 'emprestei' },
+                    ]}
+                    value={emp ? 'emp' : 'gasto'}
+                    onChange={(x) => {
+                      setEmp(x === 'emp')
+                      setPCat('')
+                    }}
+                  />
+                  {emp ? (
+                    <Labeled label="pra quem?" help="vira um &quot;a receber&quot;: não conta como gasto, e quando a pessoa devolver não conta como renda.">
+                      <Field value={pCat} onChange={(e) => setPCat(e.target.value)} placeholder="ex: namorado" />
+                    </Labeled>
+                  ) : (
+                    <CatPicker value={pCat} onChange={setPCat} />
+                  )}
+                </>
               ) : (
                 <IncomeCatPicker
                   value={pCat}
@@ -654,8 +682,15 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
               </div>
             </>
           )}
+          {opostoHoje > 0.005 && parts.length === 0 && (
+            <p className="moldura bg-claro p-2 text-[11px]">
+              hoje já tem um ajuste {falta ? 'pra mais' : 'pra menos'} de <b>{brl(opostoHoje)}</b>. sem dizer {falta ? 'com o que foi' : 'de onde veio'}, este
+              reajuste <b>desfaz aquele</b> (como se o primeiro tivesse sido digitado errado)
+              {Math.abs(diff) > opostoHoje + 0.005 ? ` e só ${brl(round2(Math.abs(diff) - opostoHoje))} vira ajuste novo` : ': nada novo entra no entrou e no saiu'}.
+            </p>
+          )}
           <p className="text-[11px]">
-            {resto > 0.005 ? (
+            {opostoHoje > 0.005 && parts.length === 0 ? null : resto > 0.005 ? (
               <>
                 <b>{brl(resto)}</b> {lembrado > 0 ? 'restantes ficam' : 'fica'} como {falta ? 'gasto sem categoria' : 'entrada sem origem'} (conta no{' '}
                 {falta ? '"saiu"' : '"entrou"'} do mês).
@@ -1926,11 +1961,18 @@ function ClassifyAdjust({ e, onDone }: { e: Entry; onDone: () => void }) {
   const [cat, setCat] = useState('')
   const [valor, setValor] = useState('')
   const [desc, setDesc] = useState('')
+  const [emp, setEmp] = useState(false)
   const save = () => {
-    const categoria = norm(cat)
     const v = parseMoney(valor) || e.valor
-    if (!categoria) return app.log('[ !! ] escolha a categoria')
     if (v > e.valor + 0.005) return app.log(`[ !! ] o ajuste é de ${brl(e.valor)}`)
+    if (emp) {
+      if (!desc.trim()) return app.log('[ !! ] pra quem você emprestou?')
+      const { fin } = lendMoney(app.fin, { desc: desc.trim(), valor: v, date: e.date, jaNoSaldo: true, start: e.date, end: '9999-12-31', fromIds: [e.id] })
+      app.commitFin(fin, `[ ok ] ${brl(v)} do ajuste agora é empréstimo (${desc.trim()} te deve)`)
+      return onDone()
+    }
+    const categoria = norm(cat)
+    if (!categoria) return app.log('[ !! ] escolha a categoria')
     const { fin } = classifyAdjust(app.fin, { desc: desc.trim() || `${categoria} (não lançado)`, categoria, valor: v, date: e.date }, e.date, '9999-12-31', [e.id])
     app.commitFin(fin, `[ ok ] ${brl(v)} do ajuste agora é ${categoria}`)
     onDone()
@@ -1938,18 +1980,32 @@ function ClassifyAdjust({ e, onDone }: { e: Entry; onDone: () => void }) {
   return (
     <div className="space-y-2 border-t-2 border-dashed border-linha pt-3">
       <p className="text-xs font-bold">lembrou com o que foi?</p>
-      <p className="text-[11px] text-tinta-suave">vira gasto na categoria (e desconta do limite dela). o saldo não muda. pode ser só uma parte: o resto continua como ajuste.</p>
-      <CatPicker value={cat} onChange={setCat} />
+      <p className="text-[11px] text-tinta-suave">
+        {emp
+          ? 'vira empréstimo: sai do "saiu" do mês e a pessoa fica em "a receber" (quando devolver, não conta como renda). o saldo não muda.'
+          : 'vira gasto na categoria (e desconta do limite dela). o saldo não muda.'}{' '}
+        pode ser só uma parte: o resto continua como ajuste.
+      </p>
+      <Segmented
+        flat
+        options={[
+          { id: 'gasto', label: 'gastei' },
+          { id: 'emp', label: 'emprestei' },
+        ]}
+        value={emp ? 'emp' : 'gasto'}
+        onChange={(x) => setEmp(x === 'emp')}
+      />
+      {!emp && <CatPicker value={cat} onChange={setCat} />}
       <div className="grid grid-cols-[1fr_130px] gap-2">
-        <Labeled label="o que foi (opcional)">
-          <Field value={desc} onChange={(ev) => setDesc(ev.target.value)} placeholder="ex: mercado do mês" />
+        <Labeled label={emp ? 'pra quem?' : 'o que foi (opcional)'}>
+          <Field value={desc} onChange={(ev) => setDesc(ev.target.value)} placeholder={emp ? 'ex: namorado' : 'ex: mercado do mês'} />
         </Labeled>
         <Labeled label="quanto">
           <MoneyField value={valor} onChange={setValor} onEnter={save} placeholder={moneyToInput(e.valor)} />
         </Labeled>
       </div>
       <BlockBtn tone="neon" size="sm" onClick={save}>
-        [ dar categoria ]
+        {emp ? '[ era empréstimo ]' : '[ dar categoria ]'}
       </BlockBtn>
     </div>
   )
@@ -1962,9 +2018,17 @@ function ClassifyIncome({ e, onDone }: { e: Entry; onDone: () => void }) {
   const [rid, setRid] = useState<string | null>(null)
   const [valor, setValor] = useState('')
   const [desc, setDesc] = useState('')
+  /** alguém devolveu um empréstimo que não estava anotado */
+  const [dev, setDev] = useState(false)
   const recs = app.fin.receivables
   const save = () => {
     const rec = rid ? recs.find((r) => r.id === rid) : null
+    if (dev && !rec) {
+      const v = parseMoney(valor) || e.valor
+      if (v > e.valor + 0.005) return app.log(`[ !! ] o ajuste é de ${brl(e.valor)}`)
+      app.commitFin(classifyIncomeAdjust(app.fin, e.id, { categoria: 'devolução', valor: v, desc, devolucao: true }), `[ ok ] ${brl(v)} do ajuste agora é devolução (não conta como renda)`)
+      return onDone()
+    }
     const categoria = rec ? rec.desc : norm(cat)
     let v = parseMoney(valor) || e.valor
     if (!categoria) return app.log('[ !! ] escolha de onde veio')
@@ -1994,6 +2058,7 @@ function ClassifyIncome({ e, onDone }: { e: Entry; onDone: () => void }) {
                   onClick={() => {
                     setRid(on ? null : r.id)
                     setCat('')
+                    setDev(false)
                   }}
                   className={`min-h-[36px] moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : 'bg-campo'}`}
                 >
@@ -2006,16 +2071,28 @@ function ClassifyIncome({ e, onDone }: { e: Entry; onDone: () => void }) {
           <p className="mb-1 mt-2 text-[11px] font-bold">ou foi outra entrada:</p>
         </div>
       )}
-      <IncomeCatPicker
-        value={cat}
-        onChange={(x) => {
-          setCat(x)
+      <OptToggle
+        on={dev}
+        onChange={(v) => {
+          setDev(v)
           setRid(null)
+          setCat('')
         }}
-      />
+      >
+        alguém me devolveu dinheiro que eu tinha emprestado (não conta como renda)
+      </OptToggle>
+      {!dev && (
+        <IncomeCatPicker
+          value={cat}
+          onChange={(x) => {
+            setCat(x)
+            setRid(null)
+          }}
+        />
+      )}
       <div className="grid grid-cols-[1fr_130px] gap-2">
-        <Labeled label="descrição (opcional)">
-          <Field value={desc} onChange={(ev) => setDesc(ev.target.value)} placeholder="ex: salário de dezembro" />
+        <Labeled label={dev ? 'quem devolveu (opcional)' : 'descrição (opcional)'}>
+          <Field value={desc} onChange={(ev) => setDesc(ev.target.value)} placeholder={dev ? 'ex: namorado' : 'ex: salário de dezembro'} />
         </Labeled>
         <Labeled label="quanto">
           <MoneyField value={valor} onChange={setValor} onEnter={save} placeholder={moneyToInput(e.valor)} />
@@ -2038,11 +2115,24 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
   const free = !e.origem
   const [kind, setKind] = useState(e.kind)
   const catVazia = kind === 'gasto' ? 'outros' : 'extra'
+  /** entrada comum ou de "a receber": dá pra dizer que foi alguém devolvendo um empréstimo */
+  const podeDevol = e.kind === 'entrada' && (!e.origem || e.origem.tipo === 'receber')
+  const eraDevol = e.origem?.tipo === 'receber' && !!(e.origem.item?.emprestimo || e.origem.devolucao)
+  const [devol, setDevol] = useState(eraDevol)
   const save = () => {
     const v = parseMoney(valor)
     if (v <= 0) return app.log('[ !! ] informe o valor')
     if (!date) return app.log('[ !! ] escolha a data')
-    const patch = { desc: desc.trim() || e.desc, valor: v, date, ...(free ? { kind, categoria: norm(cat) || catVazia } : {}) }
+    const patch: Partial<Entry> = { desc: desc.trim() || e.desc, valor: v, date, ...(free ? { kind, categoria: norm(cat) || catVazia } : {}) }
+    // foi devolução de empréstimo? (não conta como renda)
+    if (podeDevol && devol !== eraDevol) {
+      const o = e.origem
+      if (o?.tipo === 'receber' && o.item) patch.origem = { ...o, item: { ...o.item, emprestimo: devol } }
+      else if (devol) patch.origem = { tipo: 'receber', devolucao: true }
+      else patch.origem = undefined
+      if (!(o?.tipo === 'receber' && o.item)) patch.categoria = devol ? 'devolução' : 'extra'
+      if (devol) patch.kind = 'entrada'
+    }
     app.commitFin({ ...app.fin, entries: app.fin.entries.map((x) => (x.id === e.id ? { ...x, ...patch } : x)) }, '[ ok ] lançamento atualizado')
     onDone()
   }
@@ -2118,10 +2208,15 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
           <CatPicker value={cat} onChange={setCat} />
         </Labeled>
       )}
-      {free && kind === 'entrada' && (
+      {free && kind === 'entrada' && !devol && (
         <Labeled label="tipo (opcional)" help={HELP_TIPO}>
           <IncomeCatPicker value={cat} onChange={setCat} />
         </Labeled>
+      )}
+      {podeDevol && kind === 'entrada' && (
+        <OptToggle on={devol} onChange={setDevol}>
+          foi alguém me devolvendo dinheiro que eu emprestei (não conta como renda: vai pra &quot;empréstimos&quot; no resumo)
+        </OptToggle>
       )}
       <Labeled label="data">
         <Field type="date" value={date} max={app.today} onChange={(ev) => setDate(ev.target.value)} className="w-44" />
@@ -2237,8 +2332,9 @@ function Extrato({ c }: { c: FinanceCalc }) {
             <br />
             <b>saiu</b>: o que você gastou (gastos, contas, compras). ajuste pra menos entra como &quot;sem categoria&quot;.
             <br />
-            um ajuste não apaga o outro: o que entrou, entrou. se o ajuste foi pra consertar um valor digitado errado, abra ele no extrato e toque em
-            &quot;foi erro de digitação?&quot;: o lançamento errado fica certo e o ajuste some.
+            os ajustes do mês <b>se compensam</b>: ajustar pra menos e depois pra mais (ou o contrário) conta só a diferença, então os vai-e-voltas não
+            inflam o entrou e o saiu. lembrou o que foi um ajuste? abra ele no extrato: dá pra dizer que foi gasto, empréstimo, salário, pix ou
+            devolução, ou que foi erro de digitação.
             <br />
             <b>empréstimos</b> não são gasto nem renda: o dinheiro só saiu e voltou. eles aparecem separados, pra o &quot;entrou&quot; mostrar só o que é
             seu de verdade.
@@ -2254,7 +2350,7 @@ function Extrato({ c }: { c: FinanceCalc }) {
           </div>
           {r.semOrigem > 0.005 && (
             <p className="text-[11px] text-tinta-suave">
-              {brl(r.renda)} lançados + {brl(r.semOrigem)} sem origem (ajuste)
+              {r.renda > 0.005 ? `${brl(r.renda)} lançados + ` : ''}{brl(r.semOrigem)} sem origem (ajuste)
             </p>
           )}
         </div>
@@ -2265,10 +2361,16 @@ function Extrato({ c }: { c: FinanceCalc }) {
           </div>
           {r.semCategoria > 0.005 && (
             <p className="text-[11px] text-tinta-suave">
-              {brl(r.gastos)} lançados + {brl(r.semCategoria)} sem categoria (ajuste)
+              {r.gastos > 0.005 ? `${brl(r.gastos)} lançados + ` : ''}{brl(r.semCategoria)} sem categoria (ajuste)
             </p>
           )}
         </div>
+        {r.ajMais > 0.005 && r.ajMenos > 0.005 && (
+          <p className="pb-1 text-[11px] text-tinta-suave">
+            ajustes do mês: +{brl(r.ajMais)} e -{brl(r.ajMenos)}, que se compensam
+            {r.semOrigem > 0.005 ? ` (sobra +${brl(r.semOrigem)} sem origem)` : r.semCategoria > 0.005 ? ` (sobra -${brl(r.semCategoria)} sem categoria)` : ' (dão zero)'}.
+          </p>
+        )}
         <div className="mt-1 flex min-h-[36px] items-center justify-between gap-2 border-t-2 border-linha pt-1 font-bold">
           <span>{r.resultado >= 0 ? 'sobrou no mês' : 'gastou mais do que ganhou'}</span>
           <span>{signed(r.resultado)}</span>

@@ -6,8 +6,9 @@ import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
 import { BlockBtn, Coracao, Coracoes, Field, HpBar, Icone, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
+import type { AreaDados } from '../store'
 import { ComMoldura, EfeitoCard, PecaPixel } from '../molduras'
-import { EFEITOS, MISSOES, MOLDURAS, nomePremio, TITULO_INICIAL } from '../missoes'
+import { EFEITOS, MISSOES, MOLDURAS, nomePremio, TITULO_INICIAL, type Missao } from '../missoes'
 import { ABAS, ABAS_PADRAO, abasDe, ARCANOS, cartaDoNivel, MAX_ABAS, TEMAS, temaDe, XP, XP_PER_LEVEL } from '../data'
 import type { View } from '../types'
 
@@ -287,6 +288,8 @@ export function ProfileScreen() {
           </div>
         )}
       </PixelCard>
+
+      <ApagarCard />
     </div>
   )
 }
@@ -816,7 +819,8 @@ type Espia = { tipo: 'titulo' | 'moldura' | 'efeito'; id: string }
 /** a prévia de um enfeite trancado: ele grandão + a missão que libera e quanto falta */
 function EspiaPainel({ espia, onClose }: { espia: Espia; onClose: () => void }) {
   const app = useApp()
-  const m = MISSOES.find((x) => x.premios.some((p) => p.tipo === espia.tipo && p.id === espia.id))
+  const acha = (x: Missao) => x.premios.some((p) => p.tipo === espia.tipo && p.id === espia.id)
+  const m = app.missoes.lista.find(acha) ?? MISSOES.find(acha)
   const v = m ? Math.min(m.conta(app.missoes.contagem), m.meta) : 0
   return (
     <div className="mt-3 moldura afundado bg-claro p-3">
@@ -856,7 +860,7 @@ function EspiaPainel({ espia, onClose }: { espia: Espia; onClose: () => void }) 
 /** o que é um emblema: a missão, quanto falta e (se já ganhou) pôr ou tirar da home */
 function EmblemaInfo({ id, onClose }: { id: string; onClose: () => void }) {
   const app = useApp()
-  const m = MISSOES.find((x) => x.id === id)
+  const m = app.missoes.lista.find((x) => x.id === id) ?? MISSOES.find((x) => x.id === id)
   if (!m) return null
   const tem = app.emblemasLiberados.includes(m.id)
   const naHome = app.emblemasHome.includes(m.id)
@@ -902,25 +906,25 @@ function EmblemaInfo({ id, onClose }: { id: string; onClose: () => void }) {
 /** a lista de missões, com quanto falta e o que cada uma dá */
 function MissoesCard() {
   const app = useApp()
-  const { contagem, completas } = app.missoes
+  const { contagem, completas, lista: todas } = app.missoes
   const [verFeitas, setVerFeitas] = useState(false)
   const [emblema, setEmblema] = useState<string | null>(null)
-  const lista = MISSOES.filter((m) => verFeitas || !completas.has(m.id))
+  const lista = todas.filter((m) => verFeitas || !completas.has(m.id))
   return (
     <PixelCard
       title="missões"
       action={
         <b className="text-sm">
-          {completas.size}/{MISSOES.length}
+          {completas.size}/{todas.length}
         </b>
       }
-      help="as missões contam tudo o que você já fez no meaow (tarefas, hábitos, diário, notas, finanças, despensa e pets), desde o começo. completou, ganhou: o título ou a moldura já ficam liberados aqui em cima."
+      help="você ganha coisas usando o meaow: cada tela tem as suas missões (usar pela primeira vez e um pouquinho mais). contam tudo o que você já fez, desde o começo. completou, ganhou: o emblema, o título, a moldura ou o efeito já ficam liberados aqui em cima. pets e erva só entram se estiverem ligados nos extras."
     >
       <WithHelp help="cada missão completa dá um emblema. toque num emblema pra ver de qual missão ele é. os ganhos podem ir pra home, embaixo do seu nome (até 6).">
         <p className="text-xs font-bold">emblemas</p>
       </WithHelp>
       <div className="mb-2 mt-1.5 flex flex-wrap gap-1.5">
-        {MISSOES.map((m) => {
+        {todas.map((m) => {
           const tem = app.emblemasLiberados.includes(m.id)
           const naHome = app.emblemasHome.includes(m.id)
           const aberto = emblema === m.id
@@ -977,6 +981,87 @@ function MissoesCard() {
       <TxtBtn className="mt-3" onClick={() => setVerFeitas((v) => !v)}>
         {verFeitas ? 'esconder as completas' : `ver as completas (${completas.size})`}
       </TxtBtn>
+    </PixelCard>
+  )
+}
+
+/** apagar dados: recomeçar uma parte do app (ou tudo) do zero. pede pra digitar "apagar" e dá pra desfazer logo depois */
+function ApagarCard() {
+  const app = useApp()
+  const [aberto, setAberto] = useState(false)
+  const [areas, setAreas] = useState<AreaDados[]>([])
+  const [conf, setConf] = useState('')
+  const opcoes: { id: AreaDados; nome: string; desc: string }[] = [
+    { id: 'financas', nome: 'finanças', desc: 'lançamentos, saldo, cofre, a receber e sobras (volta pra tela de começar)' },
+    { id: 'cron', nome: 'cronograma', desc: 'tarefas, rotina e o que já foi concluído' },
+    { id: 'habitos', nome: 'hábitos', desc: 'os hábitos e todas as marcações' },
+    { id: 'diario', nome: 'diário', desc: 'todos os logs e humores' },
+    { id: 'notas', nome: 'notas', desc: 'todas as notas e a nota rápida' },
+    { id: 'despensa', nome: 'despensa', desc: 'itens, compras e a lista' },
+    ...(app.petsLigado ? [{ id: 'pets' as const, nome: 'pets', desc: 'pets, ração, coisas, saúde e compras' }] : []),
+    ...(app.ervaLigada ? [{ id: 'erva' as const, nome: 'erva', desc: 'compras, becks e pesagens' }] : []),
+    { id: 'tudo', nome: 'tudo', desc: 'o app inteiro do zero, com nome, foto e jornada (tema e fonte ficam)' },
+  ]
+  const tudo = areas.includes('tudo')
+  const alternar = (id: AreaDados) => setAreas((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id]))
+  const fechar = () => {
+    setAberto(false)
+    setAreas([])
+    setConf('')
+  }
+  const apagar = () => {
+    if (areas.length === 0) return app.log('[ !! ] escolha o que apagar')
+    if (conf.trim().toLowerCase() !== 'apagar') return app.log('[ !! ] digite apagar pra confirmar')
+    // salva uma cópia antes (no celular, em Documentos) e só então apaga
+    const a = areas
+    void runAutoBackup(true).finally(() => app.apagarDados(a))
+    fechar()
+  }
+  return (
+    <PixelCard
+      title="apagar dados"
+      help="pra recomeçar do zero uma parte do app (ex: as finanças) ou ele todo. o histórico antigo some de vez (e da nuvem também, se ela estiver ligada). logo depois aparece [ desfazer ] por uns segundos. no celular, antes de apagar o app salva uma cópia em Documentos (até a próxima cópia automática): se quiser guardar pra sempre, use [ exportar ] no backup."
+    >
+      {!aberto ? (
+        <TxtBtn danger onClick={() => setAberto(true)}>
+          recomeçar do zero...
+        </TxtBtn>
+      ) : (
+        <div className="space-y-2">
+          <p className="text-xs font-bold">o que você quer apagar?</p>
+          <div className="space-y-1">
+            {opcoes.map((o) => {
+              const on = tudo || areas.includes(o.id)
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={tudo && o.id !== 'tudo'}
+                  onClick={() => alternar(o.id)}
+                  className="flex min-h-[40px] w-full items-start gap-2 py-1 text-left text-xs disabled:opacity-60"
+                >
+                  <span className={`shrink-0 font-bold ${on ? 'bg-salmao' : ''}`}>{on ? '[X]' : '[ ]'}</span>
+                  <span className="min-w-0 leading-snug">
+                    <b>{o.nome}</b> <span className="text-tinta-suave">· {o.desc}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          {areas.length > 0 && (
+            <Labeled label='pra confirmar, digite "apagar"'>
+              <Field value={conf} onChange={(e) => setConf(e.target.value)} placeholder="apagar" autoCapitalize="none" />
+            </Labeled>
+          )}
+          <div className="flex items-center gap-2">
+            <BlockBtn tone="salmao" size="sm" onClick={apagar}>
+              [ apagar ]
+            </BlockBtn>
+            <TxtBtn onClick={fechar}>cancelar</TxtBtn>
+          </div>
+        </div>
+      )}
     </PixelCard>
   )
 }
