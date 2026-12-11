@@ -36,7 +36,7 @@ import type { AdjustPart, FinanceCalc, LimitCalc, PurchaseCalc, SalaryPlan } fro
 import { CATEGORIAS_GASTO, defaultFinance } from '../data'
 import { BlockBtn, CARD, CARD_FRAME, ConfirmDelete, Coracoes, Field, HelpBox, Labeled, MoneyField, PixelCard, QBtn, ScreenHeader, Segmented, SubTitle, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
-import { statsAba } from './StatsCasa'
+import { GraficoCategorias, statsAba } from './StatsCasa'
 
 /* ============================================================
    ~/financas — saldo · cofre · extrato  (regras em ../finance.ts)
@@ -2203,8 +2203,22 @@ function Extrato({ c }: { c: FinanceCalc }) {
         )}
       </PixelCard>
 
-      <PixelCard title="gastos por categoria" action={<b className="text-sm">{brl(saiu)}</b>}>
+      <PixelCard title="pra onde foi" action={<b className="text-sm">{brl(saiu)}</b>}>
         {cats.length === 0 && <p className="text-sm text-tinta-suave">// nenhum gasto neste mês</p>}
+        {cats.length > 0 && (
+          <div className="mb-2 border-b-2 border-dashed border-linha/60 pb-3">
+            <GraficoCategorias cats={cats} total={saiu} />
+            <TxtBtn
+              className="mt-2"
+              onClick={() => {
+                statsAba.inicial = 'gastos'
+                app.setView('stats')
+              }}
+            >
+              ver mês a mês
+            </TxtBtn>
+          </div>
+        )}
         {cats.map(([cat, v]) => (
           <div key={cat} className="py-1.5 text-sm">
             <div className="flex items-baseline gap-2">
