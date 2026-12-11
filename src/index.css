@@ -63,7 +63,7 @@
   --color-ic-vermelho-escuro: color-mix(in oklab, #B93A45 88%, var(--color-forte));
   --color-ic-azul: color-mix(in oklab, #86CDF2 86%, var(--color-forte));
   --color-ic-verde: color-mix(in oklab, #7FCF72 86%, var(--color-forte));
-  --color-ic-verde-escuro: color-mix(in oklab, #3F8F47 86%, var(--color-forte));
+  --color-ic-verde-escuro: color-mix(in oklab, #2E9A35 90%, var(--color-forte));
   --color-ic-papel: color-mix(in oklab, #FFF9EA 92%, var(--color-forte));
   --color-ic-madeira: color-mix(in oklab, #D59A63 88%, var(--color-forte));
   --color-ic-madeira-escura: color-mix(in oklab, #A56A3E 88%, var(--color-forte));
@@ -228,6 +228,14 @@
   --color-salmao: #7A3418; --color-perigo: #FF7A5C; color-scheme: dark;
   --color-ic-traco: #0B0A0E;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%232F5866' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+/* ~/erva: não é escolhível; a tela entra nele sozinha (verde de propósito, kkk) */
+[data-tema="erva"] {
+  --color-fundo: #CFE6C4; --color-janela: #F3FAEE; --color-campo: #FFFFFF; --color-faixa: #9FCB8C; --color-linha: #4F8A4A; --color-sombra: #A6CC96; --color-claro: #E2F2D9;
+  --color-forte: #2F6B35; --color-destaque: #C7E8A6; --color-barra: #5BAA4E;
+  --color-tinta: #1E2E1B; --color-tinta-suave: #4A5E45; --color-tinta-clara: #93AD8B;
+  --color-salmao: #F3C9A6;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%234F8A4A' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 /* paletas da terceira leva: cacau (chocolate e rosa), camélia (menta ao carmim), romã (creme e vermelhos); escuros ameixa, naval e ametista */
 [data-tema="cacau"] {

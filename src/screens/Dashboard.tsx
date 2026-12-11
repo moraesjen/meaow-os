@@ -1,6 +1,6 @@
 import type { Habit, View } from '../types'
 import { addDays, dateKey, dayStat, fmtIn, hm, parseKey, remainingDays, toMin, weekStart } from '../lib'
-import { DIAS_LETRA, MOODS } from '../data'
+import { DIAS_LETRA, HUMOR_SECRETO, MOODS } from '../data'
 import { ComMoldura, EfeitoCard, PecaPixel } from '../molduras'
 import { MISSOES } from '../missoes'
 import { BlockBtn, CARD, Emoticon, HpBar, Icone, PixelCard, ProfilePhoto, Tag, TxtBtn, WithHelp } from '../ui'
@@ -173,7 +173,7 @@ export function Dashboard() {
             <p className="text-xs font-bold">qual o humor agora?</p>
           </WithHelp>
           <div className="mt-3 flex justify-around">
-            {MOODS.map((m) => (
+            {(app.erva.becks.some((b) => b.date === app.today) ? [...MOODS, HUMOR_SECRETO] : MOODS).map((m) => (
               <Emoticon key={m.id} id={m.id} label={m.label} onClick={() => app.startLog(m.id)} />
             ))}
           </div>

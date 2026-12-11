@@ -18,6 +18,9 @@ import { DespensaScreen } from './screens/Despensa'
 import { PetsScreen } from './screens/Pets'
 import { ErvaScreen } from './screens/Erva'
 
+/** o fundo do verde da ~/erva ([data-tema="erva"] no index.css) */
+const ERVA_FUNDO = '#CFE6C4'
+
 /* =====================================================================
    meaow — gestão pessoal 8-bit (React + Tailwind, mobile-first)
    Arquitetura:
@@ -328,12 +331,16 @@ function Shell() {
   )
   // tema de cor: troca as variáveis do css (index.css) e a cor da barra do navegador / do Android
   const tema = app.settings.tema
+  // ~/erva tem o verde dela de propósito, seja qual for o tema (o tema volta ao sair)
+  const naErva = app.view === 'erva'
   useEffect(() => {
     const t = temaDe(tema)
-    document.documentElement.dataset.tema = t.id
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.fundo)
-    setStatusBarColor(t.fundo, t.escuro)
-  }, [tema])
+    const id = naErva ? 'erva' : t.id
+    const fundo = naErva ? ERVA_FUNDO : t.fundo
+    document.documentElement.dataset.tema = id
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', fundo)
+    setStatusBarColor(fundo, naErva ? false : t.escuro)
+  }, [tema, naErva])
   const fonte = app.settings.fonte ?? 'terminal'
   useEffect(() => {
     document.documentElement.dataset.fonte = fonte
