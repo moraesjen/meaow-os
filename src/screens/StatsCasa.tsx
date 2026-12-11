@@ -14,6 +14,52 @@ import { useApp } from '../store'
 /** aba com que ~/stats abre (ex.: o [ gráfico ] de ./financas abre direto em gastos); usada uma vez */
 export const statsAba = { inicial: '' }
 
+/* ---- gráfico de rosca dos gastos por categoria (usado aqui e no extrato de ./financas) ---- */
+
+/** cores fixas (não mudam com o tema) pra cada fatia ser fácil de achar na legenda */
+const CORES_FATIA = ['#E0457B', '#F29B30', '#3F9BD8', '#5DB83C', '#9A62D0', '#E3C21F', '#2BB3A3']
+const COR_OUTRAS = '#9A8F94'
+
+export function GraficoCategorias({ cats, total }: { cats: [string, number][]; total: number }) {
+  if (cats.length === 0 || total <= 0) return null
+  const top = cats.slice(0, 6)
+  const resto = cats.slice(6).reduce((t, [, v]) => t + v, 0)
+  const fatias = [...top.map(([n, v], i) => ({ n, v, cor: CORES_FATIA[i] })), ...(resto > 0.005 ? [{ n: 'outras', v: resto, cor: COR_OUTRAS }] : [])]
+  const soma = fatias.reduce((t, f) => t + f.v, 0)
+  const R = 15.9155 // circunferência 100: dá pra usar % direto no dasharray
+  let acc = 0
+  return (
+    <div className="flex items-center gap-4">
+      <div className="relative w-32 shrink-0">
+        <svg viewBox="0 0 42 42" className="block w-full -rotate-90">
+          <circle cx="21" cy="21" r={R} fill="none" stroke="var(--color-campo)" strokeWidth="8" />
+          {fatias.map((f) => {
+            const pct = (f.v / soma) * 100
+            const el = <circle key={f.n} cx="21" cy="21" r={R} fill="none" stroke={f.cor} strokeWidth="8" strokeDasharray={`${pct} ${100 - pct}`} strokeDashoffset={-acc} />
+            acc += pct
+            return el
+          })}
+          <circle cx="21" cy="21" r={R + 4} fill="none" stroke="var(--color-linha)" strokeWidth="0.8" />
+          <circle cx="21" cy="21" r={R - 4} fill="none" stroke="var(--color-linha)" strokeWidth="0.8" />
+        </svg>
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight">
+          <span className="text-[10px] text-tinta-suave">saiu</span>
+          <b className="text-[11px] tabular-nums">{brl(total).replace(',00', '')}</b>
+        </div>
+      </div>
+      <ul className="min-w-0 flex-1 space-y-1 text-xs">
+        {fatias.map((f) => (
+          <li key={f.n} className="flex items-center gap-1.5">
+            <span className="h-3 w-3 shrink-0 border border-linha" style={{ backgroundColor: f.cor }} />
+            <span className="min-w-0 flex-1 truncate">{f.n}</span>
+            <b className="shrink-0 tabular-nums">{Math.round((f.v / total) * 100)}%</b>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 /** os últimos N meses financeiros (do mais antigo pro atual), com o resumo de cada um */
 function mesesFinanceiros(f: FinanceState, n: number): { start: string; end: string; label: string; r: MonthSummary }[] {
   if (!f.cycleStart) return []
@@ -122,6 +168,9 @@ export function GastosView() {
           <p className="text-sm text-tinta-suave">// nenhum gasto nesse mês</p>
         ) : (
           <div className="space-y-2">
+            <div className="mb-3 border-b-2 border-dashed border-linha/60 pb-3">
+              <GraficoCategorias cats={m.r.porCategoria} total={m.r.saiu} />
+            </div>
             {[...cats, ...(resto > 0 ? ([['outras', resto]] as [string, number][]) : [])].map(([nome, v]) => (
               <div key={nome}>
                 <div className="flex items-baseline justify-between gap-2 text-xs">

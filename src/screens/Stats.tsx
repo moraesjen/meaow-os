@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { DiaryEntry, MoodId } from '../types'
 import { addDays, brl, dateKey, dayStat, marksBetween, norm, parseKey, shortDate, weekLabel, weekStart } from '../lib'
@@ -387,11 +387,11 @@ function ArchiveView() {
 
 export function StatsScreen() {
   const app = useApp()
-  const [tab, setTab] = useState<StatsTab>(() => {
-    const t = (statsAba.inicial || 'semana') as StatsTab
+  const [tab, setTab] = useState<StatsTab>(() => (statsAba.inicial || 'semana') as StatsTab)
+  // consome o pedido só depois de montar (no modo estrito o inicializador roda duas vezes)
+  useEffect(() => {
     statsAba.inicial = ''
-    return t
-  })
+  }, [])
   return (
     <div className="space-y-4">
       <ScreenHeader path="~/stats" onBack={() => app.setView('dashboard')} />
