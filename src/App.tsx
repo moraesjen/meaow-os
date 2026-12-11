@@ -381,7 +381,7 @@ function Shell() {
   }
 
   return (
-    <div className="fixed inset-x-0 top-[var(--app-top,0px)] flex h-[var(--app-h,100dvh)] w-full justify-center overflow-hidden bg-fundo font-mono text-tinta">
+    <div className="fixed inset-x-0 top-[var(--app-top,0px)] flex h-[var(--app-h,100dvh)] w-full justify-center overflow-hidden mesa font-mono text-tinta">
       <div className="relative flex h-full w-full max-w-md flex-col">
         <StatusBar />
         <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2">
