@@ -267,8 +267,8 @@ export interface Meta {
 /** temas de cor do app; o padrão é o rosa (os nomes antigos viram um destes em temaDe, no data.ts) */
 export type TemaId =
   | 'rosa' | 'algodao' | 'amora' | 'framboesa' | 'cereja' | 'figo' | 'uva' | 'hortensia' | 'mirtilo' | 'morango' | 'outono' | 'chocolate'
-  | 'matcha' | 'orquidea' | 'hortela' | 'marinheiro'
-  | 'preto' | 'noite' | 'brasa' | 'chiclete' | 'crepusculo' // escuros
+  | 'matcha' | 'orquidea' | 'hortela' | 'marinheiro' | 'cacau' | 'camelia' | 'roma'
+  | 'preto' | 'noite' | 'brasa' | 'chiclete' | 'crepusculo' | 'ameixa' | 'naval' | 'ametista' // escuros
 
 export interface Settings {
   /** modo teste: desliga a trava de 1 marcação por dia nos hábitos */
