@@ -34,21 +34,26 @@
   --color-salmao: #FFB0B0;       /* atenção (atrasada, pendente) */
   --color-perigo: #D2405F;       /* apagar, faltou dinheiro */
 
-  /* cores dos ícones do "meu computador" (Icone em src/ui.tsx), tiradas das cores do tema.
-     nos temas claros: contorno na cor do texto, corpo num tom bem claro da faixa, detalhes na cor forte.
-     os temas escuros trocam os neutros por tons claros, como nos desenhos originais */
+  /* cores dos ícones do "meu computador" (Icone em src/ui.tsx).
+     cada ícone tem a cor dele de verdade (porquinho rosa, post-it amarelo, tela azul...);
+     o tema só puxa de leve esses tons (14% da cor forte) e entra inteiro num detalhe só (coraçãozinho, barra, ímã) */
   --color-ic-traco: var(--color-tinta);
-  --color-ic-escuro: color-mix(in oklab, var(--color-tinta) 70%, var(--color-linha));
-  --color-ic-sombra: color-mix(in oklab, var(--color-linha) 80%, var(--color-tinta));
-  --color-ic-meio: color-mix(in oklab, var(--color-linha) 45%, white);
-  --color-ic-corpo: color-mix(in oklab, var(--color-faixa) 30%, white);
   --color-ic-luz: #FFFFFF;
   --color-ic-cor: var(--color-forte);
-  --color-ic-cor-escura: color-mix(in oklab, var(--color-forte) 65%, black);
-  --color-ic-clara: var(--color-barra);
-  --color-ic-bochecha: var(--color-salmao);
-  --color-ic-pastel: var(--color-faixa);
-  --color-ic-destaque: var(--color-destaque);
+  --color-ic-claro: color-mix(in oklab, #F1EFF4 90%, var(--color-forte));
+  --color-ic-cinza: color-mix(in oklab, #C9C4D0 86%, var(--color-forte));
+  --color-ic-grafite: color-mix(in oklab, #8D8796 86%, var(--color-forte));
+  --color-ic-rosa: color-mix(in oklab, #F7AFC6 88%, var(--color-forte));
+  --color-ic-rosa-escuro: color-mix(in oklab, #E2789A 88%, var(--color-forte));
+  --color-ic-amarelo: color-mix(in oklab, #FFE37E 88%, var(--color-forte));
+  --color-ic-amarelo-escuro: color-mix(in oklab, #EDB646 88%, var(--color-forte));
+  --color-ic-vermelho: color-mix(in oklab, #E9545A 88%, var(--color-forte));
+  --color-ic-vermelho-escuro: color-mix(in oklab, #B93A45 88%, var(--color-forte));
+  --color-ic-azul: color-mix(in oklab, #86CDF2 86%, var(--color-forte));
+  --color-ic-verde: color-mix(in oklab, #7FCF72 86%, var(--color-forte));
+  --color-ic-papel: color-mix(in oklab, #FFF9EA 92%, var(--color-forte));
+  --color-ic-madeira: color-mix(in oklab, #D59A63 88%, var(--color-forte));
+  --color-ic-madeira-escura: color-mix(in oklab, #A56A3E 88%, var(--color-forte));
 }
 
 /* a moldura é um svg (url não lê variável de cor), então cada tema leva o seu com a cor da linha */
@@ -151,7 +156,7 @@
   --color-forte: #6A6A7A; --color-destaque: #3C3C48; --color-barra: #B8B8C8;
   --color-tinta: #EEEEF3; --color-tinta-suave: #A8A8B5; --color-tinta-clara: #6E6E7C;
   --color-salmao: #7D2B3A; --color-perigo: #E8486A; color-scheme: dark;
-  --color-ic-traco: #0B0A0E; --color-ic-escuro: #4E4A55; --color-ic-sombra: #8E8996; --color-ic-meio: #BDB8C4; --color-ic-corpo: #E8E4EC; --color-ic-bochecha: #E58F9A; --color-ic-pastel: #CFCFD8; --color-ic-destaque: #8E8E9E;
+  --color-ic-traco: #0B0A0E;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%2343434F' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 [data-tema="noite"] {
@@ -159,7 +164,7 @@
   --color-forte: #AA0235; --color-destaque: #5A0A44; --color-barra: #E0306A;
   --color-tinta: #F7E4EC; --color-tinta-suave: #C9A5B8; --color-tinta-clara: #7A5A6E;
   --color-salmao: #8A1C3C; --color-perigo: #E8486A; color-scheme: dark;
-  --color-ic-traco: #0B0A0E; --color-ic-escuro: #4E4A55; --color-ic-sombra: #8E8996; --color-ic-meio: #BDB8C4; --color-ic-corpo: #E8E4EC; --color-ic-bochecha: #E58F9A; --color-ic-pastel: #E4C3D6; --color-ic-destaque: #B0628E;
+  --color-ic-traco: #0B0A0E;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%236B1E55' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 [data-tema="brasa"] {
@@ -167,7 +172,7 @@
   --color-forte: #BB040B; --color-destaque: #5C0A0B; --color-barra: #F94B24;
   --color-tinta: #FCE9E2; --color-tinta-suave: #D9A69A; --color-tinta-clara: #8A5248;
   --color-salmao: #8A2A14; --color-perigo: #E8486A; color-scheme: dark;
-  --color-ic-traco: #0B0A0E; --color-ic-escuro: #4E4A55; --color-ic-sombra: #8E8996; --color-ic-meio: #BDB8C4; --color-ic-corpo: #E8E4EC; --color-ic-bochecha: #E58F9A; --color-ic-pastel: #EBC3BA; --color-ic-destaque: #C76A57;
+  --color-ic-traco: #0B0A0E;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%237B0205' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 /* paletas novas (as 6 mandadas depois): oliva, orquídea, hortelã, carmesim, e os escuros pink e laranja */
@@ -200,7 +205,7 @@
   --color-forte: #CF3C72; --color-destaque: #5A1D3A; --color-barra: #FA91B2;
   --color-tinta: #FFD9E6; --color-tinta-suave: #C4BECA; --color-tinta-clara: #7D6A75;
   --color-salmao: #7A2440; --color-perigo: #FF5C8A; color-scheme: dark;
-  --color-ic-traco: #0B0A0E; --color-ic-escuro: #4E4A55; --color-ic-sombra: #8E8996; --color-ic-meio: #BDB8C4; --color-ic-corpo: #E8E4EC; --color-ic-bochecha: #E58F9A; --color-ic-pastel: #FFD9E6; --color-ic-destaque: #CF3C72;
+  --color-ic-traco: #0B0A0E;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%236E2447' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 [data-tema="crepusculo"] {
@@ -208,7 +213,7 @@
   --color-forte: #C4471B; --color-destaque: #5A2A16; --color-barra: #FFB054;
   --color-tinta: #FCEBDD; --color-tinta-suave: #B9C4CC; --color-tinta-clara: #5D6E78;
   --color-salmao: #7A3418; --color-perigo: #FF7A5C; color-scheme: dark;
-  --color-ic-traco: #0B0A0E; --color-ic-escuro: #4E4A55; --color-ic-sombra: #8E8996; --color-ic-meio: #BDB8C4; --color-ic-corpo: #E8E4EC; --color-ic-bochecha: #E58F9A; --color-ic-pastel: #FFD3B0; --color-ic-destaque: #FD6D3B;
+  --color-ic-traco: #0B0A0E;
   --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%232F5866' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
 }
 /* temas escuros: o papel das notas continua papel (claro, com letra escura), como uma folha em cima da mesa */
