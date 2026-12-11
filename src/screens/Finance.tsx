@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import type { Bill, BillRepeat, Entry, Leftover, Limit, Purchase, Receivable } from '../types'
 import { addDays, brl, dateKey, moneyToInput, norm, pad, parseKey, parseMoney, sum, uid } from '../lib'
 import {
+  informarAntes,
+  voltouNoMeio,
   addEntry,
   adjustBalance,
   advanceBill,
@@ -2284,7 +2286,7 @@ function AntesDoApp() {
   const salvar = () => {
     if (!v.trim()) return app.log('[ !! ] digite quanto tinha (pode ser 0)')
     const valor = parseMoney(v)
-    app.setFin((x) => ({ ...x, antesDoApp: valor }))
+    app.setFin((x) => informarAntes(x, valor, app.today))
     app.log('[ ok ] agora o saiu do mês conta o que saiu antes de voltar pro app')
     setEdit(false)
   }
@@ -2301,7 +2303,7 @@ function AntesDoApp() {
   return (
     <div className="mt-3 space-y-2 moldura bg-claro p-3 text-xs">
       <p>
-        <b>sobrou demais?</b> você voltou pro app no dia {finDate(f.inicio, app.today)}, no meio do mês. o que saiu entre o dia {dia} e esse dia e não
+        <b>sobrou demais?</b> você voltou pro app {f.inicio ? `no dia ${finDate(f.inicio, app.today)}` : 'agora'}, no meio do mês. o que saiu entre o dia {dia} e esse dia e não
         foi lançado não entra no <b>saiu</b>, então o <b>sobrou</b> fica maior do que foi.
       </p>
       <p>
@@ -2431,7 +2433,7 @@ function Extrato({ c }: { c: FinanceCalc }) {
           <span>{r.resultado >= 0 ? 'sobrou no mês' : 'gastou mais do que ganhou'}</span>
           <span>{signed(r.resultado)}</span>
         </div>
-        {f.saldoInicio != null && f.inicio > start && f.inicio < end && <AntesDoApp />}
+        {voltouNoMeio(f, start, end, app.today) && <AntesDoApp />}
         {(r.emprestou > 0.005 || r.devolveram > 0.005) && (
           <div className="mt-2 border-t border-dashed border-linha/60 pt-2 text-xs">
             <p className="mb-1 font-bold">empréstimos (fora da conta acima)</p>
