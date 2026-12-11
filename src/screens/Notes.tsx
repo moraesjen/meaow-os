@@ -24,6 +24,8 @@ interface ThemeLook {
   /** ajuste do texto na miniatura da lista (pra não ficar embaixo dos enfeites) */
   cartao?: CSSProperties
   swatch: CSSProperties
+  /** faixa no topo da miniatura da lista (se não tiver, usa o swatch) */
+  banner?: CSSProperties
 }
 
 /* ---- papéis em forma de janela e de cartão (das referências): tudo em css, então crescem junto com o texto ---- */
@@ -68,16 +70,19 @@ function BotoesJanela({ cores, borda }: { cores: [string, string, string]; borda
 
 /** bichinho espiando por cima de um cartão (a imagem tem o bicho e as patinhas; o cartão é css).
     as medidas vêm da imagem original: largura da imagem / largura do cartão, onde o cartão começa e onde a borda de cima fica */
-function espiando(img: string, imgW: number, caixaX: number, caixaW: number, imgH: number, caixaY: number): ReactNode {
+function espiando(img: string, imgW: number, largura: string, imgH: number, caixaY: number): ReactNode {
+  // o bichinho fica centralizado num tamanho perto do original (sem esticar = sem borrar), com as patinhas por cima da borda
   return (
-    <img
-      src={img}
-      alt=""
-      aria-hidden
-      draggable={false}
-      className="pointer-events-none relative z-10 block max-w-none select-none"
-      style={{ width: `${(imgW / caixaW) * 100}%`, marginLeft: `${(-caixaX / caixaW) * 100}%`, marginBottom: `${(-(imgH - caixaY) / caixaW) * 100}%` }}
-    />
+    <div className="pointer-events-none relative z-10 mx-auto select-none" style={{ width: largura }}>
+      <img
+        src={img}
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="block w-full"
+        style={{ marginBottom: `${(-(imgH - caixaY) / imgW) * 100}%` }}
+      />
+    </div>
   )
 }
 
@@ -271,26 +276,28 @@ export function themeLook(t: NoteTheme): ThemeLook {
       return {
         patterned: false,
         frame: { className: 'm-2 mt-1 [container-type:inline-size]' },
-        header: espiando('/papel/pudim-topo.png', 736, 28, 684, 380, 325),
+        header: espiando('/papel/pudim-topo.png', 736, 'min(62%, 300px)', 380, 325),
         paper: {
           className: 'border-[#45260F] [border-width:1.6cqw] [border-radius:5.5cqw] before:pointer-events-none before:absolute before:[inset:1.6cqw] before:rounded-[3.5cqw] before:border-dashed before:border-[#7B5C47] before:[border-width:max(2px,0.6cqw)]',
           style: { backgroundColor: '#FDF6DA' },
         },
         editor: { paddingTop: 22, paddingLeft: 22, paddingRight: 22, color: '#4A2C17' },
         swatch: { backgroundColor: '#FDF6DA', backgroundImage: "url('/papel/pudim-topo.png')", backgroundSize: '100% auto', backgroundRepeat: 'no-repeat', backgroundPosition: 'center -2px' },
+        banner: { backgroundColor: '#FDF6DA', backgroundImage: "url('/papel/pudim-topo.png')", backgroundSize: 'auto 125%', backgroundRepeat: 'no-repeat', backgroundPosition: 'center 0' },
       }
     // o hamster branquinho espiando por cima do cartão branco com tracejado rosa
     case 'hamster':
       return {
         patterned: false,
         frame: { className: 'm-2 mt-1 [container-type:inline-size]' },
-        header: espiando('/papel/hamster-topo.png', 370, 2, 360, 162, 145),
+        header: espiando('/papel/hamster-topo.png', 370, 'min(56%, 250px)', 162, 145),
         paper: {
           className: 'border-[#E4C3D1] [border-width:max(2px,0.6cqw)] [border-radius:3.5cqw] before:pointer-events-none before:absolute before:[inset:1.6cqw] before:rounded-[2.5cqw] before:border-dashed before:border-[#E9C9D6] before:[border-width:2px]',
           style: { backgroundColor: '#FFFFFF' },
         },
         editor: { paddingTop: 20, paddingLeft: 20, paddingRight: 20, color: '#5A4049' },
         swatch: { backgroundColor: '#FFFFFF', backgroundImage: "url('/papel/hamster-topo.png')", backgroundSize: '100% auto', backgroundRepeat: 'no-repeat', backgroundPosition: 'center 2px' },
+        banner: { backgroundColor: '#FFFFFF', backgroundImage: "url('/papel/hamster-topo.png')", backgroundSize: 'auto 115%', backgroundRepeat: 'no-repeat', backgroundPosition: 'center 2px' },
       }
     default:
       return { patterned: false, paper: { className: 'bg-campo' }, swatch: { backgroundColor: '#ffffff' } }
@@ -351,27 +358,16 @@ function NoteCard({ n }: { n: Note }) {
   const look = themeLook(n.theme)
   const preview = plainPreview(n.html)
   return (
-    // arquivar / apagar ficam dentro da nota: a lista mostra só o papel (com a moldura e os enfeites do papel de parede)
+    // todas as miniaturas iguais: faixa com o papel de parede em cima + título e prévia embaixo
     <button
       type="button"
       onClick={() => app.openNote(n.id)}
-      className={`${CARD} flex h-40 w-full flex-col overflow-hidden text-left text-xs leading-snug active:translate-x-[2px] active:translate-y-[2px] ${look.patterned ? 'pixelated p-2' : ''}`}
-      style={look.patterned ? look.frame?.style : undefined}
+      className={`${CARD} flex h-40 w-full flex-col overflow-hidden text-left active:translate-x-[2px] active:translate-y-[2px]`}
     >
-      <span
-        className={`relative flex min-h-0 flex-1 flex-col ${look.patterned ? '' : (look.frame?.className ?? '')}`}
-        style={look.patterned ? undefined : look.frame?.style}
-      >
-        {look.header && <span className="block shrink-0">{look.header}</span>}
-        <span
-          className={`papel relative block min-h-0 flex-1 overflow-hidden p-2.5 ${look.patterned ? 'glass-text moldura bg-campo/55' : look.paper.className}`}
-          style={look.patterned ? undefined : { ...look.paper.style, color: look.editor?.color, fontFamily: look.editor?.fontFamily, ...look.cartao }}
-        >
-          <b className="relative z-[16] mb-1 block truncate text-sm">{n.title || 'sem título'}</b>
-          <span className="relative z-[16]">{preview || <span className="opacity-60">(vazia)</span>}</span>
-        </span>
-        {/* na miniatura os enfeites ficam menores */}
-        <span className="contents [&>img]:max-w-[40px]">{look.deco}</span>
+      <span aria-hidden className="pixelated block h-12 w-full shrink-0 border-b-2 border-linha" style={{ ...(look.banner ?? look.swatch), borderRadius: 0 }} />
+      <span className="flex min-h-0 w-full flex-1 flex-col bg-campo px-2.5 py-2">
+        <b className="mb-1 block shrink-0 truncate text-sm leading-tight">{n.title || 'sem título'}</b>
+        <span className="line-clamp-4 min-h-0 text-xs leading-snug text-tinta-suave">{preview || <span className="opacity-60">(vazia)</span>}</span>
       </span>
     </button>
   )
