@@ -451,7 +451,6 @@ const PONTOS_BRILHO: [number, number, number][] = [
 ]
 export function EfeitoCard({ efeito }: { efeito?: string }) {
   if (!efeito || efeito === 'nenhum') return null
-  if (efeito === 'crt') return <div aria-hidden className="efeito-crt pointer-events-none absolute inset-0 z-30" />
   if (efeito === 'arcoiris') return <div aria-hidden className="efeito-arcoiris pointer-events-none absolute inset-x-0 top-0 z-30 h-[6px]" />
   const peca: PecaId = efeito === 'coracoes' ? 'coracao' : 'brilhinho'
   return (

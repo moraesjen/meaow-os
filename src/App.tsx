@@ -395,6 +395,7 @@ function Shell() {
     <div className="fixed inset-x-0 top-[var(--app-top,0px)] flex h-[var(--app-h,100dvh)] w-full justify-center overflow-hidden mesa font-mono text-tinta">
       <div className="relative flex h-full w-full max-w-md flex-col">
         <StatusBar />
+        {app.settings.crt && <div aria-hidden className="tela-tubo pointer-events-none absolute inset-0 z-[100]" />}
         <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2">
           {/* key = view: cada troca de tela reinicia a animação de entrada.
               min-h-full (e não h-full): com altura fixa o conteúdo "vaza" e o espaço reservado p/ a barra de abas some */}

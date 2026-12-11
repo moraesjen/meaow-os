@@ -294,6 +294,8 @@ export interface Settings {
   abas?: View[]
   /** fonte do app: terminal (VT323 + Jersey 10, o padrão) ou clássica (JetBrains Mono + Pixelify Sans) */
   fonte?: 'terminal' | 'classica'
+  /** tela de tubo (linhas de monitor antigo) por cima do app todo */
+  crt?: boolean
   /** ~/erva é opcional: só aparece (ícone, atalho, aviso e o humor secreto) se ligar em ~/perfil */
   erva?: boolean
   /** ~/pets também é opcional (tem gente que não tem pet). sem nada: ligado só se já tiver pet cadastrado */

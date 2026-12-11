@@ -50,12 +50,11 @@ export const MOLDURAS: { id: string; nome: string }[] = [
 /** efeitos do card do perfil na home */
 export const EFEITOS: { id: string; nome: string }[] = [
   { id: 'nenhum', nome: 'sem efeito' },
-  { id: 'crt', nome: 'tela de tubo' },
   { id: 'brilhos', nome: 'brilhinhos' },
   { id: 'coracoes', nome: 'coraçõezinhos' },
   { id: 'arcoiris', nome: 'arco-íris' },
 ]
-export const EFEITOS_INICIAIS = ['nenhum', 'crt']
+export const EFEITOS_INICIAIS = ['nenhum']
 
 /** já vêm liberadas */
 export const MOLDURAS_INICIAIS = ['nenhuma', 'orelhas', 'gatinho']

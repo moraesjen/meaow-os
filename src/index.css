@@ -337,8 +337,11 @@ html:not([data-fonte="classica"]) :is(b, strong, .font-bold, .font-semibold) { f
 html:not([data-fonte="classica"]) .font-pixel { text-shadow: none; }
 
 /* efeitos do card do perfil (ganhos nas missões) */
-.efeito-crt {
-  background: repeating-linear-gradient(to bottom, transparent 0 2px, color-mix(in oklab, var(--color-linha) 13%, transparent) 2px 3px);
+/* tela de tubo (ligada em ~/perfil, por cima do app todo): linhas de varredura + cantinhos escurecidos */
+.tela-tubo {
+  background:
+    radial-gradient(ellipse at center, transparent 62%, color-mix(in oklab, var(--color-linha) 16%, transparent) 100%),
+    repeating-linear-gradient(to bottom, transparent 0 2px, color-mix(in oklab, var(--color-linha) 11%, transparent) 2px 3px);
 }
 .efeito-arcoiris {
   background: linear-gradient(to right, #F59AB5 0 16.6%, #F8C48C 16.6% 33.3%, #F8E58C 33.3% 50%, #A8DC9A 50% 66.6%, #9CC9F2 66.6% 83.3%, #C3A8EE 83.3%);

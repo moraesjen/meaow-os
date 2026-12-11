@@ -145,6 +145,18 @@ export function ProfileScreen() {
         <p className="mt-3 text-sm">o rato roeu a roupa do rei de roma. R$ 1.234,56</p>
       </PixelCard>
 
+      <PixelCard title="tela" help="tela de tubo: linhas de monitor antigo por cima do app inteiro, igual computador dos anos 90.">
+        <Segmented
+          flat
+          options={[
+            { id: 'lisa', label: 'tela lisinha' },
+            { id: 'crt', label: 'tela de tubo' },
+          ]}
+          value={app.settings.crt ? 'crt' : 'lisa'}
+          onChange={(v) => app.setSettings((x) => ({ ...x, crt: v === 'crt' }))}
+        />
+      </PixelCard>
+
       <PixelCard
         title="extras"
         help="telas que ficam escondidas até você ligar. ~/pets: cada pet, ração e areia, coisas, compras e saúde. ~/erva: estoque da erva em gramas e becks, quando acaba, quanto gasta por mês e o humor chapadão. desligar só esconde: o que você anotou fica guardado."
