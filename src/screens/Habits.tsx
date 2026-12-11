@@ -193,26 +193,6 @@ export function HabitsScreen() {
         </PixelCard>
       )}
 
-      <PixelCard
-        title="1 marcação por dia"
-        help={
-          <>
-            <b>ligada</b>: cada hábito ganha no máximo 1 quadradinho por dia, como na vida real (não dá pra &quot;adiantar&quot; a meta da semana num dia só).
-            <br />
-            <b>desligada</b>: dá pra marcar vários quadradinhos do mesmo hábito no mesmo dia. serve pra testar o app.
-          </>
-        }
-      >
-        <Segmented
-          flat
-          options={[
-            { id: 'on', label: 'ligada' },
-            { id: 'off', label: 'desligada (teste)' },
-          ]}
-          value={app.settings.testMode ? 'off' : 'on'}
-          onChange={(v) => app.setSettings((s) => ({ ...s, testMode: v === 'off' }))}
-        />
-      </PixelCard>
 
       <BlockBtn tone="neon" className="w-full" onClick={add}>
         [ + novo hábito ]

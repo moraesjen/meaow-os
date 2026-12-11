@@ -280,8 +280,12 @@ export type TemaId =
   | 'preto' | 'noite' | 'brasa' | 'chiclete' | 'crepusculo' | 'ameixa' | 'naval' | 'ametista' // escuros
 
 export interface Settings {
-  /** modo teste: desliga a trava de 1 marcação por dia nos hábitos */
+  /** (modo dev) desliga a trava de 1 marcação por dia nos hábitos */
   testMode: boolean
+  /** modo dev: escondido, liga tocando 10x no ~/perfil lá em cima */
+  dev?: boolean
+  /** (modo dev) todos os títulos, molduras e efeitos liberados */
+  devEnfeites?: boolean
   /** tema de cor escolhido em ~/perfil (sem nada = rosa) */
   tema?: TemaId
   /** atalhos da barra de baixo, escolhidos em ~/perfil (sem nada = os padrão; o ~/ fica sempre) */

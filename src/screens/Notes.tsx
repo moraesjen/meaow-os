@@ -649,13 +649,19 @@ export function NoteEditor({ note }: { note: Note }) {
           <TxtBtn active={panel} onClick={() => setPanel((p) => !p)}>
             + adesivo
           </TxtBtn>
+          {/* adesivo selecionado: tirar daqui também (o x do cantinho pode ficar escondido na borda do papel) */}
+          {sel && stickers.some((s) => s.id === sel) && (
+            <TxtBtn danger onClick={() => removeSticker(sel)}>
+              x tirar adesivo
+            </TxtBtn>
+          )}
         </div>
 
         {panel && (
           <div className="border-b-2 border-linha bg-claro p-3">
             <WithHelp
               className="mb-2"
-              help="png com fundo transparente vira adesivo. no papel: arraste pra mover · quadradinho rosa muda o tamanho · ↻ gira · x tira."
+              help="png com fundo transparente vira adesivo. no papel: toque nele pra selecionar · arraste pra mover · quadradinho rosa muda o tamanho · ↻ gira · x (ou [ x tirar adesivo ] lá em cima) tira."
             >
               <p className="text-xs font-bold">cartelas de adesivo</p>
             </WithHelp>

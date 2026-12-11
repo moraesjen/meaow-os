@@ -381,7 +381,7 @@ function useTypewriter(text: string, speed = 16) {
  * A sombra rosa de 8px embaixo faz o conteúdo sumir um pouco antes do card (sem mudar o espaçamento).
  * z-40: acima dos adesivos das notas (z 20/30) e abaixo da barra de abas (z-50).
  */
-export function ScreenHeader({ path, onBack, right }: { path: string; onBack?: () => void; right?: ReactNode }) {
+export function ScreenHeader({ path, onBack, right, onTitleTap }: { path: string; onBack?: () => void; right?: ReactNode; onTitleTap?: () => void }) {
   const typed = useTypewriter(path)
   return (
     <div className="sticky -top-2 z-40 -mx-4 -mt-2 bg-fundo px-4 pt-2 shadow-[0_8px_0_0_var(--color-fundo)]">
@@ -392,7 +392,7 @@ export function ScreenHeader({ path, onBack, right }: { path: string; onBack?: (
               {'<'}
             </TxtBtn>
           )}
-          <h1 className="truncate font-pixel text-2xl leading-none">
+          <h1 className="truncate font-pixel text-2xl leading-none" onClick={onTitleTap}>
             {typed}
             <Cursor />
           </h1>
