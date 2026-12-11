@@ -43,8 +43,11 @@ export function GraficoCategorias({ cats, total }: { cats: [string, number][]; t
           <circle cx="21" cy="21" r={R - 4} fill="none" stroke="var(--color-linha)" strokeWidth="0.8" />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight">
-          <span className="text-[10px] text-tinta-suave">saiu</span>
-          <b className="text-[11px] tabular-nums">{brl(total).replace(',00', '')}</b>
+          {/* sem centavos e com o R$ em cima: cabe no buraco do donut até R$ 99.999 */}
+          <span className="text-[10px] leading-none text-tinta-suave">saiu R$</span>
+          <b className="mt-0.5 text-[13px] leading-none tabular-nums">
+            {total >= 100000 ? `${Math.round(total / 1000).toLocaleString('pt-BR')} mil` : Math.round(total).toLocaleString('pt-BR')}
+          </b>
         </div>
       </div>
       <ul className="min-w-0 flex-1 space-y-1 text-xs">

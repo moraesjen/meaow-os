@@ -4,7 +4,7 @@ import { calcFinance, currentEnd, migrateFinance, turnDue } from './finance'
 import { defaultDespensa, defaultPets, fixDespensa, fixPets } from './casa'
 import { defaultErva, fixErva } from './erva'
 import type { ErvaData } from './erva'
-import { estadoMissoes, MISSOES, nomePremio, TITULO_INICIAL } from './missoes'
+import { EFEITOS, estadoMissoes, MISSOES, MOLDURAS, nomePremio, TITULO_INICIAL } from './missoes'
 import {
   addDays,
   dateKey,
@@ -439,7 +439,7 @@ export function useAppStore() {
 
   /* ---------------- ações: hábitos ---------------- */
 
-  const lockedToday = (h: Habit) => !settings.testMode && h.lastMark === today
+  const lockedToday = (h: Habit) => !(settings.dev && settings.testMode) && h.lastMark === today
 
   const habitBox = (id: string, i: number) => {
     const h = habits.find((x) => x.id === id)
@@ -664,10 +664,14 @@ export function useAppStore() {
   }, [meta.since, today, taskArchive, diary, habits, routine])
 
   /* ---------------- missões: títulos e molduras ganhos com o que já foi feito ---------------- */
-  const missoes = useMemo(
-    () => estadoMissoes({ taskArchive, routine, habits, diary, notes, fin, despensa, pets, since, today }),
-    [taskArchive, routine, habits, diary, notes, fin, despensa, pets, since, today],
-  )
+  const devEnfeites = !!(settings.dev && settings.devEnfeites)
+  const missoes = useMemo(() => {
+    const m = estadoMissoes({ taskArchive, routine, habits, diary, notes, fin, despensa, pets, since, today })
+    if (!devEnfeites) return m
+    // modo dev: tudo liberado pra escolher (as missões continuam contando de verdade)
+    const titulos = [TITULO_INICIAL, ...MISSOES.flatMap((x) => x.premios.filter((p) => p.tipo === 'titulo').map((p) => p.id))]
+    return { ...m, titulos, molduras: MOLDURAS.map((x) => x.id), efeitos: EFEITOS.map((x) => x.id) }
+  }, [taskArchive, routine, habits, diary, notes, fin, despensa, pets, since, today, devEnfeites])
   /** o que está em uso, só se já foi ganho */
   const tituloAtual = profile.titulo && missoes.titulos.includes(profile.titulo) ? profile.titulo : TITULO_INICIAL
   const molduraAtual = profile.moldura && missoes.molduras.includes(profile.moldura) ? profile.moldura : 'nenhuma'

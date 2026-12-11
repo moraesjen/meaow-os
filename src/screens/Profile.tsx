@@ -17,6 +17,7 @@ import type { View } from '../types'
 
 export function ProfileScreen() {
   const app = useApp()
+  const toqueDev = useToqueDev()
   const p = app.profile
   const photoInput = useRef<HTMLInputElement>(null)
   const backupInput = useRef<HTMLInputElement>(null)
@@ -52,7 +53,8 @@ export function ProfileScreen() {
 
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/perfil" onBack={() => app.setView('dashboard')} />
+      <ScreenHeader path="~/perfil" onBack={() => app.setView('dashboard')} onTitleTap={toqueDev} />
+      {app.settings.dev && <DevCard />}
 
       <PixelCard
         title="foto"
@@ -78,10 +80,10 @@ export function ProfileScreen() {
         <div className="w-full moldura bg-claro p-3 text-xs leading-relaxed">
           <p className="font-bold">quer um bonequinho no lugar da foto?</p>
           <p className="mt-1">
-            monte no <b>picrew</b> (um site de criar avatar), toque no botão de baixar a imagem e volte aqui em <b>[ subir foto ]</b>. cada
+            monte no <b>picrew</b> (um site de criar avatar), toque no botão de baixar a imagem e volte aqui em <b>{p.photo ? '[ trocar foto ]' : '[ subir foto ]'}</b>. cada
             criador do picrew diz se pode usar como ícone: confira na página do criador.
           </p>
-          <BlockBtn size="sm" className="mt-2" onClick={() => abrirSite('https://picrew.me/pt/')}>
+          <BlockBtn size="sm" className="mt-2" onClick={() => abrirSite('https://picrew.me/en')}>
             [ abrir o picrew ]
           </BlockBtn>
         </div>
@@ -899,6 +901,59 @@ function MissoesCard() {
       <TxtBtn className="mt-3" onClick={() => setVerFeitas((v) => !v)}>
         {verFeitas ? 'esconder as completas' : `ver as completas (${completas.size})`}
       </TxtBtn>
+    </PixelCard>
+  )
+}
+
+/** modo dev: liga/desliga tocando 10x no ~/perfil lá em cima (como o "número da versão" do Android) */
+function useToqueDev() {
+  const app = useApp()
+  const toques = useRef<{ n: number; t: number }>({ n: 0, t: 0 })
+  return () => {
+    const agora = Date.now()
+    const r = toques.current
+    r.n = agora - r.t > 1500 ? 1 : r.n + 1
+    r.t = agora
+    const ligado = !!app.settings.dev
+    if (r.n >= 10) {
+      r.n = 0
+      app.setSettings((s) => ({ ...s, dev: !ligado }))
+      app.log(ligado ? '[ dev ] modo dev desligado' : '[ dev ] modo dev ligado ★')
+    } else if (r.n >= 6) app.log(`[ dev ] faltam ${10 - r.n} toques`)
+  }
+}
+
+/** as opções do modo dev (só aparece com ele ligado) */
+function DevCard() {
+  const app = useApp()
+  const s = app.settings
+  const linha = (nome: string, desc: string, on: boolean, alternar: () => void) => (
+    <div className="flex items-center gap-3 border-b-2 border-dashed border-linha py-2 last:border-b-0">
+      <div className="min-w-0 flex-1 text-xs">
+        <p className="font-bold">{nome}</p>
+        <p className="text-tinta-suave">{desc}</p>
+      </div>
+      <TxtBtn active={on} onClick={alternar}>
+        {on ? 'ligado' : 'ligar'}
+      </TxtBtn>
+    </div>
+  )
+  return (
+    <PixelCard
+      title="modo dev"
+      headerClass="bg-destaque"
+      bodyClass="px-4 py-1"
+      help="opções escondidas pra testar o app. pra sair, toque no [ desligar modo dev ] ou 10x no ~/perfil lá em cima."
+    >
+      {linha('várias marcações por dia', 'hábitos sem a trava de 1 quadradinho por dia', !!s.testMode, () => app.setSettings((x) => ({ ...x, testMode: !x.testMode })))}
+      {linha('todos os enfeites', 'títulos, molduras e efeitos liberados (as missões continuam contando de verdade)', !!s.devEnfeites, () =>
+        app.setSettings((x) => ({ ...x, devEnfeites: !x.devEnfeites })),
+      )}
+      <div className="py-2">
+        <TxtBtn danger onClick={() => app.setSettings((x) => ({ ...x, dev: false }))}>
+          desligar modo dev
+        </TxtBtn>
+      </div>
     </PixelCard>
   )
 }
