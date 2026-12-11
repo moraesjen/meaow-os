@@ -53,7 +53,7 @@ export function PixelCard({ title, action, help, children, className = '', bodyC
         <header className={`flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha px-3 py-1 ${corPropria ? '' : 'bg-faixa'} ${headerClass}`}>
           <div className="flex min-w-0 items-center gap-2">
             <Coracoes meio={corPropria ? 'fill-white' : 'fill-destaque'} />
-            <div className="flex min-w-0 items-center gap-1">
+            <div className="flex min-w-0 items-center gap-2.5">
               <h2 className="flex min-w-0 items-center gap-2 whitespace-nowrap font-pixel text-xl leading-none lowercase">{title}</h2>
               {help != null && <QBtn open={helpOpen} onClick={() => setHelpOpen((o) => !o)} />}
             </div>
@@ -61,11 +61,13 @@ export function PixelCard({ title, action, help, children, className = '', bodyC
           {action && <div className="shrink-0">{action}</div>}
         </header>
       )}
-      <div className={bodyClass}>
-        {/* corpo sem padding (bodyClass=""): a explicação ganha margem própria pra não encostar na borda */}
-        {help != null && helpOpen && <HelpBox className={bodyClass.trim() ? 'mb-3' : 'm-3'}>{help}</HelpBox>}
-        {children}
-      </div>
+      {/* a explicação fica num bloco próprio, com o mesmo respiro em todo card (o corpo pode ser grid, lista colada etc.) */}
+      {help != null && helpOpen && (
+        <div className={bodyClass.trim() ? 'px-4 pb-1 pt-4' : 'p-3'}>
+          <HelpBox>{help}</HelpBox>
+        </div>
+      )}
+      <div className={bodyClass}>{children}</div>
     </section>
   )
 }
@@ -456,7 +458,7 @@ export function Labeled({ label, hint, help, children, className = '' }: {
   return (
     <div className={`min-w-0 ${className}`}>
       {help != null ? (
-        <div className="mb-1 flex items-center gap-1">
+        <div className="mb-1 flex items-center gap-2">
           <span className="min-w-0 text-xs font-bold">{label}</span>
           <QBtn open={open} onClick={() => setOpen((o) => !o)} className="-my-1" />
         </div>
@@ -605,11 +607,11 @@ export function SubTitle({ children, help }: { children: ReactNode; help?: React
   if (help == null) return <p className="mb-1.5 mt-4 border-b-2 border-dashed border-linha pb-1 text-xs font-bold first:mt-0">{children}</p>
   return (
     <div className="mb-1.5 mt-4 first:mt-0">
-      <div className="flex items-center gap-1 border-b-2 border-dashed border-linha">
+      <div className="flex items-center gap-2 border-b-2 border-dashed border-linha">
         <p className="min-w-0 py-1 text-xs font-bold">{children}</p>
         <QBtn open={open} onClick={() => setOpen((o) => !o)} className="-my-1" />
       </div>
-      {open && <HelpBox className="mt-1.5">{help}</HelpBox>}
+      {open && <HelpBox className="mb-3 mt-2">{help}</HelpBox>}
     </div>
   )
 }
