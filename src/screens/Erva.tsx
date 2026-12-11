@@ -107,7 +107,7 @@ function Estoque() {
       >
         <Emoticon id="chapado" />
         <span className="min-w-0 flex-1">
-          <b>humor secreto: chapadão</b>
+          <b>humor: chapadão</b>
           <span className="block text-tinta-suave">anotar no diário</span>
         </span>
         <span className="shrink-0 font-bold">[ abrir ]</span>

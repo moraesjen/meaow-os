@@ -145,13 +145,13 @@ export function ProfileScreen() {
 
       <PixelCard
         title="extras"
-        help="telas que ficam escondidas até você ligar. ~/erva: estoque da erva em gramas e becks, quando acaba, quanto gasta por mês e o humor secreto. desligar só esconde: o que você anotou fica guardado."
+        help="telas que ficam escondidas até você ligar. ~/erva: estoque da erva em gramas e becks, quando acaba, quanto gasta por mês e o humor chapadão. desligar só esconde: o que você anotou fica guardado."
       >
         <div className="flex items-center gap-3">
           <Icone id="folha" />
           <div className="min-w-0 flex-1 text-xs">
             <p className="font-bold">~/erva</p>
-            <p className="text-tinta-suave">estoque, becks e gastos (+ humor secreto)</p>
+            <p className="text-tinta-suave">estoque, becks e gastos (+ humor chapadão)</p>
           </div>
           <TxtBtn active={app.ervaLigada} onClick={() => app.setSettings((x) => ({ ...x, erva: !x.erva }))}>
             {app.ervaLigada ? 'ligada' : 'ligar'}
