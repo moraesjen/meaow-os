@@ -801,34 +801,44 @@ export const ICONES = {
     '...TPPPPPQQT...',
     '....TTTTTTT....',
   ],
+  // a folhinha da ~/erva tem grade própria (21x21), copiada do desenho de referência
   folha: [
-    '.......T.......',
-    '......TET......',
-    '......TFT......',
-    '.TT..TEFFT..TT.',
-    '.TETTEFFFFTTFT.',
-    '.TEFFFFFFFFFFT.',
-    'TTFFFWFFFWFFFTT',
-    'TFFFFTFFFTFFFFT',
-    '.TTFFTFFFTFFTT.',
-    '.TFTFFFFFFFTFT.',
-    'TTFFFFFFFFFFFTT',
-    '.TFFFFFFFFFFFT.',
-    '..TTTTTFTTTTT..',
-    '......TFT......',
-    '......TTT......',
+    '..........T..........',
+    '.........TFT.........',
+    '.........TFT.........',
+    '..TTT...TFFFT...TTT..',
+    '..TFFT..TFFFT..TFFT..',
+    '..TFFFTTTFFFTTTFFFT..',
+    '..TFFFFTFFFFFTFFFFT..',
+    '..TFFFFFFFFFFFFFFFT..',
+    'TT.TFFFFWFFFWFFFFT.TT',
+    '..TTT...TFFFT...TTT..',
+    'TFFTTFFFTFFFTFFFTTFFT',
+    'TFFFFTTFFFFFFFTTFFFFT',
+    '.TFFFFFFFFFFFFFFFFFT.',
+    '..TFFFFFFFFFFFFFFFT..',
+    '....TFFFFFFFFFFFT....',
+    '..TTFFFFFFFFFFFFFTT..',
+    '..TFFFFFFFFFFFFFFFT..',
+    '..TTTTTTTTFTTTTTTTT..',
+    '.........TFT.........',
+    '.........TFT.........',
+    '.........TTT.........',
   ],
 } satisfies Record<string, readonly string[]>
 export type IconeId = keyof typeof ICONES
 
 /** desenho -> um caminho por cor (pixels vizinhos da mesma cor viram um retângulo só), centralizado na grade 15x15 */
+/** 15x15 pra todos; um desenho maior (a folhinha) usa a grade do tamanho dele */
+const gradeIcone = (id: IconeId) => Math.max(GRADE_ICONE, ICONES[id].length, ...ICONES[id].map((r) => r.length))
 const caminhosIcone = new Map<IconeId, [string, string][]>()
 function desenhoIcone(id: IconeId) {
   const pronto = caminhosIcone.get(id)
   if (pronto) return pronto
   const rows: readonly string[] = ICONES[id]
-  const ox = Math.floor((GRADE_ICONE - Math.max(...rows.map((r) => r.length))) / 2)
-  const oy = Math.floor((GRADE_ICONE - rows.length) / 2)
+  const g = gradeIcone(id)
+  const ox = Math.floor((g - Math.max(...rows.map((r) => r.length))) / 2)
+  const oy = Math.floor((g - rows.length) / 2)
   const porCor = new Map<string, string>()
   rows.forEach((row, y) => {
     let x = 0
@@ -848,7 +858,7 @@ function desenhoIcone(id: IconeId) {
 /** ícone pixel-art nas cores do tema. 30px = 2px por pixel do desenho (nítido) */
 export function Icone({ id, className = 'h-[30px] w-[30px]' }: { id: IconeId; className?: string }) {
   return (
-    <svg viewBox={`0 0 ${GRADE_ICONE} ${GRADE_ICONE}`} className={`shrink-0 ${className}`} shapeRendering="crispEdges" aria-hidden>
+    <svg viewBox={`0 0 ${gradeIcone(id)} ${gradeIcone(id)}`} className={`shrink-0 ${className}`} shapeRendering="crispEdges" aria-hidden>
       {desenhoIcone(id).map(([ch, d]) => (
         <path key={ch} d={d} className={COR_ICONE[ch]} />
       ))}
