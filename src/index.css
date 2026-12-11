@@ -296,6 +296,37 @@
   clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px);
 }
 
+/* ===== cara de computador antigo ===== */
+:root { --relevo-luz: rgba(255, 255, 255, 0.7); }
+:is([data-tema="preto"], [data-tema="noite"], [data-tema="brasa"], [data-tema="chiclete"], [data-tema="crepusculo"], [data-tema="ameixa"], [data-tema="naval"], [data-tema="ametista"]) { --relevo-luz: rgba(255, 255, 255, 0.14); }
+
+/* botão em relevo: luz em cima/esquerda, sombra embaixo/direita (como os botões dos sistemas antigos); apertado, afunda */
+@utility relevo {
+  box-shadow: inset 2px 2px 0 0 var(--relevo-luz), inset -2px -2px 0 0 color-mix(in oklab, var(--color-linha) 55%, transparent), 2px 2px 0 0 var(--color-sombra);
+  &:active:not(:disabled) {
+    box-shadow: inset 2px 2px 0 0 color-mix(in oklab, var(--color-linha) 55%, transparent), inset -1px -1px 0 0 var(--relevo-luz);
+  }
+}
+/* campo rebaixado (onde se digita) */
+@utility afundado {
+  box-shadow: inset 2px 2px 0 0 color-mix(in oklab, var(--color-linha) 35%, transparent);
+}
+/* área de trabalho: uma trama de pontinhos de pixel bem sutil */
+@utility mesa {
+  background-color: var(--color-fundo);
+  background-image: linear-gradient(color-mix(in oklab, var(--color-linha) 30%, transparent) 0 0);
+  background-size: 2px 2px;
+  background-repeat: repeat;
+  -webkit-mask: none;
+  background-image: radial-gradient(color-mix(in oklab, var(--color-linha) 38%, transparent) 0 1px, transparent 1px);
+  background-size: 10px 10px;
+  background-position: 0 0;
+}
+
+/* a VT323 não tem negrito: em vez do negrito borrado do navegador, a letra é repetida 1px pro lado (negrito de pixel) */
+html:not([data-fonte="classica"]) :is(b, strong, .font-bold, .font-semibold) { font-synthesis-weight: none; text-shadow: 0.06em 0 0 currentColor; }
+html:not([data-fonte="classica"]) .font-pixel { text-shadow: none; }
+
 ::selection { background: var(--color-destaque); }
 
 [data-fonte="classica"] {

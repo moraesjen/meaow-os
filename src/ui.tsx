@@ -33,6 +33,20 @@ export const Coracoes = ({ meio = 'fill-destaque', ultimo = 'fill-white', classN
   </span>
 )
 
+/** os três botõezinhos de janela (minimizar, maximizar, fechar) da barra de título: só enfeite */
+const DESENHO_BOTAO = { min: 'M2 6h5v1H2z', max: 'M2 2h5v5H2zM3 3v3h3V3z', x: 'M2 2h1v1H2zM6 2h1v1H6zM3 3h1v1H3zM5 3h1v1H5zM4 4h1v1H4zM3 5h1v1H3zM5 5h1v1H5zM2 6h1v1H2zM6 6h1v1H6z' }
+export function BotoesJanela() {
+  return (
+    <span className="flex shrink-0 gap-1" aria-hidden>
+      {(['min', 'max', 'x'] as const).map((k) => (
+        <svg key={k} viewBox="0 0 9 9" className="h-[18px] w-[18px] moldura relevo bg-campo" shapeRendering="crispEdges">
+          <path d={DESENHO_BOTAO[k]} className="fill-tinta" fillRule="evenodd" />
+        </svg>
+      ))}
+    </span>
+  )
+}
+
 export function PixelCard({ title, action, help, children, className = '', bodyClass = 'p-4', headerClass = '', style }: {
   title?: ReactNode
   action?: ReactNode
@@ -58,7 +72,7 @@ export function PixelCard({ title, action, help, children, className = '', bodyC
               {help != null && <QBtn open={helpOpen} onClick={() => setHelpOpen((o) => !o)} />}
             </div>
           </div>
-          {action && <div className="shrink-0">{action}</div>}
+          {action ? <div className="shrink-0">{action}</div> : <BotoesJanela />}
         </header>
       )}
       {/* a explicação fica num bloco próprio, com o mesmo respiro em todo card (o corpo pode ser grid, lista colada etc.) */}
@@ -113,7 +127,7 @@ export function BlockBtn({ children, onClick, tone = 'white', size = 'md', class
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`shrink-0 whitespace-nowrap moldura text-xs font-bold shadow-[2px_2px_0_0_var(--color-sombra)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-40 ${sz} ${bg} ${className}`}
+      className={`shrink-0 whitespace-nowrap moldura relevo text-xs font-bold active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-40 ${sz} ${bg} ${className}`}
     >
       {children}
     </button>
@@ -413,7 +427,7 @@ const Seta = () => (
 export function Field({ className = '', type, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   // se quem usa já define a largura (ex: w-[96px]), não aplica o w-full padrão (as duas classes brigariam)
   const hasWidth = /(^|\s)w-/.test(className)
-  const base = 'min-h-[44px] min-w-0 moldura bg-campo px-2.5 text-sm outline-none placeholder:text-tinta-clara focus:bg-claro'
+  const base = 'min-h-[44px] min-w-0 moldura afundado bg-campo px-2.5 text-sm outline-none placeholder:text-tinta-clara focus:bg-claro'
   // data e hora: a seta do Android ficava colada na borda. a nativa some (campo-data no css) e entra a nossa, com respiro
   if (type === 'date' || type === 'time') {
     return (
