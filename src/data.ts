@@ -58,6 +58,7 @@ export const SALMAO = 'var(--color-salmao)'
    porque é ele que fica salvo (e no data-tema do src/index.css). a ordem segue a roda de cores */
 export const TEMAS: { id: TemaId; label: string; cor: string; fundo: string; escuro?: boolean }[] = [
   { id: 'rosa', label: 'rosa', cor: '#ca217c', fundo: '#FFE4F5' },
+  { id: 'cacau', label: 'cacau', cor: '#c9659a', fundo: '#F4D9E6' },
   { id: 'framboesa', label: 'vinho', cor: '#7e2a53', fundo: '#F2DCEF' },
   { id: 'amora', label: 'púrpura', cor: '#872d72', fundo: '#F8DCE6' },
   { id: 'orquidea', label: 'orquídea', cor: '#a577b5', fundo: '#E4E8DC' },
@@ -66,11 +67,13 @@ export const TEMAS: { id: TemaId; label: string; cor: string; fundo: string; esc
   { id: 'hortensia', label: 'marinho', cor: '#2f3a6e', fundo: '#E3E9F8' },
   { id: 'mirtilo', label: 'azul', cor: '#1747bb', fundo: '#E2E5FB' },
   { id: 'algodao', label: 'azul-aço', cor: '#477698', fundo: '#FBE3E9' },
-  { id: 'morango', label: 'vermelho', cor: '#a30002', fundo: '#FFF8D6' },
+  { id: 'morango', label: 'vermelho', cor: '#a30002', fundo: '#FFF3E6' },
   { id: 'cereja', label: 'bordô', cor: '#781727', fundo: '#F6E4DA' },
   { id: 'marinheiro', label: 'carmesim', cor: '#9b1f39', fundo: '#F4E9E1' },
+  { id: 'camelia', label: 'camélia', cor: '#a41e3a', fundo: '#D5E6E2' },
+  { id: 'roma', label: 'romã', cor: '#c33a57', fundo: '#F6E8CF' },
   { id: 'figo', label: 'castanho', cor: '#724e4d', fundo: '#F2E3E7' },
-  { id: 'chocolate', label: 'marrom', cor: '#7a3b2e', fundo: '#FCE9C4' },
+  { id: 'chocolate', label: 'marrom', cor: '#7a3b2e', fundo: '#F7E4CF' },
   { id: 'outono', label: 'bege', cor: '#dcc8a4', fundo: '#F3EBDD' },
   { id: 'matcha', label: 'oliva', cor: '#626749', fundo: '#FBE3E6' },
   { id: 'preto', label: 'preto', cor: '#0e0e12', fundo: '#0E0E12', escuro: true },
@@ -78,6 +81,9 @@ export const TEMAS: { id: TemaId; label: string; cor: string; fundo: string; esc
   { id: 'brasa', label: 'escarlate', cor: '#bb040b', fundo: '#0A0303', escuro: true },
   { id: 'chiclete', label: 'pink', cor: '#cf3c72', fundo: '#010103', escuro: true },
   { id: 'crepusculo', label: 'laranja', cor: '#fd6d3b', fundo: '#0D0C12', escuro: true },
+  { id: 'ameixa', label: 'ameixa', cor: '#a13c66', fundo: '#1A0918', escuro: true },
+  { id: 'naval', label: 'naval', cor: '#a8363f', fundo: '#11151C', escuro: true },
+  { id: 'ametista', label: 'ametista', cor: '#a67ebe', fundo: '#161323', escuro: true },
 ]
 /** temas que existiam antes e o parecido de agora (quem tinha escolhido um deles não volta pro rosa) */
 const TEMAS_ANTIGOS: Record<string, TemaId> = { lavanda: 'uva', menta: 'morango', pessego: 'chocolate', ceu: 'mirtilo', baunilha: 'chocolate' }
