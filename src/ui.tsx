@@ -68,7 +68,8 @@ export function PixelCard({ title, action, help, children, className = '', bodyC
           <div className="flex min-w-0 items-center gap-2">
             <Coracoes meio={corPropria ? 'fill-white' : 'fill-destaque'} />
             <div className="flex min-w-0 items-center gap-2.5">
-              <h2 className="flex min-w-0 items-center gap-2 whitespace-nowrap font-pixel text-xl leading-none lowercase">{title}</h2>
+              {/* título comprido corta com reticências em vez de passar por cima do [ ? ] e dos botões */}
+              <h2 className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-pixel text-xl leading-none lowercase [&>*]:inline-flex [&>*]:align-middle">{title}</h2>
               {help != null && <QBtn open={helpOpen} onClick={() => setHelpOpen((o) => !o)} />}
             </div>
           </div>
