@@ -4,7 +4,7 @@ import { abrirSite, isNativeApp } from '../native'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
-import { BlockBtn, Coracao, Coracoes, Field, HpBar, Icone, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
+import { BlockBtn, Coracao, Coracoes, Field, HpBar, Icone, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
 import { ComMoldura, EfeitoCard, PecaPixel } from '../molduras'
 import { EFEITOS, MISSOES, MOLDURAS, nomePremio, TITULO_INICIAL } from '../missoes'
@@ -783,10 +783,13 @@ function EnfeitesCard() {
               type="button"
               aria-pressed={on}
               onClick={() => (tem ? app.setProfile((p) => ({ ...p, efeito: x.id })) : alternarEspia({ tipo: 'efeito', id: x.id }))}
-              className={`relative min-h-[52px] overflow-hidden moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : tem ? 'bg-campo active:bg-claro' : 'bg-claro text-tinta-clara'}`}
+              className={`relative isolate min-h-[52px] overflow-hidden moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : tem ? 'bg-campo active:bg-claro' : 'bg-claro text-tinta-clara'}`}
             >
               {tem && <EfeitoCard efeito={x.id} />}
-              <span className="relative z-40">{tem ? x.nome : `${x.nome} (trancado)`}</span>
+              <span className="relative z-40 leading-tight">
+                {x.nome}
+                {!tem && <span className="block text-[10px] font-normal">(trancado)</span>}
+              </span>
             </button>
           )
         })}
@@ -838,11 +841,58 @@ function EspiaPainel({ espia, onClose }: { espia: Espia; onClose: () => void }) 
   )
 }
 
+/** o que é um emblema: a missão, quanto falta e (se já ganhou) pôr ou tirar da home */
+function EmblemaInfo({ id, onClose }: { id: string; onClose: () => void }) {
+  const app = useApp()
+  const m = MISSOES.find((x) => x.id === id)
+  if (!m) return null
+  const tem = app.emblemasLiberados.includes(m.id)
+  const naHome = app.emblemasHome.includes(m.id)
+  const v = Math.min(m.conta(app.missoes.contagem), m.meta)
+  const cheio = !naHome && app.emblemasHome.length >= 6
+  const alternar = () =>
+    app.setProfile((p) => {
+      const atual = p.emblemas ?? app.emblemasHome
+      return { ...p, emblemas: naHome ? atual.filter((x) => x !== m.id) : [...atual, m.id] }
+    })
+  return (
+    <div className="moldura afundado bg-claro p-3 text-xs">
+      <div className="flex items-center gap-3">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center moldura bg-campo">
+          <PecaPixel id={m.emblema} className={`h-8 w-8 ${tem ? '' : 'opacity-35 grayscale'}`} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold">{m.nome}</p>
+          <p className="text-tinta-suave">{m.desc}</p>
+        </div>
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <HpBar value={v} max={m.meta} />
+        <b className="tabular-nums">
+          {v}/{m.meta}
+        </b>
+        {app.missoes.completas.has(m.id) && <Tag tone="neon">completa</Tag>}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-1">
+        {tem ? (
+          <TxtBtn active={naHome} disabled={cheio} onClick={alternar}>
+            {naHome ? '★ na home' : cheio ? 'home cheia (6)' : 'mostrar na home'}
+          </TxtBtn>
+        ) : (
+          <span className="mr-auto text-tinta-suave">// complete a missão pra ganhar</span>
+        )}
+        <TxtBtn onClick={onClose}>fechar</TxtBtn>
+      </div>
+    </div>
+  )
+}
+
 /** a lista de missões, com quanto falta e o que cada uma dá */
 function MissoesCard() {
   const app = useApp()
   const { contagem, completas } = app.missoes
   const [verFeitas, setVerFeitas] = useState(false)
+  const [emblema, setEmblema] = useState<string | null>(null)
   const lista = MISSOES.filter((m) => verFeitas || !completas.has(m.id))
   return (
     <PixelCard
@@ -854,17 +904,31 @@ function MissoesCard() {
       }
       help="as missões contam tudo o que você já fez no meaow (tarefas, hábitos, diário, notas, finanças, despensa e pets), desde o começo. completou, ganhou: o título ou a moldura já ficam liberados aqui em cima."
     >
-      <p className="mb-1 text-xs font-bold">emblemas</p>
-      <div className="mb-4 flex flex-wrap gap-1.5">
+      <WithHelp help="cada missão completa dá um emblema. toque num emblema pra ver de qual missão ele é. os ganhos podem ir pra home, embaixo do seu nome (até 6).">
+        <p className="text-xs font-bold">emblemas</p>
+      </WithHelp>
+      <div className="mb-2 mt-1.5 flex flex-wrap gap-1.5">
         {MISSOES.map((m) => {
-          const tem = completas.has(m.id)
+          const tem = app.emblemasLiberados.includes(m.id)
+          const naHome = app.emblemasHome.includes(m.id)
+          const aberto = emblema === m.id
           return (
-            <span key={m.id} title={m.nome} className={`flex h-8 w-8 items-center justify-center moldura ${tem ? 'bg-campo' : 'bg-claro opacity-35 grayscale'}`}>
-              <PecaPixel id={m.emblema} className="h-5 w-5" />
-            </span>
+            <button
+              key={m.id}
+              type="button"
+              aria-pressed={aberto}
+              aria-label={`emblema: ${m.nome}`}
+              onClick={() => setEmblema(aberto ? null : m.id)}
+              className={`relative flex h-9 w-9 items-center justify-center moldura ${tem ? 'bg-campo' : 'bg-claro'} ${aberto ? 'shadow-[0_0_0_3px_var(--color-barra)]' : ''}`}
+            >
+              <PecaPixel id={m.emblema} className={`h-5 w-5 ${tem ? '' : 'opacity-35 grayscale'}`} />
+              {naHome && <span className="absolute -right-1 -top-1.5 bg-forte px-0.5 text-[9px] font-bold leading-tight text-white">★</span>}
+            </button>
           )
         })}
       </div>
+      {emblema && <EmblemaInfo id={emblema} onClose={() => setEmblema(null)} />}
+      <div className="mb-4" />
       <div className="space-y-3">
         {lista.length === 0 && <p className="text-sm text-tinta-suave">// todas completas! você é lenda ★</p>}
         {lista.map((m) => {

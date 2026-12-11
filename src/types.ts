@@ -143,6 +143,8 @@ export interface Profile {
   efeito?: string
   /** missões que já foram avisadas (pra avisar só as novas) */
   missoesVistas?: string[]
+  /** emblemas escolhidos pra aparecer na home (ids das missões, até 6). sem nada: os últimos ganhos */
+  emblemas?: string[]
 }
 
 /* ---------------- finanças ---------------- */
