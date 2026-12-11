@@ -230,10 +230,52 @@ export function ajusteViraCorrecao(f: FinanceState, ajusteId: string, entryId: s
 }
 
 /** ajuste que tirou dinheiro sem dizer com o quê (o "saldo inicial" não conta: são gastos de antes do app) */
-export const isOpenAdjust = (e: Entry) => e.kind === 'gasto' && e.origem?.tipo === 'ajuste' && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-')
+export const isOpenAdjust = (e: Entry) => e.kind === 'gasto' && e.origem?.tipo === 'ajuste' && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-') && !e.id.startsWith(PRE_ID)
 
 /** ajuste que pôs dinheiro sem dizer de onde (o "saldo inicial" não conta) */
-export const isOpenIncomeAdjust = (e: Entry) => e.kind === 'entrada' && e.origem?.tipo === 'ajuste' && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-')
+export const isOpenIncomeAdjust = (e: Entry) => e.kind === 'entrada' && e.origem?.tipo === 'ajuste' && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-') && !e.id.startsWith(PRE_ID)
+
+/* ---------------- começando no meio do mês: o que é de antes de voltar pro app já está no saldo ---------------- */
+
+const INI_ID = 'ini-inicio'
+const PRE_ID = 'pre-inicio'
+/** o lançamento é de antes do dia em que você informou o saldo (então já estava nele) */
+export const antesDoInicio = (f: FinanceState, e: Entry) => !!f.inicio && f.saldoInicio != null && e.date < f.inicio
+
+/**
+ * mantém a conta certa de quem começou (ou recomeçou) no meio do mês:
+ * tudo o que tem data de antes do `inicio` (o salário que já caiu, gastos da semana passada...) já estava no saldo informado,
+ * então lançar, editar ou apagar um deles não muda o "em conta": quem se ajusta é o saldo inicial.
+ * se você disse quanto tinha antes do mês começar (`antesDoApp`), o saldo inicial fica nesse valor e o que faltar explicar
+ * vira "antes de voltar pro app" (sem categoria / sem origem), que diminui conforme você lança.
+ * devolve o mesmo objeto se não precisar mudar nada.
+ */
+export function encaixarInicio(f: FinanceState): FinanceState {
+  if (!f.inicio || f.saldoInicio == null) return f
+  const fixo = (e: Entry) => e.id === INI_ID || e.id === PRE_ID
+  const antes = f.entries.filter((e) => !fixo(e) && !isInitial(e) && e.date < f.inicio)
+  const somaAntes = round2(sum(antes.map(signedValue)))
+  const comeco = [f.cycleStart || f.inicio, f.inicio, ...antes.map((e) => e.date)].sort()[0]
+  const ini = f.antesDoApp != null ? round2(f.antesDoApp) : round2(f.saldoInicio - somaAntes)
+  const resto = f.antesDoApp != null ? round2(f.saldoInicio - f.antesDoApp - somaAntes) : 0
+  const diaResto = dateKey(addDays(parseKey(f.inicio), -1))
+  const novos: Entry[] = []
+  if (Math.abs(ini) >= 0.01) novos.push({ id: INI_ID, kind: ini > 0 ? 'entrada' : 'gasto', date: comeco, desc: 'saldo inicial', categoria: 'ajuste', valor: Math.abs(ini), origem: { tipo: 'ajuste' } })
+  if (Math.abs(resto) >= 0.01)
+    novos.push({
+      id: PRE_ID,
+      kind: resto > 0 ? 'entrada' : 'gasto',
+      date: diaResto < comeco ? comeco : diaResto,
+      desc: resto > 0 ? 'entrou antes de voltar pro app' : 'saiu antes de voltar pro app',
+      categoria: 'ajuste',
+      valor: Math.abs(resto),
+      origem: { tipo: 'ajuste' },
+    })
+  const velhos = f.entries.filter((e) => fixo(e) || (isInitial(e) && e.date <= f.inicio))
+  const igual = velhos.length === novos.length && novos.every((n) => velhos.some((v) => v.id === n.id && v.kind === n.kind && v.valor === n.valor && v.date === n.date))
+  if (igual) return f
+  return { ...f, entries: [...f.entries.filter((e) => !velhos.includes(e)), ...novos].sort((a, b) => b.date.localeCompare(a.date)) }
+}
 
 /**
  * lembrou de onde veio um ajuste pra mais (todo ou parte): o salário, um pix, alguém te pagando...
@@ -418,10 +460,17 @@ export function receiveMoney(f: FinanceState, id: string, valor: number, date: s
  * primeira vez: saldo de hoje + dia do pagamento + salário (opcional).
  * jaCaiu: o salário do próximo pagamento já caiu (dias antes) e está nesse saldo: o mês começa hoje e no dia não entra outro
  */
-export function setupFinance(f: FinanceState, o: { saldo: number; dia: number; renda: number; today: string; jaCaiu?: boolean }): FinanceState {
+export function setupFinance(
+  f: FinanceState,
+  o: { saldo: number; dia: number; renda: number; today: string; jaCaiu?: boolean; salario?: number; antesDoApp?: number },
+): FinanceState {
   const cycleStart = o.jaCaiu ? o.today : dateKey(cycleStartFor(parseKey(o.today), o.dia))
-  const base: FinanceState = { ...f, renda: o.renda, diaPagamento: o.dia, cycleStart, inicio: o.today }
-  return adjustBalance(base, o.saldo, o.today, 'saldo inicial')
+  let base: FinanceState = { ...f, renda: o.renda, diaPagamento: o.dia, cycleStart, inicio: o.today, saldoInicio: round2(o.saldo), antesDoApp: o.antesDoApp }
+  // começando no meio do mês: o salário que já caiu entra no dia dele (já está no saldo, então o "em conta" não muda)
+  if (o.salario && o.salario > 0 && cycleStart < o.today) {
+    base = addEntry(base, { kind: 'entrada', date: cycleStart, desc: `salário de ${cycleLabel(cycleStart)}`, categoria: 'salário', valor: round2(o.salario), origem: { tipo: 'salario' } })
+  }
+  return encaixarInicio(base)
 }
 
 /** mudou o dia do pagamento: as duas datas possíveis pro próximo salário (o 1º dia novo depois de hoje e o do mês seguinte) */
@@ -748,7 +797,7 @@ function repairEarlySalary(f: FinanceState): FinanceState {
  * Dados já na versão atual só passam pelos consertos (que não fazem nada se não precisar).
  */
 export function migrateFinance(raw: unknown, today: string): FinanceState {
-  if (isFinanceV2(raw)) return repairEarlySalary(raw)
+  if (isFinanceV2(raw)) return encaixarInicio(repairEarlySalary(raw))
   const o = (raw && typeof raw === 'object' ? raw : {}) as LegacyFinance
   const renda = o.renda ?? 0
   const dia = o.diaPagamento ?? 5

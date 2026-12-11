@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { DayItem, DiaryEntry, DoneTask, FinanceState, Habit, HabitWeek, Meta, MoodId, Note, PantryData, PetsData, Profile, RoutineItem, Settings, Task, View } from './types'
-import { calcFinance, currentEnd, migrateFinance, turnDue } from './finance'
+import { calcFinance, currentEnd, encaixarInicio, migrateFinance, turnDue } from './finance'
 import { defaultDespensa, defaultPets, fixDespensa, fixPets } from './casa'
 import { defaultErva, fixErva } from './erva'
 import type { ErvaData } from './erva'
@@ -194,7 +194,7 @@ export function useAppStore() {
   const [finRaw, setFinRaw] = usePersisted<FinanceState>('finance', defaultFinance)
   // dados da versão anterior (deste aparelho ou vindos de outro) são convertidos antes de qualquer uso
   const fin = useMemo(() => migrateFinance(finRaw, today), [finRaw, today])
-  const setFin = (fn: (f: FinanceState) => FinanceState) => setFinRaw((r) => fn(migrateFinance(r, todayKey())))
+  const setFin = (fn: (f: FinanceState) => FinanceState) => setFinRaw((r) => encaixarInicio(fn(migrateFinance(r, todayKey()))))
   // salva a conversão / os consertos assim que acontecem (migrateFinance devolve o mesmo objeto se não mudou nada)
   useEffect(() => {
     if (fin !== finRaw) setFinRaw(fin)
@@ -628,8 +628,9 @@ export function useAppStore() {
    * mudança nas finanças que dá pra desfazer pelo aviso (apagar conta, limite, lançamento...).
    * desfazer só volta se nada mais mudou nas finanças desde então (não apaga o que veio depois)
    */
-  const commitFin = (next: FinanceState, msg: string) => {
+  const commitFin = (nextRaw: FinanceState, msg: string) => {
     const prev = fin
+    const next = encaixarInicio(nextRaw)
     setFinRaw(next)
     log(msg, () => setFinRaw((cur) => (cur === next ? prev : cur)))
   }
