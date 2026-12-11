@@ -645,11 +645,12 @@ export function SubTitle({ children, help }: { children: ReactNode; help?: React
    o tema só puxa esses tons de leve e aparece inteiro num detalhe (a luzinha do computador, o dia marcado, a barra mais alta, o ímã...).
    todos na mesma grade de 15x15, centralizados. cores em src/index.css (--color-ic-*):
    T traço · L luz · R cor do tema · C claro · G cinza · K grafite · P rosa · Q rosa escuro · Y amarelo · O amarelo escuro
-   V vermelho · X vermelho escuro · U azul · E verde · W papel · M madeira · D madeira escura · . vazio */
+   V vermelho · X vermelho escuro · U azul · E verde · F verde escuro · W papel · M madeira · D madeira escura · . vazio */
 const COR_ICONE: Record<string, string> = {
   T: 'fill-ic-traco', L: 'fill-ic-luz', R: 'fill-ic-cor', C: 'fill-ic-claro', G: 'fill-ic-cinza', K: 'fill-ic-grafite',
   P: 'fill-ic-rosa', Q: 'fill-ic-rosa-escuro', Y: 'fill-ic-amarelo', O: 'fill-ic-amarelo-escuro', V: 'fill-ic-vermelho',
   X: 'fill-ic-vermelho-escuro', U: 'fill-ic-azul', E: 'fill-ic-verde', W: 'fill-ic-papel', M: 'fill-ic-madeira', D: 'fill-ic-madeira-escura',
+  F: 'fill-ic-verde-escuro',
 }
 const GRADE_ICONE = 15
 
@@ -791,6 +792,23 @@ export const ICONES = {
     '...TPPPPPPQT...',
     '...TPPPPPQQT...',
     '....TTTTTTT....',
+  ],
+  folha: [
+    '.......T.......',
+    '......TFT......',
+    '.....TEFET.....',
+    '.T...TEFET...T.',
+    'TLT..TLFET..TET',
+    'TEET.TEFET.TEET',
+    '.TEETTEFETTEET.',
+    '..TEEFEFEFEET..',
+    'TTTTTEEFEETTTTT',
+    'TLEEEEFFFEEEEET',
+    '.TTTEEEFEEETTT.',
+    '....TTTDTTT....',
+    '......TDT......',
+    '......TDT......',
+    '......TTT......',
   ],
 } satisfies Record<string, readonly string[]>
 export type IconeId = keyof typeof ICONES

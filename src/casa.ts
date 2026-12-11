@@ -399,7 +399,7 @@ export interface Lembrete {
   /** salmão = passou da hora / quase no fim; destaque = chegando */
   tom: 'salmao' | 'neon'
   etiqueta: string
-  tela: 'despensa' | 'pets'
+  tela: 'despensa' | 'pets' | 'erva'
   /** aba que a tela abre */
   aba: string
 }

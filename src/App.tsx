@@ -16,6 +16,7 @@ import { NoteEditor, NotesArchive } from './screens/Notes'
 import { FinanceScreen } from './screens/Finance'
 import { DespensaScreen } from './screens/Despensa'
 import { PetsScreen } from './screens/Pets'
+import { ErvaScreen } from './screens/Erva'
 
 /* =====================================================================
    meaow — gestão pessoal 8-bit (React + Tailwind, mobile-first)
@@ -375,6 +376,9 @@ function Shell() {
       break
     case 'pets':
       screen = <PetsScreen />
+      break
+    case 'erva':
+      screen = <ErvaScreen />
       break
     default:
       screen = <Dashboard />

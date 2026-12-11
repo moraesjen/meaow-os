@@ -14,6 +14,7 @@ export type View =
   | 'financas'
   | 'despensa' // ~/despensa: o que tem em casa e a lista do mercado
   | 'pets' // ~/pets: cada pet, ração, coisas, compras e saúde
+  | 'erva' // ~/erva: estoque em gramas, becks, compras e quanto gasta por mês
 
 /** 5 humores (carinhas desenhadas nas cores do tema) */
 export type MoodId = 'feliz' | 'raiva' | 'triste' | 'calma' | 'entediada'

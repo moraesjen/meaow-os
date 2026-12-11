@@ -5,6 +5,7 @@ import { parseMoney } from '../lib'
 import { BlockBtn, Check, Field, Labeled, MoneyField, PixelCard, SubTitle, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
 import { casaAba, lembretesCasa, mesmoNome, poeNaLista } from '../casa'
+import { estoque, gramas, previsao } from '../erva'
 import type { Lembrete, Sugestao } from '../casa'
 
 /* ============================================================
@@ -222,17 +223,27 @@ export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar,
 /** ~/: avisos da casa (mercado chegando, cuidado dos pets vencendo, ração acabando). some quando não tem nada */
 export function CasaLembretes() {
   const app = useApp()
-  const itens = useMemo(() => lembretesCasa(app.despensa, app.pets, app.today), [app.despensa, app.pets, app.today])
+  const itens = useMemo(() => {
+    const xs = lembretesCasa(app.despensa, app.pets, app.today)
+    // ~/erva: acabou (depois de ter comprado alguma vez) ou acaba dentro do aviso
+    const e = app.erva
+    const tem = estoque(e)
+    const prev = previsao(e, app.today)
+    if (e.compras.length && tem <= 0) xs.unshift({ id: 'erva', texto: 'a erva acabou', dias: -1, tom: 'salmao', etiqueta: 'erva', tela: 'erva', aba: '' })
+    else if (prev && prev.dias <= e.avisoDias)
+      xs.push({ id: 'erva', texto: `erva acaba ${prev.dias <= 0 ? 'hoje' : prev.dias === 1 ? 'amanhã' : `em ~${prev.dias} dias`} (${gramas(tem)})`, dias: prev.dias, tom: prev.dias <= 1 ? 'salmao' : 'neon', etiqueta: 'erva', tela: 'erva', aba: '' })
+    return xs.sort((a, b) => (a.tom === b.tom ? a.dias - b.dias : a.tom === 'salmao' ? -1 : 1))
+  }, [app.despensa, app.pets, app.erva, app.today])
   if (!itens.length) return null
   const abrir = (l: Lembrete) => {
-    casaAba[l.tela] = l.aba
+    if (l.tela !== 'erva') casaAba[l.tela] = l.aba
     app.setView(l.tela)
   }
   return (
     <PixelCard
       title="lembretes"
       bodyClass="px-4 py-1"
-      help="avisos da despensa e dos pets: dia de mercado chegando, vacina ou remédio perto de vencer (ou atrasado) e ração acabando. toque num aviso pra abrir."
+      help="avisos da despensa, dos pets e da erva: dia de mercado chegando, vacina ou remédio perto de vencer (ou atrasado), ração ou erva acabando. toque num aviso pra abrir."
     >
       {itens.map((l) => (
         <button

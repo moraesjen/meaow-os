@@ -105,6 +105,7 @@ export const ABAS: { v: View; label: string; match: View[] }[] = [
   { v: 'financas', label: './financas', match: ['financas'] },
   { v: 'despensa', label: './despensa', match: ['despensa'] },
   { v: 'pets', label: './pets', match: ['pets'] },
+  { v: 'erva', label: './erva', match: ['erva'] },
 ]
 /** com o "./" na frente, cabem o ~/ e mais 4 num celular de 360px sem apertar (as outras telas ficam no meu computador) */
 export const MAX_ABAS = 4
