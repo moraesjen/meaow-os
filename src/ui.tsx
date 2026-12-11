@@ -214,6 +214,15 @@ export function DaysView({ days }: { days: number[] }) {
 const COR_HUMOR: Record<string, string> = {
   O: '#8A4A0B', Y: '#FFE21A', L: '#FFF39A', W: '#FFFFFF', H: '#F7B500', K: '#7A3D05', R: '#F2553A', M: '#F06A7A', A: '#7FD6FF', V: '#E8352B', N: '#2E2A2B',
 }
+/** cada humor tem a sua cor, em tom pastel (alegria amarelinho, tristeza azul, raiva vermelho-rosado, tédio lilás-acinzentado, calma menta).
+    O contorno · Y rosto · L brilho · H sombra · K olhos e boca · R bochecha · M língua · A lágrima · V marca de bravo · N risquinhos */
+const PALETA_HUMOR: Record<MoodId, Record<string, string>> = {
+  feliz: { O: '#B98C4E', Y: '#FFE7A1', L: '#FFF6D8', H: '#F4CD7C', K: '#6B4A2B', R: '#F7AFA6', M: '#F293A2' },
+  triste: { O: '#5F82AA', Y: '#C3DCF3', L: '#E8F2FC', H: '#A2C1E2', K: '#3B5476', R: '#F2BACB', A: '#F4FBFF' },
+  raiva: { O: '#B05E62', Y: '#F8BDB8', L: '#FDE0DC', H: '#EE9F99', K: '#6E2F35', R: '#EC8C8F', V: '#D9464F' },
+  entediada: { O: '#877B9F', Y: '#DED6EC', L: '#F2EEF8', H: '#C5BBDA', K: '#4F4664', R: '#EEC3D4', N: '#8C82A6' },
+  calma: { O: '#6F9B6B', Y: '#CDEBC9', L: '#E9F6E7', H: '#ADD6A8', K: '#3F5E3D', R: '#F2BDC6' },
+}
 const ROSTO_BASE = [
   '......OOOOOO......',
   '....OOLLLYYYOO....',
@@ -303,7 +312,7 @@ export function Emoticon({ id, onClick, size = 'md', label }: { id: MoodId; onCl
   const img = (
     <svg viewBox="0 0 18 18" className={`shrink-0 ${cls}`} shapeRendering="crispEdges" role="img" aria-label={`humor: ${moodLabel(id)}`}>
       {desenhoHumor(id).map(([ch, d]) => (
-        <path key={ch} d={d} fill={COR_HUMOR[ch]} />
+        <path key={ch} d={d} fill={PALETA_HUMOR[id][ch] ?? COR_HUMOR[ch]} />
       ))}
     </svg>
   )
