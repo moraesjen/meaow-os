@@ -11,6 +11,10 @@ import {
   classifyAdjust,
   isOpenAdjust,
   isOpenIncomeAdjust,
+  ajusteViraCorrecao,
+  candidatosCorrecao,
+  corrigirLancamento,
+  valorCorrigido,
   classifyIncomeAdjust,
   lendMoney,
   monthSummary,
@@ -509,6 +513,9 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
   /** ajuste pra mais: foi alguém pagando um "a receber" */
   const [pRid, setPRid] = useState<string | null>(null)
   const [pVal, setPVal] = useState('')
+  /** real: o dinheiro entrou/saiu mesmo (vira ajuste). erro: um valor foi digitado errado no app (corrige ele) */
+  const [modo, setModo] = useState<'real' | 'erro'>('real')
+  const [alvo, setAlvo] = useState<string | null>(null)
   const real = parseMoney(v) * (neg ? -1 : 1)
   const diff = round2(real - c.emConta)
   const falta = diff <= -0.01
@@ -533,6 +540,12 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
 
   const save = () => {
     if (!v.trim()) return app.log('[ !! ] digite quanto tem na conta')
+    if (Math.abs(diff) >= 0.01 && modo === 'erro') {
+      if (!alvo) return app.log('[ !! ] escolha qual lançamento estava errado')
+      app.setFin((f) => corrigirLancamento(f, alvo, diff))
+      app.log('[ ok ] lançamento corrigido: o saldo bateu')
+      return onDone()
+    }
     if (Math.abs(diff) >= 0.01) {
       app.setFin((f) => adjustBalance(f, real, app.today, 'ajuste de saldo', parts))
       app.log(
@@ -553,6 +566,20 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
       </Labeled>
       <NegToggle on={neg} onChange={setNeg} />
       {v.trim() && (falta || sobra) && (
+        <Segmented
+          flat
+          options={[
+            { id: 'real', label: falta ? 'saiu mesmo' : 'entrou mesmo' },
+            { id: 'erro', label: 'errei um valor' },
+          ]}
+          value={modo}
+          onChange={setModo}
+        />
+      )}
+      {v.trim() && (falta || sobra) && modo === 'erro' && (
+        <EscolherCorrecao diff={diff} alvo={alvo} onAlvo={setAlvo} />
+      )}
+      {v.trim() && (falta || sobra) && modo === 'real' && (
         <div className="space-y-2">
           <p className="text-[11px]">
             {falta ? (
@@ -646,6 +673,77 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
         <TxtBtn onClick={onDone}>cancelar</TxtBtn>
       </div>
     </FormBox>
+  )
+}
+
+/** errei um valor: a lista dos lançamentos recentes, com o valor que cada um passaria a ter pra o saldo bater */
+function EscolherCorrecao({ diff, alvo, onAlvo }: { diff: number; alvo: string | null; onAlvo: (id: string) => void }) {
+  const app = useApp()
+  const lista = candidatosCorrecao(app.fin, diff, dateKey(addDays(parseKey(app.today), -60))).slice(0, 25)
+  return (
+    <div className="space-y-1.5">
+      <p className="text-[11px]">
+        qual lançamento foi digitado errado? ele fica com o valor certo e <b>nada entra como ajuste</b> (o entrou e o saiu do mês ficam certinhos).
+      </p>
+      {lista.length === 0 && <p className="text-xs text-tinta-suave">// nenhum lançamento recente dá pra corrigir com essa diferença</p>}
+      <div className="max-h-64 overflow-y-auto">
+        {lista.map((e) => {
+          const on = alvo === e.id
+          return (
+            <button
+              key={e.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onAlvo(e.id)}
+              className={`flex min-h-[40px] w-full items-center gap-2 border-b border-dashed border-linha/40 px-1 text-left text-xs ${on ? 'bg-forte text-white' : 'active:bg-claro'}`}
+            >
+              <span className="w-10 shrink-0 opacity-80">{finDate(e.date, app.today)}</span>
+              <span className="min-w-0 flex-1 truncate font-bold">{e.desc}</span>
+              <span className="shrink-0 tabular-nums">
+                {e.kind === 'entrada' ? '+' : '-'}
+                {brl(e.valor)} → <b>{brl(valorCorrigido(e, diff) ?? e.valor)}</b>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/** ajuste antigo que foi erro de digitação: escolhe o lançamento errado e o ajuste some */
+function AjusteEraErro({ e, onDone }: { e: Entry; onDone: () => void }) {
+  const app = useApp()
+  const [aberto, setAberto] = useState(false)
+  const [alvo, setAlvo] = useState<string | null>(null)
+  const diff = e.kind === 'entrada' ? e.valor : -e.valor
+  if (!aberto)
+    return (
+      <div className="border-t-2 border-dashed border-linha pt-2">
+        <TxtBtn onClick={() => setAberto(true)}>foi erro de digitação?</TxtBtn>
+      </div>
+    )
+  return (
+    <div className="space-y-2 border-t-2 border-dashed border-linha pt-2">
+      <p className="text-xs font-bold">esse ajuste foi pra consertar um valor digitado errado?</p>
+      <EscolherCorrecao diff={diff} alvo={alvo} onAlvo={setAlvo} />
+      <div className="flex gap-2">
+        <BlockBtn
+          tone="neon"
+          size="sm"
+          onClick={() => {
+            if (!alvo) return app.log('[ !! ] escolha qual lançamento estava errado')
+            const antes = app.fin
+            app.setFin((f) => ajusteViraCorrecao(f, e.id, alvo))
+            app.log('[ ok ] corrigido: o ajuste saiu e o lançamento ficou com o valor certo', () => app.setFin(() => antes))
+            onDone()
+          }}
+        >
+          [ corrigir ]
+        </BlockBtn>
+        <TxtBtn onClick={() => setAberto(false)}>cancelar</TxtBtn>
+      </div>
+    </div>
   )
 }
 
@@ -2039,6 +2137,7 @@ function EntryEditor({ e, onDone }: { e: Entry; onDone: () => void }) {
       </div>
       {isOpenAdjust(e) && <ClassifyAdjust e={e} onDone={onDone} />}
       {isOpenIncomeAdjust(e) && <ClassifyIncome e={e} onDone={onDone} />}
+      {(isOpenAdjust(e) || isOpenIncomeAdjust(e)) && <AjusteEraErro e={e} onDone={onDone} />}
     </FormBox>
   )
 }
@@ -2138,6 +2237,9 @@ function Extrato({ c }: { c: FinanceCalc }) {
             <br />
             <b>saiu</b>: o que você gastou (gastos, contas, compras). ajuste pra menos entra como &quot;sem categoria&quot;.
             <br />
+            um ajuste não apaga o outro: o que entrou, entrou. se o ajuste foi pra consertar um valor digitado errado, abra ele no extrato e toque em
+            &quot;foi erro de digitação?&quot;: o lançamento errado fica certo e o ajuste some.
+            <br />
             <b>empréstimos</b> não são gasto nem renda: o dinheiro só saiu e voltou. eles aparecem separados, pra o &quot;entrou&quot; mostrar só o que é
             seu de verdade.
             <br />a soma de tudo é quanto a conta mudou no mês, igual ao app do banco.
@@ -2167,13 +2269,6 @@ function Extrato({ c }: { c: FinanceCalc }) {
             </p>
           )}
         </div>
-        {r.ajMais > 0.005 && r.ajMenos > 0.005 && (
-          <p className="mt-1 border-l-2 border-linha pl-2 text-[11px] text-tinta-suave">
-            seus ajustes se compensaram: +{brl(r.ajMais)} e -{brl(r.ajMenos)}. só a diferença ({signed(round2(r.ajMais - r.ajMenos))}) conta. se algum
-            ajuste pra mais foi dinheiro que você recebeu, toque em [ editar ] nele no extrato e diga de onde veio: aí ele entra no &quot;entrou&quot;
-            e o ajuste pra menos vira gasto sem categoria.
-          </p>
-        )}
         <div className="mt-1 flex min-h-[36px] items-center justify-between gap-2 border-t-2 border-linha pt-1 font-bold">
           <span>{r.resultado >= 0 ? 'sobrou no mês' : 'gastou mais do que ganhou'}</span>
           <span>{signed(r.resultado)}</span>

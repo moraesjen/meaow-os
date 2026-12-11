@@ -176,6 +176,41 @@ export function adjustBalance(f: FinanceState, real: number, date: string, desc 
   return addEntry(out, { kind: diff > 0 ? 'entrada' : 'gasto', date, desc, categoria: 'ajuste', valor: resto, origem: { tipo: 'ajuste' } })
 }
 
+/* ---------------- erro de digitação: corrige o lançamento errado em vez de criar ajuste ---------------- */
+
+/** o valor que o lançamento passa a ter pra o saldo mudar `diff` (entrada sobe, gasto desce). null = não dá (ficaria zero ou negativo) */
+export function valorCorrigido(e: Entry, diff: number): number | null {
+  const v = round2(e.kind === 'entrada' ? e.valor + diff : e.valor - diff)
+  return v >= 0.01 ? v : null
+}
+
+/** lançamentos que podem ter sido digitados errado (não ajustes nem saldo inicial), do mais novo pro mais antigo */
+export function candidatosCorrecao(f: FinanceState, diff: number, desde: string): Entry[] {
+  return f.entries
+    .filter((e) => e.origem?.tipo !== 'ajuste' && e.date >= desde && valorCorrigido(e, diff) != null)
+    .sort((a, b) => b.date.localeCompare(a.date))
+}
+
+/** errei um valor: o lançamento fica com o valor certo e o saldo muda `diff` (sem criar ajuste) */
+export function corrigirLancamento(f: FinanceState, entryId: string, diff: number): FinanceState {
+  return {
+    ...f,
+    entries: f.entries.map((e) => {
+      if (e.id !== entryId) return e
+      const v = valorCorrigido(e, diff)
+      return v == null ? e : { ...e, valor: v }
+    }),
+  }
+}
+
+/** um ajuste antigo era, na verdade, erro de digitação: some o ajuste e o lançamento errado é corrigido (o saldo não muda) */
+export function ajusteViraCorrecao(f: FinanceState, ajusteId: string, entryId: string): FinanceState {
+  const a = f.entries.find((e) => e.id === ajusteId)
+  if (!a || a.origem?.tipo !== 'ajuste') return f
+  const diff = a.kind === 'entrada' ? a.valor : -a.valor
+  return corrigirLancamento({ ...f, entries: f.entries.filter((e) => e.id !== ajusteId) }, entryId, diff)
+}
+
 /** ajuste que tirou dinheiro sem dizer com o quê (o "saldo inicial" não conta: são gastos de antes do app) */
 export const isOpenAdjust = (e: Entry) => e.kind === 'gasto' && e.origem?.tipo === 'ajuste' && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-')
 
@@ -271,13 +306,13 @@ const isInitial = (e: Entry) => e.origem?.tipo === 'ajuste' && (e.desc === 'sald
 export interface MonthSummary {
   /** salário + extras + "a receber" que não era empréstimo */
   renda: number
-  /** ajustes do mês somados (pra mais − pra menos), quando dá positivo: entrou, mas você não disse de onde */
+  /** ajustes pra mais do mês: entrou, mas você não disse de onde */
   semOrigem: number
   /** renda + sem origem */
   entrou: number
   /** gastos, contas e compras (sem empréstimos) */
   gastos: number
-  /** ajustes do mês somados, quando dá negativo: saiu, mas você não disse com o quê */
+  /** ajustes pra menos do mês: saiu, mas você não disse com o quê */
   semCategoria: number
   /** gastos + sem categoria */
   saiu: number
@@ -309,10 +344,10 @@ export function monthSummary(entries: Entry[]): MonthSummary {
       byCat.set(norm(e.categoria), (byCat.get(norm(e.categoria)) ?? 0) + e.valor)
     }
   }
-  // ajustes são correções: um corrige o outro (+1.116 e -1.054 no mesmo dia). só o que sobra do total deles conta
-  const liquido = round2(ajMais - ajMenos)
-  const semOrigem = Math.max(0, liquido)
-  const semCategoria = Math.max(0, -liquido)
+  // ajuste pra mais = dinheiro que entrou de verdade (sem dizer de onde); pra menos = saiu de verdade (sem dizer com o quê).
+  // um não apaga o outro. erro de digitação não vira ajuste: corrige o próprio lançamento (corrigirLancamento)
+  const semOrigem = ajMais
+  const semCategoria = ajMenos
   if (semCategoria > 0.005) byCat.set('sem categoria (ajuste)', semCategoria)
   const entrou = round2(renda + semOrigem)
   const saiu = round2(gastos + semCategoria)
