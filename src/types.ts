@@ -134,6 +134,12 @@ export interface Profile {
   photo: string | null // data URL (quadrada, 320px)
   photoPixel: string | null // versão 48px posterizada (efeito 8-bit)
   pixel: boolean // exibir a versão 8-bit
+  /** título escolhido (ganho nas missões), aparece embaixo do nome */
+  titulo?: string
+  /** moldura da foto (ganha nas missões) */
+  moldura?: string
+  /** missões que já foram avisadas (pra avisar só as novas) */
+  missoesVistas?: string[]
 }
 
 /* ---------------- finanças ---------------- */
