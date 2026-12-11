@@ -672,6 +672,10 @@ export function useAppStore() {
     const titulos = [TITULO_INICIAL, ...MISSOES.flatMap((x) => x.premios.filter((p) => p.tipo === 'titulo').map((p) => p.id))]
     return { ...m, titulos, molduras: MOLDURAS.map((x) => x.id), efeitos: EFEITOS.map((x) => x.id) }
   }, [taskArchive, routine, habits, diary, notes, fin, despensa, pets, since, today, devEnfeites])
+  /** emblemas que dá pra usar (as missões completas; no modo dev com enfeites, todos) */
+  const emblemasLiberados = devEnfeites ? MISSOES.map((m) => m.id) : MISSOES.filter((m) => missoes.completas.has(m.id)).map((m) => m.id)
+  /** os da home: os escolhidos (se ainda liberados) ou os últimos 6 ganhos */
+  const emblemasHome = profile.emblemas ? profile.emblemas.filter((id) => emblemasLiberados.includes(id)) : emblemasLiberados.slice(-6)
   /** o que está em uso, só se já foi ganho */
   const tituloAtual = profile.titulo && missoes.titulos.includes(profile.titulo) ? profile.titulo : TITULO_INICIAL
   const molduraAtual = profile.moldura && missoes.molduras.includes(profile.moldura) ? profile.moldura : 'nenhuma'
@@ -713,6 +717,8 @@ export function useAppStore() {
     since,
     missoes,
     tituloAtual,
+    emblemasLiberados,
+    emblemasHome,
     molduraAtual,
     efeitoAtual,
     diary,

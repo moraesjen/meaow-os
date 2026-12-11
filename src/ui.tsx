@@ -73,7 +73,8 @@ export function PixelCard({ title, action, help, children, className = '', bodyC
               {help != null && <QBtn open={helpOpen} onClick={() => setHelpOpen((o) => !o)} />}
             </div>
           </div>
-          {action ? <div className="shrink-0">{action}</div> : <BotoesJanela />}
+          {/* os botõezinhos de janela são enfeite: só com título curto (senão o título é cortado por causa deles) */}
+          {action ? <div className="shrink-0">{action}</div> : typeof title === 'string' && title.length + (help != null ? 5 : 0) <= 17 ? <BotoesJanela /> : null}
         </header>
       )}
       {/* a explicação fica num bloco próprio, com o mesmo respiro em todo card (o corpo pode ser grid, lista colada etc.) */}

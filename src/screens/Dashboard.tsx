@@ -153,10 +153,9 @@ export function Dashboard() {
                 app.todayMoods.map((m, i) => <Emoticon key={i} id={m} size="sm" />)
               )}
             </div>
-            {app.missoes.completas.size > 0 && (
+            {app.emblemasHome.length > 0 && (
               <button type="button" onClick={() => app.setView('perfil')} className="mt-1 flex flex-wrap gap-1" aria-label="emblemas das missões">
-                {MISSOES.filter((m) => app.missoes.completas.has(m.id))
-                  .slice(-8)
+                {MISSOES.filter((m) => app.emblemasHome.includes(m.id))
                   .map((m) => (
                     <span key={m.id} title={m.nome} className="flex h-6 w-6 items-center justify-center moldura bg-campo">
                       <PecaPixel id={m.emblema} className="h-4 w-4" />

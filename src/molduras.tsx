@@ -124,8 +124,8 @@ type Lugar = [peca: PecaId, x: number, y: number, w: number, atras?: boolean, es
 const LUGARES: Record<string, Lugar[]> = {
   nenhuma: [],
   orelhas: [
-    ['orelha', 4, -19, 32, true],
-    ['orelha', 64, -19, 32, true],
+    ['orelha', 2, 0, 28],
+    ['orelha', 70, 0, 28, false, true],
   ],
   estrelas: [
     ['brilho', -11, -9, 22],
@@ -155,11 +155,10 @@ const LUGARES: Record<string, Lugar[]> = {
     ['brilhinho', -6, 6, 9],
   ],
   patinhas: [
-    ['pata', 86, -8, 14],
-    ['pata', 96, 12, 13],
-    ['pata', 88, 33, 13],
-    ['pata', -10, 70, 14],
-    ['pata', -4, 88, 14],
+    ['pata', 4, 80, 15],
+    ['pata', 20, 70, 12],
+    ['pata', 80, 4, 15],
+    ['pata', 66, 14, 12],
   ],
   moedas: [
     ['moeda', -10, 78, 22],
@@ -169,7 +168,7 @@ const LUGARES: Record<string, Lugar[]> = {
   ],
   laco: [['laco', 26, -24, 48]],
   coroa: [
-    ['coroa', 26, -30, 48],
+    ['coroa', 30, 0, 40],
     ['brilhinho', 12, -14, 9],
     ['brilhinho', 80, -14, 9],
   ],
@@ -190,7 +189,10 @@ const LUGARES: Record<string, Lugar[]> = {
     ['asa', -22, 62, 40],
     ['asa', 82, 62, 40, false, true],
   ],
-  bruxinha: [['chapeu', 6, -44, 88]],
+  bruxinha: [
+    ['chapeu', 0, 0, 40],
+    ['estrelinha', 82, 4, 14],
+  ],
 }
 
 /* ---------------- molduras com formato: a foto é recortada (gatinho, nuvem, coração...) e ganha um anel de pixels ---------------- */
@@ -281,31 +283,33 @@ function desenhoForma(id: string) {
   const pronto = cacheForma.get(id)
   if (pronto) return pronto
   const f = FORMAS[id]
-  const m = f.anel + 2
-  const T = N + 2 * m
+  // tudo cabe no quadrado da foto: a forma usa o miolo (N - 2m) e o anel fica na borda
+  const m = f.anel + 1
+  const T = N
+  const miolo = N - 2 * m
   const dist = Array.from({ length: T }, () => new Array<number>(T).fill(Infinity))
   const fila: [number, number][] = []
   for (let y = 0; y < T; y++)
     for (let x = 0; x < T; x++) {
-      const u = ((x - m + 0.5) / N) * 2 - 1
-      const v = ((y - m + 0.5) / N) * 2 - 1
-      if (x >= m && x < m + N && y >= m && y < m + N && f.dentro(u, v)) {
+      const u = ((x - m + 0.5) / miolo) * 2 - 1
+      const v = ((y - m + 0.5) / miolo) * 2 - 1
+      if (x >= m && x < m + miolo && y >= m && y < m + miolo && f.dentro(u, v)) {
         dist[y][x] = 0
         fila.push([x, y])
       }
     }
   // recorte da foto: linhas de pixels de dentro, em fração do quadrado
   let recorte = ''
-  for (let y = m; y < m + N; y++) {
-    let x = m
-    while (x < m + N) {
+  for (let y = 0; y < N; y++) {
+    let x = 0
+    while (x < N) {
       if (dist[y][x] !== 0) {
         x++
         continue
       }
       let fim = x
-      while (fim < m + N && dist[y][fim] === 0) fim++
-      recorte += `M${(x - m) / N} ${(y - m) / N}h${(fim - x) / N}v${1 / N}h${-(fim - x) / N}z`
+      while (fim < N && dist[y][fim] === 0) fim++
+      recorte += `M${x / N} ${y / N}h${(fim - x) / N}v${1 / N}h${-(fim - x) / N}z`
       x = fim
     }
   }
@@ -329,13 +333,17 @@ function desenhoForma(id: string) {
       const d = dist[y][x]
       if (d >= 1 && d <= f.anel) {
         const c = f.cor(x, y, d)
-        if (c) add(c, x, y)
-      } else if (d === f.anel + 1 && f.contorno) add(f.contorno, x, y)
+        if (c) add(harmonia(c), x, y)
+      } else if (d === f.anel + 1 && f.contorno) add(harmoniaContorno(f.contorno), x, y)
     }
   const out = { recorte, anel: [...porCor.entries()], m }
   cacheForma.set(id, out)
   return out
 }
+
+/** as cores das molduras puxam pro tema (como os ícones): a cor de verdade + um pouco da cor forte; o contorno escurece com o traço do tema */
+const harmonia = (c: string) => `color-mix(in oklab, ${c} 78%, var(--color-forte))`
+const harmoniaContorno = (c: string) => `color-mix(in oklab, ${c} 45%, var(--color-ic-traco))`
 
 /** gradinha -> caminhos por cor (com 1 pixel de contorno em volta), em cache */
 const cache = new Map<PecaId, { w: number; h: number; caminhos: [string, string][] }>()
@@ -353,16 +361,20 @@ function desenho(id: PecaId) {
   const add = (cor: string, x: number, y: number) => porCor.set(cor, (porCor.get(cor) ?? '') + `M${x} ${y}h1v1h-1z`)
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      if (cheio(x, y)) add(p.cores[p.grade[y - 1][x - 1]], x, y)
-      else if (cheio(x - 1, y) || cheio(x + 1, y) || cheio(x, y - 1) || cheio(x, y + 1)) add(p.contorno, x, y)
+      if (cheio(x, y)) add(harmonia(p.cores[p.grade[y - 1][x - 1]]), x, y)
+      else if (cheio(x - 1, y) || cheio(x + 1, y) || cheio(x, y - 1) || cheio(x, y + 1)) add(harmoniaContorno(p.contorno), x, y)
     }
   const out = { w, h, caminhos: [...porCor.entries()] }
   cache.set(id, out)
   return out
 }
 
-function Enfeite({ lugar: [peca, x, y, w, atras, espelho] }: { lugar: Lugar }) {
+function Enfeite({ lugar: [peca, x0, y0, w, atras, espelho] }: { lugar: Lugar }) {
   const d = desenho(peca)
+  // nunca sai do quadrado da foto (antes vazava e cobria o texto do lado)
+  const h = (w * d.h) / d.w
+  const x = Math.min(Math.max(x0, 0), 100 - w)
+  const y = Math.min(Math.max(y0, 0), 100 - h)
   return (
     <svg
       viewBox={`0 0 ${d.w} ${d.h}`}
@@ -372,7 +384,7 @@ function Enfeite({ lugar: [peca, x, y, w, atras, espelho] }: { lugar: Lugar }) {
       style={{ left: `${x}%`, top: `${y}%`, width: `${w}%`, transform: espelho ? 'scaleX(-1)' : undefined }}
     >
       {d.caminhos.map(([cor, path]) => (
-        <path key={cor} d={path} fill={cor} />
+        <path key={cor} d={path} style={{ fill: cor }} />
       ))}
     </svg>
   )
@@ -384,7 +396,7 @@ export function PecaPixel({ id, className = 'h-5 w-5' }: { id: PecaId; className
   return (
     <svg viewBox={`0 0 ${d.w} ${d.h}`} shapeRendering="crispEdges" aria-hidden className={className} preserveAspectRatio="xMidYMid meet">
       {d.caminhos.map(([cor, path]) => (
-        <path key={cor} d={path} fill={cor} />
+        <path key={cor} d={path} style={{ fill: cor }} />
       ))}
     </svg>
   )
@@ -396,7 +408,7 @@ export function ComMoldura({ moldura, children, className = '' }: { moldura?: st
   const lugares = LUGARES[id] ?? []
   const clip = useId().replace(/:/g, '')
   const forma = FORMAS[id] ? desenhoForma(id) : null
-  const T = N + 2 * (forma?.m ?? 0)
+  const T = N
   return (
     <div className={`relative isolate shrink-0 ${className}`}>
       {lugares.filter((l) => l[4]).map((l, i) => (
@@ -416,11 +428,10 @@ export function ComMoldura({ moldura, children, className = '' }: { moldura?: st
             viewBox={`0 0 ${T} ${T}`}
             shapeRendering="crispEdges"
             aria-hidden
-            className="pointer-events-none absolute z-10"
-            style={{ left: `${(-forma.m / N) * 100}%`, top: `${(-forma.m / N) * 100}%`, width: `${(T / N) * 100}%` }}
+            className="pointer-events-none absolute inset-0 z-10 h-full w-full"
           >
             {forma.anel.map(([cor, path]) => (
-              <path key={cor} d={path} fill={cor} />
+              <path key={cor} d={path} style={{ fill: cor }} />
             ))}
           </svg>
         </>
