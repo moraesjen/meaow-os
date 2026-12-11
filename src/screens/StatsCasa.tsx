@@ -209,6 +209,7 @@ export function CasaView() {
 
   return (
     <>
+      {app.petsLigado && (
       <PixelCard title="pets" help="os cuidados feitos nos últimos 12 meses, o último de cada pet e quanto de ração/areia eles usam por mês (pelo consumo que você pôs em ./pets).">
         {p.pets.length === 0 ? (
           <p className="text-sm text-tinta-suave">// nenhum pet em ./pets ainda</p>
@@ -262,6 +263,7 @@ export function CasaView() {
           </div>
         )}
       </PixelCard>
+      )}
 
       <PixelCard title="despensa" help="o que você mais compra (cada marcação de comprado conta) e quanto cada coisa costuma durar, aprendido do 'acabou' e das compras.">
         <div className="grid grid-cols-3 gap-2 text-center">

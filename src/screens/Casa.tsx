@@ -224,7 +224,7 @@ export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar,
 export function CasaLembretes() {
   const app = useApp()
   const itens = useMemo(() => {
-    const xs = lembretesCasa(app.despensa, app.pets, app.today)
+    const xs = lembretesCasa(app.despensa, app.pets, app.today).filter((l) => app.petsLigado || l.tela !== 'pets')
     // ~/erva: acabou (depois de ter comprado alguma vez) ou acaba dentro do aviso
     const e = app.erva
     const tem = estoque(e)
@@ -234,7 +234,7 @@ export function CasaLembretes() {
     else if (prev && prev.dias <= e.avisoDias)
       xs.push({ id: 'erva', texto: `erva acaba ${prev.dias <= 0 ? 'hoje' : prev.dias === 1 ? 'amanhã' : `em ~${prev.dias} dias`} (${gramas(tem)})`, dias: prev.dias, tom: prev.dias <= 1 ? 'salmao' : 'neon', etiqueta: 'erva', tela: 'erva', aba: '' })
     return xs.sort((a, b) => (a.tom === b.tom ? a.dias - b.dias : a.tom === 'salmao' ? -1 : 1))
-  }, [app.despensa, app.pets, app.erva, app.ervaLigada, app.today])
+  }, [app.despensa, app.pets, app.erva, app.ervaLigada, app.petsLigado, app.today])
   if (!itens.length) return null
   const abrir = (l: Lembrete) => {
     if (l.tela !== 'erva') casaAba[l.tela] = l.aba

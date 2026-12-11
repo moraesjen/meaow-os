@@ -290,6 +290,8 @@ export interface Settings {
   fonte?: 'terminal' | 'classica'
   /** ~/erva é opcional: só aparece (ícone, atalho, aviso e o humor secreto) se ligar em ~/perfil */
   erva?: boolean
+  /** ~/pets também é opcional (tem gente que não tem pet). sem nada: ligado só se já tiver pet cadastrado */
+  pets?: boolean
 }
 
 /* ---------------- casa: despensa ---------------- */
