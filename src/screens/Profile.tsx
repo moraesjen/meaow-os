@@ -706,10 +706,14 @@ function EnfeitesCard() {
   const { titulos, molduras, efeitos } = app.missoes
   const { tituloAtual, molduraAtual, efeitoAtual } = app
   const todosTitulos = [TITULO_INICIAL, ...MISSOES.flatMap((m) => m.premios.filter((x) => x.tipo === 'titulo').map((x) => x.id))]
+  /** tocar num trancado espia ele: mostra como fica e qual missão libera (sem equipar) */
+  const [espia, setEspia] = useState<Espia | null>(null)
+  const alternarEspia = (e: Espia) => setEspia((cur) => (cur && cur.tipo === e.tipo && cur.id === e.id ? null : e))
+  const painel = (tipo: Espia['tipo']) => espia?.tipo === tipo && <EspiaPainel espia={espia} onClose={() => setEspia(null)} />
   return (
     <PixelCard
       title="enfeites"
-      help="o título aparece embaixo do seu nome na home, a moldura enfeita a sua foto e o efeito enfeita o card da home. cada missão completa libera um título ou uma moldura nova. os que ainda estão trancados aparecem apagadinhos: veja em missões o que falta pra cada um."
+      help="o título aparece embaixo do seu nome na home, a moldura enfeita a sua foto e o efeito enfeita o card da home. cada missão completa libera um título ou uma moldura nova. os trancados aparecem apagadinhos: toque num deles pra espiar como fica e qual missão libera."
     >
       <SubTitle>título</SubTitle>
       <div className="flex flex-wrap gap-1.5">
@@ -720,9 +724,8 @@ function EnfeitesCard() {
             <button
               key={t}
               type="button"
-              disabled={!tem}
               aria-pressed={on}
-              onClick={() => app.setProfile((x) => ({ ...x, titulo: t }))}
+              onClick={() => (tem ? app.setProfile((x) => ({ ...x, titulo: t })) : alternarEspia({ tipo: 'titulo', id: t }))}
               className={`px-2 py-1 text-xs font-bold ${on ? 'cantos bg-forte text-white' : tem ? 'moldura bg-campo active:bg-claro' : 'moldura bg-claro text-tinta-clara'}`}
             >
               {tem ? `★ ${t}` : '[ trancado ]'}
@@ -730,6 +733,7 @@ function EnfeitesCard() {
           )
         })}
       </div>
+      {painel('titulo')}
       <SubTitle>moldura</SubTitle>
       <div className="grid grid-cols-3 gap-x-2 gap-y-3 pt-3">
         {MOLDURAS.map((m) => {
@@ -739,9 +743,8 @@ function EnfeitesCard() {
             <button
               key={m.id}
               type="button"
-              disabled={!tem}
               aria-pressed={on}
-              onClick={() => app.setProfile((x) => ({ ...x, moldura: m.id }))}
+              onClick={() => (tem ? app.setProfile((x) => ({ ...x, moldura: m.id })) : alternarEspia({ tipo: 'moldura', id: m.id }))}
               className={`flex flex-col items-center gap-2 px-1 pb-1.5 pt-3 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'active:bg-claro'} ${tem ? '' : 'opacity-45'}`}
             >
               <ComMoldura moldura={m.id}>
@@ -755,6 +758,7 @@ function EnfeitesCard() {
           )
         })}
       </div>
+      {painel('moldura')}
       <SubTitle>efeito do card</SubTitle>
       <div className="grid grid-cols-2 gap-2">
         {EFEITOS.map((x) => {
@@ -764,9 +768,8 @@ function EnfeitesCard() {
             <button
               key={x.id}
               type="button"
-              disabled={!tem}
               aria-pressed={on}
-              onClick={() => app.setProfile((p) => ({ ...p, efeito: x.id }))}
+              onClick={() => (tem ? app.setProfile((p) => ({ ...p, efeito: x.id })) : alternarEspia({ tipo: 'efeito', id: x.id }))}
               className={`relative min-h-[52px] overflow-hidden moldura px-2 text-xs font-bold ${on ? 'bg-forte text-white' : tem ? 'bg-campo active:bg-claro' : 'bg-claro text-tinta-clara'}`}
             >
               {tem && <EfeitoCard efeito={x.id} />}
@@ -775,7 +778,50 @@ function EnfeitesCard() {
           )
         })}
       </div>
+      {painel('efeito')}
     </PixelCard>
+  )
+}
+
+type Espia = { tipo: 'titulo' | 'moldura' | 'efeito'; id: string }
+
+/** a prévia de um enfeite trancado: ele grandão + a missão que libera e quanto falta */
+function EspiaPainel({ espia, onClose }: { espia: Espia; onClose: () => void }) {
+  const app = useApp()
+  const m = MISSOES.find((x) => x.premios.some((p) => p.tipo === espia.tipo && p.id === espia.id))
+  const v = m ? Math.min(m.conta(app.missoes.contagem), m.meta) : 0
+  return (
+    <div className="mt-3 moldura afundado bg-claro p-3">
+      <div className="flex justify-center py-2">
+        {espia.tipo === 'moldura' && (
+          <ComMoldura moldura={espia.id}>
+            <ProfilePhoto profile={app.profile} className="h-24 w-24 border-2 border-linha" />
+          </ComMoldura>
+        )}
+        {espia.tipo === 'efeito' && (
+          <div className="relative h-24 w-full overflow-hidden moldura bg-janela">
+            <EfeitoCard efeito={espia.id} />
+          </div>
+        )}
+        {espia.tipo === 'titulo' && <span className="bg-forte px-2 py-1 text-sm font-bold text-white">★ {espia.id}</span>}
+      </div>
+      {m && (
+        <div className="mt-2 text-xs">
+          <p>
+            libera com a missão <b>{m.nome}</b>: {m.desc}
+          </p>
+          <div className="mt-1 flex items-center gap-2">
+            <HpBar value={v} max={m.meta} />
+            <b className="tabular-nums">
+              {v}/{m.meta}
+            </b>
+          </div>
+        </div>
+      )}
+      <div className="mt-2 flex justify-end">
+        <TxtBtn onClick={onClose}>fechar</TxtBtn>
+      </div>
+    </div>
   )
 }
 
