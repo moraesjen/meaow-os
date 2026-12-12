@@ -46,7 +46,7 @@ export type MolduraNova = { id: string; nome: string; src: string; buraco: [numb
 export const MOLDURAS_NOVAS: MolduraNova[] = [
   { id: 'n-lacinho', nome: 'lacinho pastel', src: novo('molduras/m1.png'), buraco: [14, 14, 72, 72], redonda: true },
   // a guirlanda é grossa: a foto fica menor no meio pra flor não tapar o rosto
-  { id: 'n-guirlanda', nome: 'guirlanda', src: novo('molduras/m2.png'), buraco: [26, 26, 48, 48], redonda: true, nitida: true },
+  { id: 'n-guirlanda', nome: 'guirlanda', src: novo('molduras/m2.png'), buraco: [19, 16, 56, 56], redonda: true, nitida: true },
   { id: 'n-gatinhos', nome: 'gatinhos', src: novo('molduras/m4.png'), buraco: [17, 17, 66, 66], redonda: true },
   { id: 'n-coelho', nome: 'jardim do coelho', src: novo('molduras/m5.png'), buraco: [10.8, 14.9, 79.5, 77.4] },
   { id: 'n-xadrez', nome: 'xadrez com laço', src: novo('molduras/m6.png'), buraco: [12, 23.4, 76.6, 68.2] },

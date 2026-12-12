@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Note, NoteTheme, Sticker } from '../types'
 import { uid } from '../lib'
 import { NOTE_THEMES, STICKER_SHEETS } from '../data'
@@ -318,9 +318,26 @@ export function themeLook(t: NoteTheme): ThemeLook {
 }
 
 /* ---- helpers de cursor: o Chrome joga o cursor pro início da linha ao criar listas ---- */
+/** botão da barra de formatação: quadradinho (largo = com palavra), aceso quando aquilo está ligado no texto */
+function BotaoFmt({ titulo, on, onClick, children, largo }: { titulo: string; on?: boolean; onClick: () => void; children: ReactNode; largo?: boolean }) {
+  return (
+    <button
+      type="button"
+      title={titulo}
+      aria-label={titulo}
+      aria-pressed={on}
+      onClick={onClick}
+      className={`flex h-9 shrink-0 items-center justify-center text-sm font-bold ${largo ? 'px-2 text-[11px]' : 'w-9'} ${on ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-claro'}`}
+    >
+      {children}
+    </button>
+  )
+}
+const Separa = () => <span aria-hidden className="mx-0.5 h-6 w-[2px] shrink-0 bg-linha" />
+
 function blockOf(node: Node | null, root: HTMLElement): HTMLElement {
   let el: HTMLElement | null = node instanceof HTMLElement ? node : (node?.parentElement ?? null)
-  while (el && el !== root && !/^(DIV|LI|P)$/.test(el.tagName)) el = el.parentElement
+  while (el && el !== root && !/^(DIV|LI|P|H2|H3)$/.test(el.tagName)) el = el.parentElement
   return el ?? root
 }
 function caretOffsetIn(block: HTMLElement, range: Range) {
@@ -520,6 +537,82 @@ export function NoteEditor({ note }: { note: Note }) {
     document.execCommand(c, false, v)
     if (isList && before >= 0 && s?.anchorNode) placeCaret(blockOf(s.anchorNode, el), before)
     sync()
+    atualizaAtivos()
+  }
+
+  /* ---- barra de formatação (tipo word): o que está ligado onde está o cursor ---- */
+  const [ativos, setAtivos] = useState<{ b?: boolean; i?: boolean; u?: boolean; s?: boolean; ul?: boolean; ol?: boolean; bloco?: string; check?: boolean }>({})
+  const atualizaAtivos = () => {
+    const el = editorRef.current
+    const s = window.getSelection()
+    if (!el || !s?.anchorNode || !el.contains(s.anchorNode)) return
+    const bloco = blockOf(s.anchorNode, el)
+    setAtivos({
+      b: document.queryCommandState('bold'),
+      i: document.queryCommandState('italic'),
+      u: document.queryCommandState('underline'),
+      // item marcado do checklist já é riscado pelo css: não conta como "riscado" ligado
+      s: document.queryCommandState('strikeThrough') && !bloco.hasAttribute('data-feito'),
+      ul: document.queryCommandState('insertUnorderedList'),
+      ol: document.queryCommandState('insertOrderedList'),
+      bloco: bloco === el ? 'div' : bloco.tagName.toLowerCase(),
+      check: bloco.classList.contains('check'),
+    })
+  }
+  useEffect(() => {
+    document.addEventListener('selectionchange', atualizaAtivos)
+    return () => document.removeEventListener('selectionchange', atualizaAtivos)
+  })
+  /** título / subtítulo: tocar de novo volta pra texto normal */
+  const bloco = (tag: 'h2' | 'h3') => cmd('formatBlock', ativos.bloco === tag ? 'div' : tag)
+  /** checklist: a linha vira (ou deixa de ser) um item com quadradinho */
+  const alternaCheck = () => {
+    const el = editorRef.current
+    if (!el) return
+    el.focus()
+    const s = window.getSelection()
+    if (s && savedRange.current) {
+      s.removeAllRanges()
+      s.addRange(savedRange.current)
+    }
+    if (!s?.anchorNode) return
+    let b = blockOf(s.anchorNode, el)
+    // texto solto direto no editor (sem linha própria): vira uma linha antes
+    if (b === el || b.tagName !== 'DIV') {
+      document.execCommand('formatBlock', false, 'div')
+      b = blockOf(s.anchorNode, el)
+    }
+    if (b === el) return
+    if (b.classList.contains('check')) {
+      b.classList.remove('check')
+      b.removeAttribute('data-feito')
+    } else b.classList.add('check')
+    sync()
+    atualizaAtivos()
+  }
+  /** enter num item de checklist: vazio = sai da lista; senão o item novo nasce desmarcado */
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Enter' || e.shiftKey) return
+    const el = editorRef.current
+    const s = window.getSelection()
+    if (!el || !s?.anchorNode) return
+    const b = blockOf(s.anchorNode, el)
+    if (!b.classList.contains('check')) return
+    if (!b.textContent?.trim()) {
+      e.preventDefault()
+      b.classList.remove('check')
+      b.removeAttribute('data-feito')
+      sync()
+      atualizaAtivos()
+      return
+    }
+    setTimeout(() => {
+      const s2 = window.getSelection()
+      if (!s2?.anchorNode) return
+      const novo = blockOf(s2.anchorNode, el)
+      if (novo !== b && novo.classList.contains('check')) novo.removeAttribute('data-feito')
+      sync()
+    })
   }
 
   /* ---- adesivos ---- */
@@ -648,25 +741,63 @@ export function NoteEditor({ note }: { note: Note }) {
           })}
         </div>
 
-        {/* formatação (preventDefault no mousedown: os botões não roubam o foco do texto) */}
-        <div className="flex flex-wrap items-center gap-1 border-b-2 border-linha px-2 py-1.5" onMouseDown={(e) => e.preventDefault()}>
-          <TxtBtn onClick={() => cmd('bold')} title="negrito">
+        {/* barra de formatação tipo word: gruda no topo ao rolar a nota, um botão quadradinho por coisa,
+            aceso quando o texto onde está o cursor já tem aquilo. preventDefault no mousedown/touch: os botões não roubam o foco do texto */}
+        <div
+          className="sticky top-0 z-30 flex flex-wrap items-center gap-1 border-b-2 border-linha bg-janela px-2 py-1.5"
+          onMouseDown={(e) => e.preventDefault()}
+          role="toolbar"
+          aria-label="formatação"
+        >
+          <BotaoFmt titulo="desfazer" onClick={() => cmd('undo')}>↶</BotaoFmt>
+          <BotaoFmt titulo="refazer" onClick={() => cmd('redo')}>↷</BotaoFmt>
+          <Separa />
+          <BotaoFmt titulo="título" on={ativos.bloco === 'h2'} onClick={() => bloco('h2')} largo>
+            <span className="text-[13px] font-bold">T</span>ítulo
+          </BotaoFmt>
+          <BotaoFmt titulo="subtítulo" on={ativos.bloco === 'h3'} onClick={() => bloco('h3')} largo>
+            subtít.
+          </BotaoFmt>
+          <Separa />
+          <BotaoFmt titulo="negrito" on={ativos.b} onClick={() => cmd('bold')}>
             <b>B</b>
-          </TxtBtn>
-          <TxtBtn onClick={() => cmd('italic')} title="itálico">
-            <i>I</i>
-          </TxtBtn>
-          <TxtBtn onClick={() => cmd('insertOrderedList')}>1. 2.</TxtBtn>
-          <TxtBtn onClick={() => cmd('insertUnorderedList')}>• tópicos</TxtBtn>
-          <TxtBtn onClick={() => cmd('insertHTML', '<div><input type="checkbox">&nbsp;item</div>')}>☐ check</TxtBtn>
-          <TxtBtn active={panel} onClick={() => setPanel((p) => !p)}>
-            + adesivo
-          </TxtBtn>
+          </BotaoFmt>
+          <BotaoFmt titulo="itálico" on={ativos.i} onClick={() => cmd('italic')}>
+            <i className="font-serif">I</i>
+          </BotaoFmt>
+          <BotaoFmt titulo="sublinhado" on={ativos.u} onClick={() => cmd('underline')}>
+            <u>U</u>
+          </BotaoFmt>
+          <BotaoFmt titulo="riscado" on={ativos.s} onClick={() => cmd('strikeThrough')}>
+            <s>S</s>
+          </BotaoFmt>
+          <BotaoFmt titulo="marca-texto" onClick={() => cmd('hiliteColor', '#FFE680')}>
+            <span className="px-0.5" style={{ background: '#FFE680', color: '#3a2a35' }}>
+              ab
+            </span>
+          </BotaoFmt>
+          <Separa />
+          <BotaoFmt titulo="lista com tópicos" on={ativos.ul} onClick={() => cmd('insertUnorderedList')}>
+            •≡
+          </BotaoFmt>
+          <BotaoFmt titulo="lista numerada" on={ativos.ol} onClick={() => cmd('insertOrderedList')}>
+            1≡
+          </BotaoFmt>
+          <BotaoFmt titulo="checklist" on={ativos.check} onClick={alternaCheck}>
+            ☑
+          </BotaoFmt>
+          <Separa />
+          <BotaoFmt titulo="limpar formatação" onClick={() => cmd('removeFormat')}>
+            <span className="text-[11px]">T̸</span>
+          </BotaoFmt>
+          <BotaoFmt titulo="adesivos" on={panel} onClick={() => setPanel((p) => !p)} largo>
+            ✿ adesivo
+          </BotaoFmt>
           {/* adesivo selecionado: tirar daqui também (o x do cantinho pode ficar escondido na borda do papel) */}
           {sel && stickers.some((s) => s.id === sel) && (
-            <TxtBtn danger onClick={() => removeSticker(sel)}>
-              x tirar adesivo
-            </TxtBtn>
+            <BotaoFmt titulo="tirar adesivo" onClick={() => removeSticker(sel)} largo>
+              x tirar
+            </BotaoFmt>
           )}
         </div>
 
@@ -745,9 +876,20 @@ export function NoteEditor({ note }: { note: Note }) {
               suppressContentEditableWarning
               data-placeholder=">_ comece a escrever..."
               onInput={sync}
+              onKeyDown={onKeyDown}
               onKeyUp={saveSelection}
               onMouseUp={saveSelection}
               onClick={(e) => {
+                // checklist: tocar no quadradinho (o cantinho esquerdo da linha) marca / desmarca
+                const item = (e.target as HTMLElement).closest('.check') as HTMLElement | null
+                if (item && e.clientX - item.getBoundingClientRect().left < 28) {
+                  e.preventDefault()
+                  if (item.hasAttribute('data-feito')) item.removeAttribute('data-feito')
+                  else item.setAttribute('data-feito', '')
+                  sync()
+                  return
+                }
+                // (notas antigas: o check era um input de verdade)
                 const t = e.target as HTMLInputElement
                 if (t.tagName === 'INPUT' && t.type === 'checkbox') {
                   // reflete o estado no atributo para persistir no innerHTML

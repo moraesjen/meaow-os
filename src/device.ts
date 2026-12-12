@@ -42,16 +42,18 @@ export async function processPhoto(file: File): Promise<{ photo: string; pixel: 
   }
 }
 
-/* ---------------- efeito 8-bit da foto ----------------
-   como pixel art de jogo antigo: grade pequena (44x44: na home a foto tem 88px = cada pixel vira 2x2 certinho),
-   só 24 cores tiradas da própria foto (corte pela mediana), pontilhado de xadrez nas passagens de cor
-   e um contorno mais escuro onde a cor muda forte. a versão é guardada no perfil (pixelVersao) */
-export const PIXEL_VERSAO = 2
-const GRADE = 44
-const CORES = 24
+/* ---------------- efeito "8-bit" da foto (na verdade 16-bit, como ela escolheu) ----------------
+   pixel art estilo super nintendo: grade de 88x88 (o tamanho da foto na home, 1 pixel = 1 pixel),
+   48 cores tiradas da própria foto (corte pela mediana), sem pontilhado e sem contorno.
+   dá pra testar outros jeitos com pixelarFoto(foto, estilo). a versão é guardada no perfil (pixelVersao) */
+export const PIXEL_VERSAO = 3
+/** o jeito do efeito: tamanho da grade, quantas cores, força do pontilhado (0 = sem), contorno e saturação */
+export type EstiloPixel = { grade: number; cores: number; pontilhado: number; contorno: boolean; satura: number }
+// estilo 16-bit (escolhido por ela): 88px = o tamanho da foto na home, então cada pixel aparece 1:1, sem distorcer
+export const ESTILO_PIXEL: EstiloPixel = { grade: 88, cores: 48, pontilhado: 0, contorno: false, satura: 1.05 }
 
 /** refaz o 8-bit a partir da foto já guardada (pra quem tinha a versão antiga, borrada) */
-export async function pixelarFoto(src: string): Promise<string> {
+export async function pixelarFoto(src: string, e: EstiloPixel = ESTILO_PIXEL): Promise<string> {
   const img = await loadImage(src)
   const c = document.createElement('canvas')
   c.width = c.height = 320
@@ -59,17 +61,19 @@ export async function pixelarFoto(src: string): Promise<string> {
   if (!g) throw new Error('canvas indisponível')
   g.imageSmoothingQuality = 'high'
   g.drawImage(img, 0, 0, 320, 320)
-  return pixelarCanvas(c)
+  return pixelarCanvas(c, e)
 }
 
-function pixelarCanvas(big: HTMLCanvasElement): string {
+function pixelarCanvas(big: HTMLCanvasElement, e: EstiloPixel = ESTILO_PIXEL): string {
+  const GRADE = e.grade
+  const CORES = e.cores
   const small = document.createElement('canvas')
   small.width = small.height = GRADE
   const g = small.getContext('2d')
   if (!g) throw new Error('canvas indisponível')
   g.imageSmoothingQuality = 'high'
   // um tiquinho mais de cor e contraste (mais que isso a pele puxa pro laranja)
-  g.filter = 'saturate(1.08) contrast(1.06)'
+  g.filter = `saturate(${e.satura}) contrast(1.06)`
   g.drawImage(big, 0, 0, GRADE, GRADE)
   g.filter = 'none'
   const im = g.getImageData(0, 0, GRADE, GRADE)
@@ -110,7 +114,7 @@ function pixelarCanvas(big: HTMLCanvasElement): string {
   for (let y = 0; y < GRADE; y++)
     for (let x = 0; x < GRADE; x++) {
       const i = (y * GRADE + x) * 4
-      const t = (BAYER[(y % 4) * 4 + (x % 4)] / 16 - 0.5) * 9
+      const t = (BAYER[(y % 4) * 4 + (x % 4)] / 16 - 0.5) * e.pontilhado
       const [r, gg, b] = maisPerto(d[i] + t, d[i + 1] + t, d[i + 2] + t)
       out[i] = r; out[i + 1] = gg; out[i + 2] = b; out[i + 3] = 255
     }
@@ -121,7 +125,7 @@ function pixelarCanvas(big: HTMLCanvasElement): string {
     for (let x = 0; x < GRADE; x++) {
       const i = (y * GRADE + x) * 4
       const vizinhos = [x + 1 < GRADE ? i + 4 : -1, y + 1 < GRADE ? i + GRADE * 4 : -1, x > 0 ? i - 4 : -1, y > 0 ? i - GRADE * 4 : -1]
-      if (vizinhos.some((j) => j >= 0 && luz(j) - luz(i) > 95)) for (let c = 0; c < 3; c++) final[i + c] = out[i + c] * 0.8
+      if (e.contorno && vizinhos.some((j) => j >= 0 && luz(j) - luz(i) > 95)) for (let c = 0; c < 3; c++) final[i + c] = out[i + c] * 0.8
     }
   g.putImageData(new ImageData(final, GRADE, GRADE), 0, 0)
   return small.toDataURL('image/png')
