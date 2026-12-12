@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Note, NoteTheme, Sticker } from '../types'
 import { uid } from '../lib'
@@ -600,6 +600,12 @@ export function NoteEditor({ note }: { note: Note }) {
   const [focado, setFocado] = useState(false)
   const teclado = useAlturaTeclado()
   const barraNoTeclado = focado && teclado > 120
+  // quando a barra desce pro teclado, o lugar dela no topo fica guardado (do mesmo tamanho): o texto não dá pulo
+  const barraRef = useRef<HTMLDivElement>(null)
+  const [altBarra, setAltBarra] = useState(0)
+  useLayoutEffect(() => {
+    if (!barraNoTeclado && barraRef.current) setAltBarra(barraRef.current.offsetHeight)
+  })
 
   /* ---- adesivos ---- */
   // sempre a partir da lista mais nova (a imagem demora pra processar; nada que mudou nesse meio-tempo se perde)
@@ -730,7 +736,9 @@ export function NoteEditor({ note }: { note: Note }) {
         {/* barra de formatação tipo word: um botão quadradinho por coisa, aceso quando o texto onde está o cursor já tem aquilo.
             sem teclado: gruda no topo da nota ao rolar. digitando no celular: fica colada em cima do teclado (igual google docs).
             preventDefault no mousedown: os botões não roubam o foco do texto */}
+        {barraNoTeclado && <div aria-hidden style={{ height: altBarra }} className="border-b-2 border-linha" />}
         <div
+          ref={barraRef}
           className={`z-40 flex flex-wrap items-center gap-1 border-linha bg-janela px-2 py-1.5 ${barraNoTeclado ? 'fixed inset-x-0 border-t-2 shadow-[0_-3px_0_0_var(--color-sombra)]' : 'sticky top-0 border-b-2'}`}
           style={barraNoTeclado ? { bottom: teclado } : undefined}
           onMouseDown={(e) => e.preventDefault()}

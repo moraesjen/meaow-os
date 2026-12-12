@@ -79,7 +79,13 @@ function mascaraFundo(im: Img, tol: number, centro: boolean): Uint8Array {
     conta.set(k, (conta.get(k) ?? 0) + 1)
   }
   const [kk] = [...conta.entries()].sort((a, b) => b[1] - a[1])[0]
-  const [r, g, b] = kk.split(',').map((v) => Number(v) * 16 + 8)
+  // a cor do fundo é a média de verdade dos pixels da borda nessa faixa (o meio da faixa errava: branco 255 virava 248)
+  let sr = 0, sg = 0, sb = 0, sn = 0
+  for (const p of borda) {
+    if (`${d[p * 4] >> 4},${d[p * 4 + 1] >> 4},${d[p * 4 + 2] >> 4}` !== kk) continue
+    sr += d[p * 4]; sg += d[p * 4 + 1]; sb += d[p * 4 + 2]; sn++
+  }
+  const [r, g, b] = [sr / sn, sg / sn, sb / sn]
   const pilha: number[] = []
   const semente = (p: number) => {
     if (!fundo[p] && dist(d, p * 4, r, g, b) <= tol && d[p * 4 + 3] > 0) {

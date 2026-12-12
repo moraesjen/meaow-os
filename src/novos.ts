@@ -33,7 +33,8 @@ export const EMBLEMAS_NOVOS: Partial<Record<PecaId, string>> = Object.fromEntrie
 export const EMBLEMAS_SUAVES = new Set<PecaId>(['sacola'])
 
 /** carinhas de humor com desenho novo */
-export const HUMORES_NOVOS: Partial<Record<MoodId, string>> = { chapado: novo('humores/chapado.png') }
+// (o chapadão voltou pro desenho antigo, a pedido dela)
+export const HUMORES_NOVOS: Partial<Record<MoodId, string>> = {}
 
 /** bonequinho de quando não tem foto */
 export const SEM_FOTO_NOVO = novo('semfoto.png')
