@@ -374,6 +374,9 @@ body {
 
 /* pixel art sem borrão */
 .pixelated { image-rendering: crisp-edges; image-rendering: pixelated; }
+/* visual novo (desenhos de public/novos) x clássico (os de código). escolhido em ~/perfil → visual; sem nada = novo */
+html[data-visual="classico"] .so-novo { display: none !important; }
+html:not([data-visual="classico"]) .so-classico { display: none !important; }
 
 /* app de celular: rolagem sem barra visível */
 .no-scrollbar { scrollbar-width: none; }

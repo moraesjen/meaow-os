@@ -1,10 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { DayItem, DiaryEntry, DoneTask, FinanceState, Habit, HabitWeek, Meta, MoodId, Note, PantryData, PetsData, Profile, RoutineItem, Settings, Task, View } from './types'
 import { calcFinance, currentEnd, encaixarInicio, migrateFinance, turnDue } from './finance'
 import { defaultDespensa, defaultPets, fixDespensa, fixPets } from './casa'
 import { defaultErva, fixErva } from './erva'
+import { fixListas, type Lista } from './listas'
 import type { ErvaData } from './erva'
-import { EFEITOS, estadoMissoes, MISSOES, MOLDURAS, nomePremio, TITULO_INICIAL } from './missoes'
+import { EFEITOS, estadoMissoes, MISSOES, MOLDURAS, MOLDURAS_TROCADAS, nomePremio, TITULO_INICIAL } from './missoes'
 import {
   addDays,
   dateKey,
@@ -180,7 +181,30 @@ export function useAppStore() {
   const now = useNow(30_000)
   const today = dateKey(now)
   const [ui0] = useState(readUi)
-  const [view, setView] = useState<View>(() => ui0.view ?? 'dashboard')
+  const [view, setViewCru] = useState<View>(() => ui0.view ?? 'dashboard')
+  // histórico das telas: o "voltar" (botão [ < ], gesto da borda e o voltar do android) leva pra tela de onde veio, não sempre pro ~/
+  const telaAtual = useRef(view)
+  telaAtual.current = view
+  const historico = useRef<View[]>([])
+  const setView = useCallback((v: View) => {
+    if (v === telaAtual.current) return
+    // ir pro ~/ começa um caminho novo (não precisa voltar pelas telas de antes)
+    historico.current = v === 'dashboard' ? [] : [...historico.current, telaAtual.current].slice(-30)
+    setViewCru(v)
+  }, [])
+  /** volta uma tela. false = já estava no começo (no ~/, sem nada pra trás) */
+  const voltar = useCallback(() => {
+    const anterior = historico.current.pop()
+    if (anterior && anterior !== telaAtual.current) {
+      setViewCru(anterior)
+      return true
+    }
+    if (telaAtual.current !== 'dashboard') {
+      setViewCru('dashboard')
+      return true
+    }
+    return false
+  }, [])
 
   const [xp, setXp] = usePersisted<number>('xp', INITIAL_XP)
   const [profile, setProfile] = usePersisted<Profile>('profile', defaultProfile)
@@ -214,6 +238,10 @@ export function useAppStore() {
   const setPets = (v: PetsData | ((p: PetsData) => PetsData)) => setPetsRaw((r) => (typeof v === 'function' ? v(fixPets(r)) : v))
   /** ~/erva: estoque em gramas, becks e compras */
   const [ervaRaw, setErvaRaw] = usePersisted<ErvaData>('erva', defaultErva)
+  // ~/listas (estilo listography): consertadas na leitura (dado antigo ou de outro aparelho não quebra a tela)
+  const [listasRaw, setListasRaw] = usePersisted<Lista[]>('listas', [])
+  const listas = useMemo(() => fixListas(listasRaw), [listasRaw])
+  const setListas = useCallback((f: (ls: Lista[]) => Lista[]) => setListasRaw((r) => f(fixListas(r))), [setListasRaw])
   const erva = useMemo(() => fixErva(ervaRaw), [ervaRaw])
   const setErva = (v: ErvaData | ((p: ErvaData) => ErvaData)) => setErvaRaw((r) => (typeof v === 'function' ? v(fixErva(r)) : v))
 
@@ -685,7 +713,9 @@ export function useAppStore() {
   const emblemasHome = profile.emblemas ? profile.emblemas.filter((id) => emblemasLiberados.includes(id)) : emblemasLiberados.slice(-6)
   /** o que está em uso, só se já foi ganho */
   const tituloAtual = profile.titulo && missoes.titulos.includes(profile.titulo) ? profile.titulo : TITULO_INICIAL
-  const molduraAtual = profile.moldura && missoes.molduras.includes(profile.moldura) ? profile.moldura : 'nenhuma'
+  // moldura que saiu da lista (dez/2026) vira a que ficou no lugar
+  const molduraSalva = profile.moldura ? (MOLDURAS_TROCADAS[profile.moldura] ?? profile.moldura) : undefined
+  const molduraAtual = molduraSalva && missoes.molduras.includes(molduraSalva) ? molduraSalva : 'nenhuma'
   const efeitoAtual = profile.efeito && missoes.efeitos.includes(profile.efeito) ? profile.efeito : 'nenhum'
   // avisa missão completa (só as novas; na primeira vez avisa quantas já estavam completas)
   useEffect(() => {
@@ -756,6 +786,9 @@ export function useAppStore() {
     today,
     view,
     setView,
+    voltar,
+    listas,
+    setListas,
     // dados
     xp,
     level,

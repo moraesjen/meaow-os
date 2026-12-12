@@ -3,6 +3,7 @@ import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
 import type { MoodId, Profile } from './types'
 import { BARRA, DAY_PRESETS, DIAS, DIAS_LETRA, moodLabel, SEMANA } from './data'
 import { formatMoneyInput } from './lib'
+import { HUMORES_NOVOS, ICONES_ESCALA, ICONES_NOVOS, ICONES_SUAVES, SEM_FOTO_NOVO } from './novos'
 
 /* ============================================================
    Design system 8-bit: pixel cards, botões de texto, campos
@@ -47,7 +48,7 @@ export function BotoesJanela() {
   )
 }
 
-export function PixelCard({ title, action, help, children, className = '', bodyClass = 'p-4', headerClass = '', style }: {
+export function PixelCard({ title, action, help, children, className = '', bodyClass = 'p-4', headerClass = '', style, recolhe }: {
   title?: ReactNode
   action?: ReactNode
   /** "como funciona" do card: fica escondido atrás de um [ ? ] ao lado do título */
@@ -57,8 +58,20 @@ export function PixelCard({ title, action, help, children, className = '', bodyC
   bodyClass?: string
   headerClass?: string
   style?: CSSProperties
+  /** card comprido (muitas opções): começa fechado, com uma setinha no título pra abrir */
+  recolhe?: boolean
 }) {
   const [helpOpen, setHelpOpen] = useState(false)
+  const [aberto, setAberto] = useState(!recolhe)
+  if (recolhe)
+    action = (
+      <span className="flex items-center gap-2">
+        {action}
+        <TxtBtn onClick={() => setAberto((a) => !a)} title={aberto ? 'recolher' : 'abrir'}>
+          {aberto ? '▲' : '▼'}
+        </TxtBtn>
+      </span>
+    )
   // barra de título na cor de faixa do tema; um headerClass com cor própria (ex: bg-destaque) fica no lugar dela
   const corPropria = /(^|\s)bg-/.test(headerClass)
   return (
@@ -83,7 +96,7 @@ export function PixelCard({ title, action, help, children, className = '', bodyC
           <HelpBox>{help}</HelpBox>
         </div>
       )}
-      <div className={bodyClass}>{children}</div>
+      {aberto && <div className={bodyClass}>{children}</div>}
     </section>
   )
 }
@@ -333,12 +346,16 @@ function desenhoHumor(id: MoodId) {
 /** carinha de humor em pixel art. sm 18px (1px por pixel), md 36px, lg 54px: sempre nítida */
 export function Emoticon({ id, onClick, size = 'md', label }: { id: MoodId; onClick?: () => void; size?: 'sm' | 'md' | 'lg'; label?: string }) {
   const cls = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-10 h-10' : 'w-[26px] h-[26px]'
+  const novo = HUMORES_NOVOS[id]
   const img = (
-    <svg viewBox="0 0 18 18" className={`shrink-0 ${cls}`} shapeRendering="crispEdges" role="img" aria-label={`humor: ${moodLabel(id)}`}>
-      {desenhoHumor(id).map(([ch, d]) => (
-        <path key={ch} d={d} fill={PALETA_HUMOR[id][ch] ?? COR_HUMOR[ch]} />
-      ))}
-    </svg>
+    <>
+      {novo && <ImgNova src={novo} veu={0} className={`so-novo ${cls}`} />}
+      <svg viewBox="0 0 18 18" className={`shrink-0 ${novo ? 'so-classico ' : ''}${cls}`} shapeRendering="crispEdges" role="img" aria-label={`humor: ${moodLabel(id)}`}>
+        {desenhoHumor(id).map(([ch, d]) => (
+          <path key={ch} d={d} fill={PALETA_HUMOR[id][ch] ?? COR_HUMOR[ch]} />
+        ))}
+      </svg>
+    </>
   )
   if (!onClick) return img
   return (
@@ -405,6 +422,32 @@ export function ScreenHeader({ path, onBack, right, onTitleTap }: { path: string
   )
 }
 
+/**
+ * imagem dos desenhos novos (public/novos/, recortados das escolhas do pinterest).
+ * a cor dela fica, mas ganha um véu da cor forte do tema recortado no formato do desenho (12%, igual os ícones de código),
+ * então combina com qualquer tema. pixel art pequena fica nítida; desenho grande (moldura, papel) fica suave ao diminuir.
+ */
+export function ImgNova({ src, className = '', nitida = true, veu = 0.12, style, encher = false }: { src: string; className?: string; nitida?: boolean; veu?: number; style?: CSSProperties; encher?: boolean }) {
+  // encher: estica pra caixa inteira (molduras: o buraco é medido na imagem toda)
+  const mascara = `url("${src}") center / ${encher ? '100% 100%' : 'contain'} no-repeat`
+  // pixel nítido só quando o desenho aparece MAIOR que ele é; diminuindo, o nítido apaga pixels e entorta o desenho
+  // (ex.: emblema de 30px na plaquinha de 16px da home): aí fica suave
+  const [diminui, setDiminui] = useState(false)
+  const mede = (img: HTMLImageElement) => setDiminui(img.clientWidth > 0 && img.clientWidth < img.naturalWidth * 0.95 && img.clientHeight < img.naturalHeight * 0.95)
+  return (
+    <span className={`relative inline-block shrink-0 ${className}`} style={style} aria-hidden>
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        onLoad={(e) => mede(e.currentTarget)}
+        className={`absolute inset-0 h-full w-full ${encher ? 'object-fill' : 'object-contain'} ${nitida && !diminui ? 'pixelated' : ''}`}
+      />
+      {veu > 0 && <span className="absolute inset-0 bg-forte" style={{ opacity: veu, WebkitMask: mascara, mask: mascara }} />}
+    </span>
+  )
+}
+
 /** enquanto não há foto: o avatar padrão "pessoa sem foto" (cabeça + ombros, sem rosto), em pixel-art 16x16 */
 const PixelPerson = () => (
   <svg viewBox="0 0 16 16" className="h-full w-full" shapeRendering="crispEdges" role="img" aria-label="sem foto de perfil">
@@ -421,7 +464,12 @@ export function ProfilePhoto({ profile, className = 'h-24 w-24' }: { profile: Pr
       {src ? (
         <img src={src} alt="foto de perfil" draggable={false} className={`h-full w-full object-cover ${profile.pixel ? 'pixelated' : ''}`} />
       ) : (
-        <PixelPerson />
+        <>
+          <ImgNova src={SEM_FOTO_NOVO} className="so-novo" style={{ position: 'absolute', inset: '8%' }} />
+          <span className="so-classico block h-full w-full">
+            <PixelPerson />
+          </span>
+        </>
       )}
     </div>
   )
@@ -743,6 +791,22 @@ export const ICONES = {
     '.TYYYYYYYYTT...',
     '.TTTTTTTTTT....',
   ],
+  // ~/listas: folhinha com a lista riscada (um ✓, um aberto, um riscado)
+  listas: [
+    '..TTTTTTTTTTT..',
+    '..TWWWWWWWWWT..',
+    '..TWWRRRRRRWT..',
+    '..TWWWWWWWWWT..',
+    '..TETWKKKKWWT..',
+    '..TWWWWWWWWWT..',
+    '..TGGWKKKKKWT..',
+    '..TGGWWWWWWWT..',
+    '..TWWWWWWWWWT..',
+    '..TWWWGGGGGWT..',
+    '..TGGWWWWWWWT..',
+    '..TWWWWWWWWWT..',
+    '..TTTTTTTTTTT..',
+  ],
   grafico: [
     '..........TTTT.',
     '..........TLRT.',
@@ -858,6 +922,17 @@ function desenhoIcone(id: IconeId) {
 
 /** ícone pixel-art nas cores do tema. 30px = 2px por pixel do desenho (nítido) */
 export function Icone({ id, className = 'h-[30px] w-[30px]' }: { id: IconeId; className?: string }) {
+  const novo = ICONES_NOVOS[id]
+  // tem desenho novo: os dois ficam na página e o css mostra o do visual escolhido (data-visual no html)
+  return (
+    <>
+      {novo && <ImgNova src={novo} nitida={!ICONES_SUAVES.has(id)} className={`so-novo ${className}`} style={ICONES_ESCALA[id] ? { transform: `scale(${ICONES_ESCALA[id]})` } : undefined} />}
+      <IconeCodigo id={id} className={`${novo ? 'so-classico ' : ''}${className}`} />
+    </>
+  )
+}
+
+function IconeCodigo({ id, className }: { id: IconeId; className: string }) {
   return (
     <svg viewBox={`0 0 ${gradeIcone(id)} ${gradeIcone(id)}`} className={`shrink-0 ${className}`} shapeRendering="crispEdges" aria-hidden>
       {desenhoIcone(id).map(([ch, d]) => (

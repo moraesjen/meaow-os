@@ -1,0 +1,336 @@
+{
+ "computador": {
+  "w": 28,
+  "h": 27
+ },
+ "calendario": {
+  "w": 17,
+  "h": 17
+ },
+ "prancheta": {
+  "w": 24,
+  "h": 30
+ },
+ "envelope": {
+  "w": 31,
+  "h": 13
+ },
+ "notas": {
+  "w": 30,
+  "h": 32
+ },
+ "grafico": {
+  "w": 46,
+  "h": 41
+ },
+ "porquinho": {
+  "w": 217,
+  "h": 198
+ },
+ "geladeira": {
+  "w": 30,
+  "h": 33
+ },
+ "patinha": {
+  "w": 50,
+  "h": 50
+ },
+ "humor-chapado": {
+  "w": 31,
+  "h": 30
+ },
+ "emb-pataBranca": {
+  "w": 18,
+  "h": 14
+ },
+ "emb-paleta": {
+  "w": 38,
+  "h": 38
+ },
+ "emb-relogio": {
+  "w": 19,
+  "h": 19
+ },
+ "emb-mapa": {
+  "w": 22,
+  "h": 21
+ },
+ "emb-check": {
+  "w": 25,
+  "h": 25
+ },
+ "emb-estrelinha": {
+  "w": 18,
+  "h": 18
+ },
+ "emb-flor": {
+  "w": 15,
+  "h": 24
+ },
+ "emb-fogo": {
+  "w": 15,
+  "h": 20
+ },
+ "emb-livro": {
+  "w": 29,
+  "h": 33
+ },
+ "emb-lapis": {
+  "w": 38,
+  "h": 30
+ },
+ "emb-coracao": {
+  "w": 30,
+  "h": 15
+ },
+ "emb-nota": {
+  "w": 25,
+  "h": 19
+ },
+ "emb-brilhinho": {
+  "w": 27,
+  "h": 30
+ },
+ "emb-moeda": {
+  "w": 16,
+  "h": 16
+ },
+ "emb-boleto": {
+  "w": 37,
+  "h": 32
+ },
+ "emb-laco": {
+  "w": 29,
+  "h": 24
+ },
+ "emb-maca": {
+  "w": 27,
+  "h": 30
+ },
+ "emb-carrinho": {
+  "w": 42,
+  "h": 42
+ },
+ "emb-pata": {
+  "w": 28,
+  "h": 33
+ },
+ "emb-osso": {
+  "w": 30,
+  "h": 11
+ },
+ "emb-sacola": {
+  "w": 191,
+  "h": 163
+ },
+ "emb-balanca": {
+  "w": 19,
+  "h": 19
+ },
+ "emb-coroa": {
+  "w": 37,
+  "h": 24
+ },
+ "moldura-1": {
+  "w": 349,
+  "h": 349,
+  "buraco": null
+ },
+ "moldura-2": {
+  "w": 64,
+  "h": 65,
+  "buraco": {
+   "x": 6,
+   "y": 6,
+   "w": 47,
+   "h": 44
+  }
+ },
+ "moldura-3": {
+  "w": 376,
+  "h": 368,
+  "buraco": {
+   "x": 0,
+   "y": 0,
+   "w": 334,
+   "h": 368
+  }
+ },
+ "moldura-4": {
+  "w": 431,
+  "h": 428,
+  "buraco": null
+ },
+ "moldura-5": {
+  "w": 434,
+  "h": 429,
+  "buraco": {
+   "x": 47,
+   "y": 64,
+   "w": 345,
+   "h": 332
+  }
+ },
+ "moldura-6": {
+  "w": 376,
+  "h": 418,
+  "buraco": {
+   "x": 45,
+   "y": 98,
+   "w": 288,
+   "h": 285
+  }
+ },
+ "moldura-bruxinha": {
+  "w": 356,
+  "h": 338,
+  "buraco": {
+   "x": 46,
+   "y": 35,
+   "w": 264,
+   "h": 269
+  }
+ },
+ "card-1": {
+  "w": 473,
+  "h": 427,
+  "buraco": {
+   "x": 24,
+   "y": 114,
+   "w": 438,
+   "h": 294
+  }
+ },
+ "card-2": {
+  "w": 457,
+  "h": 458,
+  "buraco": {
+   "x": 14,
+   "y": 45,
+   "w": 426,
+   "h": 396
+  }
+ },
+ "card-3": {
+  "w": 474,
+  "h": 359,
+  "buraco": null
+ },
+ "card-4": {
+  "w": 424,
+  "h": 452,
+  "buraco": {
+   "x": 11,
+   "y": 39,
+   "w": 402,
+   "h": 402
+  }
+ },
+ "card-5": {
+  "w": 454,
+  "h": 407,
+  "buraco": null
+ },
+ "card-6": {
+  "w": 99,
+  "h": 56,
+  "buraco": null
+ },
+ "card-7": {
+  "w": 106,
+  "h": 22,
+  "buraco": null
+ },
+ "card-8": {
+  "w": 466,
+  "h": 47,
+  "buraco": null
+ },
+ "card-9": {
+  "w": 472,
+  "h": 113,
+  "buraco": null
+ },
+ "card-10": {
+  "w": 400,
+  "h": 148,
+  "buraco": null
+ },
+ "card-11": {
+  "w": 443,
+  "h": 67,
+  "buraco": {
+   "x": 207,
+   "y": 23,
+   "w": 17,
+   "h": 11
+  }
+ },
+ "efeito-brilhos": {
+  "w": 27,
+  "h": 30
+ },
+ "efeito-coracoes": {
+  "w": 18,
+  "h": 18
+ },
+ "efeito-arcoiris": {
+  "w": 458,
+  "h": 55
+ },
+ "papel-1": {
+  "w": 474,
+  "h": 822
+ },
+ "papel-2": {
+  "w": 59,
+  "h": 120
+ },
+ "papel-3": {
+  "w": 474,
+  "h": 474
+ },
+ "papel-4": {
+  "w": 474,
+  "h": 1027
+ },
+ "papel-5": {
+  "w": 474,
+  "h": 842
+ },
+ "papel-6": {
+  "w": 474,
+  "h": 842
+ },
+ "adesivos-1": {
+  "n": 12
+ },
+ "adesivos-2": {
+  "n": 34
+ },
+ "adesivos-3": {
+  "n": 10
+ },
+ "adesivos-4": {
+  "n": 15
+ },
+ "adesivos-5": {
+  "n": 16
+ },
+ "adesivos-6": {
+  "n": 23
+ },
+ "adesivos-7": {
+  "n": 29
+ },
+ "adesivos-8": {
+  "n": 4
+ },
+ "adesivos-9": {
+  "n": 6
+ },
+ "semfoto": {
+  "w": 28,
+  "h": 27
+ }
+}

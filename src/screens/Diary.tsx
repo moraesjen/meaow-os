@@ -101,7 +101,7 @@ export function DiaryScreen() {
 
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/diario" onBack={() => app.setView('dashboard')} right={<TxtBtn onClick={() => app.setView('stats')}>progresso</TxtBtn>} />
+      <ScreenHeader path="~/diario" onBack={app.voltar} right={<TxtBtn onClick={() => app.setView('stats')}>progresso</TxtBtn>} />
 
       {active ? (
         <PixelCard

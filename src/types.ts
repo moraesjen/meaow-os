@@ -15,6 +15,7 @@ export type View =
   | 'despensa' // ~/despensa: o que tem em casa e a lista do mercado
   | 'pets' // ~/pets: cada pet, ração, coisas, compras e saúde
   | 'erva' // ~/erva: estoque em gramas, becks, compras e quanto gasta por mês
+  | 'listas' // ~/listas: listas livres estilo listography (assistindo, coleções, metas, favoritos)
 
 /** 5 humores (carinhas desenhadas nas cores do tema) */
 export type MoodId = 'feliz' | 'raiva' | 'triste' | 'calma' | 'entediada' | 'chapado'
@@ -108,6 +109,8 @@ export interface DiaryEntry {
 export type NoteTheme =
   | 'padrao' | 'encadernado' | 'ursinhos' | 'floral' | 'menta' | 'lavanda' | 'pessego'
   | 'pintura' | 'notepad' | 'postit' | 'quadriculado' | 'recorte' | 'ondinha' | 'mural' | 'pudim' | 'hamster'
+  // papéis novos (dez/2026): estampas de public/novos/papeis (PAPEIS_NOVOS em src/novos.ts)
+  | 'novo-1' | 'novo-2' | 'novo-3' | 'novo-4' | 'novo-5' | 'novo-6'
 
 /** adesivo solto na nota (PNG com fundo transparente ou adesivo pronto do app) */
 export interface Sticker {
@@ -141,6 +144,8 @@ export interface Profile {
   moldura?: string
   /** efeito do card do perfil na home (ganho nas missões) */
   efeito?: string
+  /** moldura do card do perfil na home (MOLDURAS_CARD em src/novos.ts; sem nada = nenhuma) */
+  molduraCard?: string
   /** missões que já foram avisadas (pra avisar só as novas) */
   missoesVistas?: string[]
   /** emblemas escolhidos pra aparecer na home (ids das missões, até 6). sem nada: os últimos ganhos */
@@ -299,8 +304,7 @@ export interface Settings {
   /** fonte do app: terminal (VT323 + Jersey 10, o padrão) ou clássica (JetBrains Mono + Pixelify Sans) */
   fonte?: 'terminal' | 'classica'
   /** tela de tubo (linhas de monitor antigo) por cima do app todo */
-  crt?: boolean
-  /** ~/erva é opcional: só aparece (ícone, atalho, aviso e o humor secreto) se ligar em ~/perfil */
+  crt?: boolean  /** ~/erva é opcional: só aparece (ícone, atalho, aviso e o humor secreto) se ligar em ~/perfil */
   erva?: boolean
   /** ~/pets também é opcional (tem gente que não tem pet). sem nada: ligado só se já tiver pet cadastrado */
   pets?: boolean

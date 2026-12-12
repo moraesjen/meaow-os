@@ -743,7 +743,7 @@ export function PetsScreen() {
   }
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/pets" onBack={() => app.setView('dashboard')} />
+      <ScreenHeader path="~/pets" onBack={app.voltar} />
       <Segmented options={PETS_ABAS} value={aba} onChange={setAba} />
       {aba === 'pets' && <PetsTabPets irPara={setAba} />}
       {aba === 'racao' && <PetsTabRacao />}

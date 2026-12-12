@@ -7,7 +7,8 @@ import { PecaPixel } from './molduras'
    ============================================================ */
 
 const TAM = {
-  sm: { caixa: 'h-6 w-6', icone: 'h-4 w-4' },
+  // os desenhos novos (public/novos/emblemas) têm 15 a 40px: em 16px ficavam irreconhecíveis
+  sm: { caixa: 'h-7 w-7', icone: 'h-[22px] w-[22px]' },
   md: { caixa: 'h-10 w-10', icone: 'h-7 w-7' },
   lg: { caixa: 'h-14 w-14', icone: 'h-10 w-10' },
 }

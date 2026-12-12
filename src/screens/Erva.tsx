@@ -406,7 +406,7 @@ export function ErvaScreen() {
   const app = useApp()
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/erva" onBack={() => app.setView('dashboard')} />
+      <ScreenHeader path="~/erva" onBack={app.voltar} />
       <Estoque />
       <Comprei />
       <MesAMes />

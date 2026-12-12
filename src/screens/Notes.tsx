@@ -3,6 +3,7 @@ import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from
 import type { Note, NoteTheme, Sticker } from '../types'
 import { uid } from '../lib'
 import { NOTE_THEMES, STICKER_SHEETS } from '../data'
+import { PAPEIS_NOVOS } from '../novos'
 import { processSticker } from '../device'
 import { BlockBtn, CARD, ConfirmDelete, ScreenHeader, Segmented, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
@@ -94,6 +95,18 @@ export function themeLook(t: NoteTheme): ThemeLook {
     paper: { className: 'bg-campo/55 backdrop-blur-[1.5px]' },
     swatch: { backgroundColor: bg, backgroundImage: `url('/${file}')`, backgroundSize: '32px 32px' },
   })
+  // papéis novos (dez/2026, public/novos/papeis): estampa repetindo no fundo, igual os de padrãozinho
+  const novoPapel = PAPEIS_NOVOS.find((p) => p.id === t)
+  if (novoPapel) {
+    // o "moranguinho" (p2) é pixel art pequena: dobra de tamanho nítido; os outros são fotos grandes de estampa: diminuem
+    const tam = novoPapel.id === 'novo-2' ? '118px auto' : '220px auto'
+    return {
+      patterned: true,
+      frame: { className: novoPapel.id === 'novo-2' ? 'pixelated' : '', style: { backgroundColor: novoPapel.cor, backgroundImage: `url('${novoPapel.src}')`, backgroundSize: tam } },
+      paper: { className: 'bg-campo/55 backdrop-blur-[1.5px]' },
+      swatch: { backgroundColor: novoPapel.cor, backgroundImage: `url('${novoPapel.src}')`, backgroundSize: '110px auto' },
+    }
+  }
   switch (t) {
     case 'encadernado':
       return {
@@ -385,7 +398,7 @@ export function NotesArchive() {
     <div className="space-y-4">
       <ScreenHeader
         path="~/notas"
-        onBack={() => app.setView('dashboard')}
+        onBack={app.voltar}
         right={
           <TxtBtn active onClick={() => app.newNote()}>
             + nova
@@ -599,7 +612,7 @@ export function NoteEditor({ note }: { note: Note }) {
     <div className="flex flex-col gap-4">
       <ScreenHeader
         path={`~/notas/${note.title || 'sem_titulo'}.txt`}
-        onBack={() => app.setView('notas')}
+        onBack={app.voltar}
         right={
           <span className="flex items-center">
             <TxtBtn

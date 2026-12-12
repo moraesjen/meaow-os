@@ -7,7 +7,8 @@ import { dateKey, pad, todayKey } from '../lib'
 import { BlockBtn, Coracao, Coracoes, Field, HpBar, Icone, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
 import type { AreaDados } from '../store'
-import { ComMoldura, EfeitoCard } from '../molduras'
+import { ComMoldura, EfeitoCard, estiloMolduraCard, FaixaCard } from '../molduras'
+import { MOLDURAS_CARD } from '../novos'
 import { CATEGORIAS, categoriaDe, EFEITOS, MISSOES, MOLDURAS, NIVEIS, nomeNivel, nomePremio, origemTitulo, type CategoriaId, type Missao } from '../missoes'
 import { Emblema } from '../emblemas'
 import { ABAS, ABAS_PADRAO, abasDe, ARCANOS, cartaDoNivel, MAX_ABAS, TEMAS, temaDe, XP, XP_PER_LEVEL } from '../data'
@@ -55,7 +56,7 @@ export function ProfileScreen() {
 
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/perfil" onBack={() => app.setView('dashboard')} onTitleTap={toqueDev} />
+      <ScreenHeader path="~/perfil" onBack={app.voltar} onTitleTap={toqueDev} />
       {app.settings.dev && <DevCard />}
 
       <PixelCard
@@ -186,7 +187,7 @@ export function ProfileScreen() {
         </div>
       </PixelCard>
 
-      <PixelCard title="tema" help="muda as cores do app todo. cada tema tem o nome da cor principal e o código dela (o # da cor, como num computador). cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). nos escuros o fundo é preto e a letra é clara, mas o papel das notas continua claro. vale na hora e vai junto pra nuvem, se ela estiver ligada. os ícones e os humores trocam de cor junto.">
+      <PixelCard recolhe title="tema" help="muda as cores do app todo. cada tema tem o nome da cor principal e o código dela (o # da cor, como num computador). cada tema é uma paleta que vai do bem claro ao bem escuro: o fundo, as janelinhas, a cor forte (o que está escolhido) e a de destaque (botões, o que já foi feito e as barras). nos escuros o fundo é preto e a letra é clara, mas o papel das notas continua claro. vale na hora e vai junto pra nuvem, se ela estiver ligada. os ícones e os humores trocam de cor junto.">
         {[
           { nome: 'claros', lista: TEMAS.filter((t) => !t.escuro) },
           { nome: 'escuros', lista: TEMAS.filter((t) => t.escuro) },
@@ -743,6 +744,7 @@ function EnfeitesCard() {
   const painel = (tipo: Espia['tipo']) => espia?.tipo === tipo && <EspiaPainel espia={espia} onClose={() => setEspia(null)} />
   return (
     <PixelCard
+      recolhe
       title="enfeites"
       help="o título aparece embaixo do seu nome na home, a moldura enfeita a sua foto e o efeito enfeita o card da home. cada missão completa dá um título (e as marcantes, moldura ou efeito). embaixo dos títulos aparece o que o seu título significa. os trancados aparecem apagadinhos: toque num deles pra espiar e ver qual missão libera."
     >
@@ -834,6 +836,27 @@ function EnfeitesCard() {
         })}
       </div>
       {painel('efeito')}
+      <SubTitle>moldura do card</SubTitle>
+      <div className="grid grid-cols-2 gap-x-2 gap-y-4 pt-3">
+        {[{ id: 'nenhuma', nome: 'sem moldura' }, ...MOLDURAS_CARD].map((x) => {
+          const on = (p.molduraCard ?? 'nenhuma') === x.id
+          return (
+            <button
+              key={x.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => app.setProfile((q) => ({ ...q, molduraCard: x.id === 'nenhuma' ? undefined : x.id }))}
+              className={`flex flex-col items-stretch gap-1.5 p-1.5 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'active:bg-claro'}`}
+            >
+              {/* prévia: um cardzinho com a moldura */}
+              <span className="relative mt-3 block h-16 bg-janela moldura" style={estiloMolduraCard(x.id)}>
+                <FaixaCard id={x.id} />
+              </span>
+              <span className="leading-tight">{x.nome}</span>
+            </button>
+          )
+        })}
+      </div>
     </PixelCard>
   )
 }
@@ -1009,6 +1032,7 @@ function MissoesCard() {
   const cats = CATEGORIAS.filter((c) => todas.some((m) => m.categoria === c.id && m.nivel !== 0))
   return (
     <PixelCard
+      recolhe
       title="missões"
       action={
         <b className="text-sm">
