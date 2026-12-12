@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { exportBackup, importBackup, processPhoto, readAutoBackup, runAutoBackup } from '../device'
+import { exportBackup, importBackup, PIXEL_VERSAO, processPhoto, readAutoBackup, runAutoBackup } from '../device'
 import { abrirSite, isNativeApp } from '../native'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
@@ -35,7 +35,7 @@ export function ProfileScreen() {
     setBusy(true)
     try {
       const { photo, pixel } = await processPhoto(file)
-      app.setProfile((x) => ({ ...x, photo, photoPixel: pixel }))
+      app.setProfile((x) => ({ ...x, photo, photoPixel: pixel, pixelVersao: PIXEL_VERSAO }))
       app.log('[ ok ] foto atualizada')
     } catch (e) {
       app.log(`[ !! ] ${e instanceof Error ? e.message : 'não deu pra usar essa foto'}`)

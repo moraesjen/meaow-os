@@ -4,6 +4,7 @@ import { calcFinance, currentEnd, encaixarInicio, migrateFinance, turnDue } from
 import { defaultDespensa, defaultPets, fixDespensa, fixPets } from './casa'
 import { defaultErva, fixErva } from './erva'
 import { fixListas, type Lista } from './listas'
+import { PIXEL_VERSAO, pixelarFoto } from './device'
 import type { ErvaData } from './erva'
 import { EFEITOS, estadoMissoes, MISSOES, MOLDURAS, MOLDURAS_TROCADAS, nomePremio, TITULO_INICIAL } from './missoes'
 import {
@@ -238,6 +239,17 @@ export function useAppStore() {
   const setPets = (v: PetsData | ((p: PetsData) => PetsData)) => setPetsRaw((r) => (typeof v === 'function' ? v(fixPets(r)) : v))
   /** ~/erva: estoque em gramas, becks e compras */
   const [ervaRaw, setErvaRaw] = usePersisted<ErvaData>('erva', defaultErva)
+  // foto 8-bit feita com a versão antiga (borrada): refaz a partir da foto guardada, uma vez
+  useEffect(() => {
+    if (!profile.photo || (profile.pixelVersao ?? 1) >= PIXEL_VERSAO) return
+    let vivo = true
+    pixelarFoto(profile.photo)
+      .then((px) => vivo && setProfile((x) => ({ ...x, photoPixel: px, pixelVersao: PIXEL_VERSAO })))
+      .catch(() => {})
+    return () => {
+      vivo = false
+    }
+  }, [profile.photo, profile.pixelVersao, setProfile])
   // ~/listas (estilo listography): consertadas na leitura (dado antigo ou de outro aparelho não quebra a tela)
   const [listasRaw, setListasRaw] = usePersisted<Lista[]>('listas', [])
   const listas = useMemo(() => fixListas(listasRaw), [listasRaw])

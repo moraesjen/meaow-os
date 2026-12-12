@@ -136,7 +136,9 @@ export interface Note {
 export interface Profile {
   name: string
   photo: string | null // data URL (quadrada, 320px)
-  photoPixel: string | null // versão 48px posterizada (efeito 8-bit)
+  photoPixel: string | null // versão 8-bit (44px, 16 cores, pontilhado: pixelarCanvas em src/device.ts)
+  /** qual versão do efeito 8-bit gerou o photoPixel (sem nada = a antiga, borrada: é refeita sozinha) */
+  pixelVersao?: number
   pixel: boolean // exibir a versão 8-bit
   /** título escolhido (ganho nas missões), aparece embaixo do nome */
   titulo?: string
