@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { View } from './types'
-import { pad } from './lib'
-import { XP_PER_LEVEL } from './data'
-import { CARD, Cursor } from './ui'
+import { abasDe, temaDe } from './data'
+import { CARD, Coracoes, Cursor } from './ui'
 import { AppContext, useApp, useAppStore } from './store'
+import { cloudSignedIn, initialSync, startCloud, useCloudStatus } from './cloud'
+import { exitApp, onBackButton, setStatusBarColor } from './native'
 import { Dashboard } from './screens/Dashboard'
 import { CronScreen } from './screens/Cron'
 import { ProfileScreen } from './screens/Profile'
@@ -13,13 +14,20 @@ import { DiaryScreen } from './screens/Diary'
 import { StatsScreen } from './screens/Stats'
 import { NoteEditor, NotesArchive } from './screens/Notes'
 import { FinanceScreen } from './screens/Finance'
+import { DespensaScreen } from './screens/Despensa'
+import { PetsScreen } from './screens/Pets'
+import { ErvaScreen } from './screens/Erva'
+
+/** o fundo do verde da ~/erva ([data-tema="erva"] no index.css) */
+const ERVA_FUNDO = '#CFE6C4'
 
 /* =====================================================================
-   jennyfer.os — gestão pessoal 8-bit (React + Tailwind, mobile-first)
+   meaow — gestão pessoal 8-bit (React + Tailwind, mobile-first)
    Arquitetura:
    - store.ts: estado global único (useAppStore) compartilhado por contexto
    - roteamento por `view` (sem react-router), telas em tela cheia
    - persistência local (localStorage) — pronto para PWA/Capacitor
+   - nuvem opcional (cloud.ts / Supabase): cópia sincronizada entre aparelhos
    ===================================================================== */
 
 const BOOT_LINES = ['montando cofre', 'carregando to-do', 'lendo hábitos', 'sincronizando diário']
@@ -43,95 +51,300 @@ function BootScreen({ onDone }: { onDone: () => void }) {
     <button
       type="button"
       onClick={() => done.current()}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-rosa p-6 font-mono text-black"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-fundo p-6 font-mono text-tinta"
       aria-label="pular inicialização"
     >
-      <div className={`${CARD} w-full max-w-xs p-4 text-left`}>
-        <p className="text-sm font-bold">
-          jennyfer.os <span className="text-[11px] text-gray-500">v2.0</span>
+      <div className={`${CARD} w-full max-w-xs text-left`}>
+        {/* janelinha de OS antigo ligando */}
+        <p className="flex items-center gap-2 border-b-2 border-linha bg-faixa px-3 py-2 font-pixel text-lg leading-none">
+          <Coracoes />
+          meaow os <span className="font-mono text-[11px] text-tinta-suave">v2.0</span>
         </p>
+        <div className="px-4 pb-4">
         <div className="mt-3 min-h-[88px] space-y-1 text-[11px]">
           {BOOT_LINES.slice(0, n).map((l) => (
             <p key={l}>
-              <span className="bg-verde px-1 font-bold">[ ok ]</span> {l}...
+              <span className="bg-destaque px-1 font-bold">[ ok ]</span> {l}...
             </p>
           ))}
         </div>
         <p className="mt-2 whitespace-pre text-[11px] font-bold">
           [{bar}] {pct}%
         </p>
-        <p className="mt-2 text-[11px] text-gray-500">
+        <p className="mt-2 text-[11px] text-tinta-suave">
           toque para pular <Cursor />
         </p>
+        </div>
       </div>
     </button>
   )
 }
 
-/** topo esquerdo: status // nível. à direita: barra de XP ou a última linha de log */
+/**
+ * topo: como está o dia (itens de hoje + hábitos do período) e a barrinha de progresso.
+ * forte = tudo de hoje feito, salmão = depois das 20h com mais da metade pendente.
+ * tocar abre o ~/ (o to-do de hoje). o XP e os níveis ficam escondidos por enquanto
+ */
 function StatusBar() {
   const app = useApp()
-  const chip = app.status === 'otimizado' ? 'bg-black px-1 text-verde-neon' : app.status === 'pendente' ? 'bg-salmao px-1' : ''
+  const { totalItems: total, doneItems: feitos } = app
+  const chip = app.status === 'otimizado' ? 'bg-forte px-1.5 text-white' : app.status === 'pendente' ? 'bg-salmao px-1.5' : ''
+  const texto = total === 0 ? 'nada pra hoje' : app.status === 'otimizado' ? 'tudo feito' : app.status === 'pendente' ? 'atrasado' : 'em andamento'
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] text-xs font-bold">
-      <span className="shrink-0 whitespace-nowrap">
-        status: <span className={chip}>{app.status}</span> // nv: {pad(app.level)}
-      </span>
-      {app.sysLog ? (
-        <span className="min-w-0 truncate bg-black px-1 text-verde-neon" role="status">
-          {app.sysLog}
-        </span>
-      ) : (
-        <span className="flex shrink-0 items-center gap-1" title={`${app.xp} xp total`}>
-          <span className="relative block h-3 w-16 border-2 border-black bg-white">
-            <span className="absolute inset-y-0 left-0 bg-verde-barra" style={{ width: `${(app.xpInLevel / XP_PER_LEVEL) * 100}%` }} />
+    <div className="flex shrink-0 items-center justify-between gap-3 px-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] text-xs font-bold">
+      <button
+        type="button"
+        onClick={() => app.setView('dashboard')}
+        aria-label={`hoje: ${texto}, ${feitos} de ${total} feitos. abre o to-do de hoje`}
+        className="flex min-h-[24px] min-w-0 items-center gap-1.5 text-left leading-none"
+      >
+        <span className="shrink-0">hoje:</span>
+        {/* a etiqueta tem altura fixa e o texto centrado nela: fica na mesma linha da barrinha da direita */}
+        <span className={`inline-flex h-5 min-w-0 items-center truncate ${chip}`}>{texto}</span>
+      </button>
+      {total > 0 && (
+        <span className="flex h-5 shrink-0 items-center gap-2 leading-none" aria-hidden>
+          <span className="relative block h-3 w-16 moldura bg-campo">
+            <span className="absolute inset-y-0 left-0 bg-barra" style={{ width: `${(feitos / total) * 100}%` }} />
           </span>
-          {app.xpInLevel}xp
+          <span className="tabular-nums">
+            {feitos}/{total}
+          </span>
         </span>
       )}
     </div>
   )
 }
 
-const TABS: { v: View; label: string; match: View[] }[] = [
-  { v: 'dashboard', label: '~/', match: ['dashboard', 'perfil', 'habitos'] },
-  { v: 'cron', label: './cron', match: ['cron'] },
-  { v: 'diario', label: './diario', match: ['diario'] },
-  { v: 'notas', label: './notas', match: ['notas', 'nota_editor'] },
-  { v: 'stats', label: './stats', match: ['stats'] },
-  { v: 'financas', label: './financas', match: ['financas'] },
-]
-
-/** bottom tab bar: só texto estilo caminho de diretório, sem emojis */
-function TabBar() {
+/**
+ * aviso logo acima da barra de abas (nada de pop-up): o que acabou de acontecer + [ desfazer ] quando dá.
+ * tocar no texto fecha
+ */
+function ToastBar({ low }: { low: boolean }) {
   const app = useApp()
+  const t = app.toast
+  if (!t) return null
+  const m = /^\[ (ok|!!) \]\s*/.exec(t.msg)
+  const text = m ? t.msg.slice(m[0].length) : t.msg
+  return (
+    <div
+      className="pointer-events-none fixed left-1/2 z-[60] w-full max-w-md -translate-x-1/2 px-3"
+      style={{ bottom: low ? 'calc(0.75rem + env(safe-area-inset-bottom))' : 'calc(4.75rem + env(safe-area-inset-bottom))' }}
+    >
+      <div key={t.id} role="status" aria-live="polite" className={`${CARD} toast-in pointer-events-auto flex items-stretch text-xs font-bold`}>
+        <button type="button" onClick={app.dismissToast} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left" aria-label={`${text} (tocar fecha)`}>
+          {m && <span className={`shrink-0 px-1 ${m[1] === 'ok' ? 'bg-destaque' : 'bg-salmao'}`}>[ {m[1]} ]</span>}
+          <span className="min-w-0">{text}</span>
+        </button>
+        {t.undo && (
+          <button type="button" onClick={app.undoToast} className="shrink-0 border-l-2 border-linha bg-destaque px-3 active:bg-barra">
+            [ desfazer ]
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** campos que abrem o teclado (checkbox, data e botão não contam) */
+const TEXT_INPUTS = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number'])
+const opensKeyboard = (el: Element | null) =>
+  el instanceof HTMLElement && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el instanceof HTMLInputElement && TEXT_INPUTS.has(el.type)))
+
+/**
+ * teclado do celular aberto: um campo de texto em foco E a área visível encolheu.
+ * (no computador a altura não muda, então a barra nunca some; fechar o teclado pelo "voltar" também devolve a barra)
+ */
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const vv = window.visualViewport
+    const height = () => vv?.height ?? window.innerHeight
+    let full = height()
+    const update = () => {
+      const h = height()
+      if (h > full) full = h
+      setOpen(opensKeyboard(document.activeElement) && h < full - 120)
+    }
+    const later = () => setTimeout(update, 50)
+    const onRotate = () =>
+      setTimeout(() => {
+        full = height()
+        update()
+      }, 400)
+    vv?.addEventListener('resize', update)
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', onRotate)
+    document.addEventListener('focusin', later)
+    document.addEventListener('focusout', later)
+    return () => {
+      vv?.removeEventListener('resize', update)
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', onRotate)
+      document.removeEventListener('focusin', later)
+      document.removeEventListener('focusout', later)
+    }
+  }, [])
+  return open
+}
+
+/**
+ * altura do app = a área visível de verdade (encolhe quando o teclado abre).
+ * com 100dvh o app ficava mais alto que o espaço acima do teclado: o celular empurrava a página inteira pra cima
+ * pra mostrar o cursor e o topo ficava preso escondido (a página não rola, só o <main>). agora quem rola é o <main>.
+ */
+function useAppHeight() {
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const root = document.documentElement
+    let raf = 0
+    const update = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        root.style.setProperty('--app-h', `${Math.round(vv.height)}px`)
+        // quando o Android não encolhe a janela (tela de ponta a ponta), o navegador desliza a "janela visível" pra baixo
+        // pra mostrar o cursor; o app acompanha esse deslize, então ele fica sempre inteiro em cima do teclado
+        root.style.setProperty('--app-top', `${Math.max(0, Math.round(vv.offsetTop))}px`)
+        // se o navegador já tinha empurrado a página, desfaz (o cursor continua visível: o <main> rola até ele)
+        if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) window.scrollTo(0, 0)
+        const el = document.activeElement
+        if (el instanceof HTMLElement && opensKeyboard(el)) {
+          if (el.isContentEditable) {
+            // texto longo (notas): leva só a linha do cursor pra cima do teclado, sem pular pro fim da nota
+            const sel = window.getSelection()
+            const r = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null
+            if (r && r.height && r.bottom - vv.offsetTop > vv.height - 16) document.querySelector('main')?.scrollBy({ top: r.bottom - vv.offsetTop - vv.height + 48 })
+          } else if (el.getBoundingClientRect().bottom - vv.offsetTop > vv.height - 16) {
+            el.scrollIntoView({ block: 'nearest' })
+          }
+        }
+      })
+    }
+    update()
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+    return () => {
+      cancelAnimationFrame(raf)
+      vv.removeEventListener('resize', update)
+      vv.removeEventListener('scroll', update)
+      root.style.removeProperty('--app-h')
+      root.style.removeProperty('--app-top')
+    }
+  }, [])
+}
+
+/**
+ * barra de abas embaixo, como a barra de tarefas de um OS antigo: o ~/ na ponta, feito o botão iniciar (a tela inicial,
+ * onde o meu computador tem todas as telas), e até 4 atalhos escolhidos em ~/perfil, só com o caminho.
+ * o ~/ tem largura fixa e os atalhos dividem o resto em partes iguais. o ~/ fica aceso nas telas que não têm atalho.
+ * some enquanto o teclado está aberto
+ */
+function TabBar({ hidden }: { hidden: boolean }) {
+  const app = useApp()
+  if (hidden) return null
+  const abas = abasDe(app.settings.abas, app.telaLigada)
+  const acesa = abas.find((a) => a.match.includes(app.view))
+  const itens = [{ v: 'dashboard' as View, label: '~/', on: !acesa }, ...abas.map((a) => ({ v: a.v, label: a.label, on: a === acesa }))]
   return (
     <nav
-      className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-[3px] border-black bg-white pb-[env(safe-area-inset-bottom)]"
-      style={{ boxShadow: '0 -4px 0 0 #000' }}
+      className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-2 border-linha bg-janela pb-[env(safe-area-inset-bottom)]"
+      style={{ boxShadow: '0 -3px 0 0 var(--color-sombra)' }}
     >
-      <div className="flex items-stretch justify-between gap-0.5 px-1 py-1">
-        {TABS.map((t) => {
-          const on = t.match.includes(app.view)
-          return (
-            <button
-              key={t.v}
-              type="button"
-              onClick={() => app.setView(t.v)}
-              aria-current={on ? 'page' : undefined}
-              className={`min-h-[48px] flex-auto whitespace-nowrap px-1 text-[11px] font-bold ${on ? 'bg-black text-verde-neon' : 'active:bg-verde'}`}
-            >
-              {on ? `[${t.label}]` : t.label}
-            </button>
-          )
-        })}
+      <div className="grid gap-1 px-1 py-1" style={{ gridTemplateColumns: abas.length ? `3rem repeat(${abas.length}, minmax(0, 1fr))` : '3rem' }}>
+        {itens.map((t) => (
+          <button
+            key={t.v}
+            type="button"
+            onClick={() => app.setView(t.v)}
+            aria-current={t.on ? 'page' : undefined}
+            className={`flex min-h-[48px] min-w-0 items-center justify-center whitespace-nowrap text-[11px] font-bold tracking-[-0.02em] ${t.on ? 'cantos bg-forte text-white' : 'active:bg-destaque'}`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
     </nav>
   )
 }
 
+/** avisos da nuvem na linha de log da barra de status (sem pop-ups) */
+function useCloudLog(log: (msg: string) => void) {
+  const st = useCloudStatus()
+  const logRef = useRef(log)
+  logRef.current = log
+  // começa em 'ok': um erro que já aconteceu ao abrir (antes da tela montar) também aparece
+  const prev = useRef<string>('ok')
+  useEffect(() => {
+    if (st.state === prev.current) return
+    if ((st.state === 'error' || st.state === 'out') && st.message) logRef.current(`[ !! ] nuvem: ${st.message}`)
+    else if (st.state === 'choose') logRef.current('[ !! ] nuvem: escolha os dados em ~/perfil')
+    prev.current = st.state
+  }, [st.state, st.message])
+  // chegou alteração feita noutro aparelho
+  useEffect(() => {
+    const onRemote = () => logRef.current('[ ok ] nuvem: dados atualizados')
+    window.addEventListener('jos-remote-apply', onRemote)
+    return () => window.removeEventListener('jos-remote-apply', onRemote)
+  }, [])
+}
+
+/** abrindo com a nuvem ligada: tela rosa enquanto baixa (máx. 3s); o texto só aparece se demorar */
+function CloudLoading() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 350)
+    return () => clearTimeout(t)
+  }, [])
+  return (
+    <div className="flex h-[100dvh] w-full items-center justify-center bg-fundo p-6 font-mono text-tinta">
+      {slow && (
+        <div className={`${CARD} w-full max-w-xs p-4`} role="status">
+          <p className="text-sm font-bold">meaow</p>
+          <p className="mt-3 text-[11px]">
+            <span className="bg-destaque px-1 font-bold">[ .. ]</span> buscando seus dados na nuvem <Cursor />
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Shell() {
   const app = useApp()
+  useCloudLog(app.log)
+  const keyboard = useKeyboardOpen()
+  useAppHeight()
+  // APK: o "voltar" do Android volta uma tela (nota -> lista de notas, resto -> ~/); no ~/ fecha o app
+  const viewRef = useRef(app.view)
+  viewRef.current = app.view
+  const { setView } = app
+  useEffect(
+    () =>
+      onBackButton(() => {
+        const v = viewRef.current
+        if (v === 'nota_editor') setView('notas')
+        else if (v !== 'dashboard') setView('dashboard')
+        else exitApp()
+      }),
+    [setView],
+  )
+  // tema de cor: troca as variáveis do css (index.css) e a cor da barra do navegador / do Android
+  const tema = app.settings.tema
+  // ~/erva tem o verde dela de propósito, seja qual for o tema (o tema volta ao sair)
+  const naErva = app.view === 'erva'
+  useEffect(() => {
+    const t = temaDe(tema)
+    const id = naErva ? 'erva' : t.id
+    const fundo = naErva ? ERVA_FUNDO : t.fundo
+    document.documentElement.dataset.tema = id
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', fundo)
+    setStatusBarColor(fundo, naErva ? false : t.escuro)
+  }, [tema, naErva])
+  const fonte = app.settings.fonte ?? 'terminal'
+  useEffect(() => {
+    document.documentElement.dataset.fonte = fonte
+  }, [fonte])
   const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {
     mainRef.current?.scrollTo({ top: 0 })
@@ -165,14 +378,24 @@ function Shell() {
     case 'financas':
       screen = <FinanceScreen />
       break
+    case 'despensa':
+      screen = <DespensaScreen />
+      break
+    case 'pets':
+      screen = <PetsScreen />
+      break
+    case 'erva':
+      screen = <ErvaScreen />
+      break
     default:
       screen = <Dashboard />
   }
 
   return (
-    <div className="flex h-[100dvh] w-full justify-center overflow-hidden bg-rosa font-mono text-black">
+    <div className="fixed inset-x-0 top-[var(--app-top,0px)] flex h-[var(--app-h,100dvh)] w-full justify-center overflow-hidden mesa font-mono text-tinta">
       <div className="relative flex h-full w-full max-w-md flex-col">
         <StatusBar />
+        {app.settings.crt && <div aria-hidden className="tela-tubo pointer-events-none absolute inset-0 z-[100]" />}
         <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2">
           {/* key = view: cada troca de tela reinicia a animação de entrada.
               min-h-full (e não h-full): com altura fixa o conteúdo "vaza" e o espaço reservado p/ a barra de abas some */}
@@ -180,18 +403,36 @@ function Shell() {
             {screen}
           </div>
         </main>
-        <TabBar />
+        <ToastBar low={keyboard} />
+        <TabBar hidden={keyboard} />
       </div>
       {app.showBoot && <BootScreen onDone={app.finishBoot} />}
     </div>
   )
 }
 
-export default function App() {
+function StoreRoot() {
   const store = useAppStore()
   return (
     <AppContext.Provider value={store}>
       <Shell />
     </AppContext.Provider>
   )
+}
+
+export default function App() {
+  // com a nuvem ligada, baixa o que mudou noutro aparelho ANTES de montar a store
+  // (espera no máx. 3s; sem internet abre direto com os dados do aparelho)
+  const [ready, setReady] = useState(() => !cloudSignedIn())
+  useEffect(() => {
+    startCloud()
+    let alive = true
+    initialSync().finally(() => {
+      if (alive) setReady(true)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+  return ready ? <StoreRoot /> : <CloudLoading />
 }

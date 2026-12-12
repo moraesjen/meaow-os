@@ -1,263 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DiaryEntry } from '../types'
-import { norm, pad } from '../lib'
-import { MOODS } from '../data'
+import { norm } from '../lib'
+import { HUMOR_SECRETO, MOODS, TODOS_HUMORES } from '../data'
 import { Badge, BlockBtn, CARD, ConfirmDelete, Emoticon, Field, Labeled, PixelCard, ScreenHeader, TxtBtn } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
-   ~/diario — logs com horário, humor opcional, tags e last.fm
+   ~/diario — logs com horário, humor opcional e tags
    ============================================================ */
-
-// last.fm: dá pra configurar dentro do app ou no .env (VITE_LASTFM_USER / VITE_LASTFM_API_KEY)
-const ENV_USER = (import.meta.env.VITE_LASTFM_USER as string | undefined) ?? ''
-const ENV_KEY = (import.meta.env.VITE_LASTFM_API_KEY as string | undefined) ?? ''
-
-const LF_ERRORS: Record<number, string> = {
-  6: 'usuário não encontrado: confira o nome do perfil',
-  10: 'api key inválida: copie a "API key" (não o "shared secret")',
-  26: 'essa api key foi suspensa pelo last.fm',
-  29: 'muitas consultas seguidas: tente de novo em 1 minuto',
-}
-
-/** chama a API pública do last.fm (ela aceita requisições direto do app) */
-async function lastfm(params: Record<string, string>, key: string) {
-  const qs = new URLSearchParams({ ...params, api_key: key, format: 'json' })
-  let res: Response
-  try {
-    res = await fetch(`https://ws.audioscrobbler.com/2.0/?${qs.toString()}`)
-  } catch {
-    throw new Error('sem conexão com o last.fm')
-  }
-  const json = await res.json().catch(() => null)
-  if (!json) throw new Error('resposta estranha do last.fm')
-  if (json.error) throw new Error(LF_ERRORS[json.error as number] ?? json.message ?? 'erro no last.fm')
-  return json
-}
-
-interface LfTrack {
-  name: string
-  artist: string
-  image: string | null
-  playing: boolean
-  uts: number | null
-}
-
-const LF_NO_IMAGE = '2a96cbd8b46e442fc41c2b86b821562f' // estrela cinza padrão do last.fm
-
-function parseTracks(json: any): LfTrack[] {
-  const raw = json?.recenttracks?.track
-  const arr: any[] = Array.isArray(raw) ? raw : raw ? [raw] : []
-  return arr.map((t) => {
-    const imgs: any[] = Array.isArray(t.image) ? t.image : []
-    const img: string = (imgs.find((i) => i.size === 'large') ?? imgs.find((i) => i.size === 'medium'))?.['#text'] ?? ''
-    return {
-      name: t.name ?? '',
-      artist: t.artist?.['#text'] ?? t.artist?.name ?? '',
-      image: img && !img.includes(LF_NO_IMAGE) ? img : null,
-      playing: t['@attr']?.nowplaying === 'true',
-      uts: t.date?.uts ? Number(t.date.uts) : null,
-    }
-  })
-}
-
-const hhmm = (uts: number) => {
-  const d = new Date(uts * 1000)
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-function ago(uts: number | null) {
-  if (!uts) return ''
-  const min = Math.round((Date.now() / 1000 - uts) / 60)
-  if (min < 1) return 'agora há pouco'
-  if (min < 60) return `há ${min} min`
-  return `às ${hhmm(uts)}`
-}
-
-/** barrinhas de equalizador 8-bit */
-const Eq = () => (
-  <span className="eq inline-flex h-3 items-end gap-[2px]" aria-hidden>
-    {[0, 1, 2].map((i) => (
-      <span key={i} className="block w-[3px] bg-black" />
-    ))}
-  </span>
-)
-
-/** disquinho pixel quando a faixa não tem capa */
-const Vinyl = () => (
-  <svg viewBox="0 0 12 12" className="h-16 w-16 shrink-0 border-2 border-black bg-rosa-claro" shapeRendering="crispEdges" aria-hidden>
-    <path d="M4 1h4v1h2v2h1v4h-1v2H8v1H4v-1H2V8H1V4h1V2h2z" fill="#111" />
-    <path d="M5 5h2v2H5z" fill="#FFB0B0" />
-    <path d="M3 3h1v1H3z" fill="#555" />
-  </svg>
-)
-
-function LastFmConnect({ onDone, canCancel }: { onDone: () => void; canCancel: boolean }) {
-  const app = useApp()
-  const [u, setU] = useState(app.settings.lastfmUser)
-  const [k, setK] = useState(app.settings.lastfmKey)
-  const [testing, setTesting] = useState(false)
-  const [err, setErr] = useState<string | null>(null)
-
-  const connect = async () => {
-    if (!u.trim() || !k.trim()) return setErr('preencha o usuário e a api key')
-    setTesting(true)
-    setErr(null)
-    try {
-      const json = await lastfm({ method: 'user.getinfo', user: u.trim() }, k.trim())
-      app.setSettings((s) => ({ ...s, lastfmUser: u.trim(), lastfmKey: k.trim() }))
-      app.log(`[ ok ] last.fm conectado: ${json.user?.name ?? u.trim()}`)
-      onDone()
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'não conectou')
-    } finally {
-      setTesting(false)
-    }
-  }
-
-  return (
-    <PixelCard title="conectar last.fm" action={canCancel ? <TxtBtn onClick={onDone}>fechar</TxtBtn> : undefined}>
-      <ol className="mb-4 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed">
-        <li>
-          entre no last.fm e abra{' '}
-          <a href="https://www.last.fm/api/account/create" target="_blank" rel="noreferrer" className="font-bold underline">
-            last.fm/api/account/create
-          </a>{' '}
-          (o nome da aplicação pode ser qualquer um)
-        </li>
-        <li>
-          copie a <b>API key</b>. o &quot;shared secret&quot; não precisa.
-        </li>
-        <li>cole aqui com o seu usuário e toque em conectar.</li>
-      </ol>
-      <div className="space-y-3">
-        <Labeled label="seu usuário do last.fm">
-          <Field value={u} onChange={(e) => setU(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="ex: jennyfer" />
-        </Labeled>
-        <Labeled label="api key" hint="fica salva só neste aparelho">
-          <Field value={k} onChange={(e) => setK(e.target.value)} type="password" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
-        </Labeled>
-        {err && <p className="border-2 border-black bg-salmao p-2 text-xs font-bold">{err}</p>}
-        <BlockBtn tone="neon" className="w-full" disabled={testing} onClick={connect}>
-          {testing ? '[ testando conexão... ]' : '[ conectar ]'}
-        </BlockBtn>
-        {app.settings.lastfmKey && (
-          <TxtBtn
-            danger
-            onClick={() => {
-              app.setSettings((s) => ({ ...s, lastfmUser: '', lastfmKey: '' }))
-              app.log('[ ok ] last.fm desconectado')
-              onDone()
-            }}
-          >
-            desconectar
-          </TxtBtn>
-        )}
-      </div>
-    </PixelCard>
-  )
-}
-
-function LastFmCard() {
-  const app = useApp()
-  const user = app.settings.lastfmUser || ENV_USER
-  const key = app.settings.lastfmKey || ENV_KEY
-  const configured = Boolean(user && key)
-  const [editing, setEditing] = useState(false)
-  const [data, setData] = useState<{ tracks: LfTrack[]; total: number } | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!configured || editing) return
-    let alive = true
-    const load = async () => {
-      if (document.hidden) return // não gasta bateria com o app em segundo plano
-      try {
-        const midnight = new Date()
-        midnight.setHours(0, 0, 0, 0)
-        const json = await lastfm({ method: 'user.getrecenttracks', user, limit: '6', from: String(Math.floor(midnight.getTime() / 1000)) }, key)
-        if (!alive) return
-        setData({ tracks: parseTracks(json), total: Number(json.recenttracks?.['@attr']?.total ?? 0) })
-        setErr(null)
-      } catch (e) {
-        if (alive) setErr(e instanceof Error ? e.message : 'erro no last.fm')
-      }
-    }
-    load()
-    const t = setInterval(load, 30_000)
-    const onVisible = () => {
-      if (!document.hidden) load()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => {
-      alive = false
-      clearInterval(t)
-      document.removeEventListener('visibilitychange', onVisible)
-    }
-  }, [configured, editing, user, key])
-
-  if (!configured || editing) return <LastFmConnect onDone={() => setEditing(false)} canCancel={configured} />
-
-  const playing = data?.tracks.find((t) => t.playing) ?? null
-  const shown = playing ?? data?.tracks[0] ?? null
-  const recent = (data?.tracks ?? []).filter((t) => !t.playing && t !== shown).slice(0, 4)
-
-  return (
-    <PixelCard
-      title="last.fm"
-      action={
-        <TxtBtn onClick={() => setEditing(true)} title="trocar conta ou desconectar">
-          config
-        </TxtBtn>
-      }
-    >
-      {err ? (
-        <div className="space-y-2">
-          <p className="border-2 border-black bg-salmao p-2 text-xs font-bold">{err}</p>
-          <TxtBtn onClick={() => setEditing(true)}>revisar conexão</TxtBtn>
-        </div>
-      ) : !data ? (
-        <p className="text-sm text-gray-500">carregando músicas...</p>
-      ) : (
-        <>
-          <div className="flex items-center gap-3">
-            {shown?.image ? <img src={shown.image} alt="capa" className="h-16 w-16 shrink-0 border-2 border-black object-cover" /> : <Vinyl />}
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-2 text-[11px] font-bold">
-                {playing ? (
-                  <>
-                    <Eq /> tocando agora
-                  </>
-                ) : shown ? (
-                  `última: ${ago(shown.uts)}`
-                ) : (
-                  'nada tocado hoje ainda'
-                )}
-              </p>
-              <p className="truncate text-sm font-bold">{shown?.name ?? '--'}</p>
-              <p className="truncate text-xs text-gray-600">{shown?.artist}</p>
-            </div>
-            <div className="shrink-0 border-2 border-black px-2 py-1 text-center">
-              <p className="font-pixel text-2xl leading-none">{data.total}</p>
-              <p className="text-[11px] font-bold">hoje</p>
-            </div>
-          </div>
-          {recent.length > 0 && (
-            <ul className="mt-3 space-y-1 border-t-2 border-dashed border-black pt-2 text-xs">
-              {recent.map((t, i) => (
-                <li key={`${t.uts}-${i}`} className="flex gap-2">
-                  <span className="shrink-0 text-gray-500">{t.uts ? hhmm(t.uts) : '--:--'}</span>
-                  <span className="min-w-0 truncate">
-                    <b>{t.name}</b> · {t.artist}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </PixelCard>
-  )
-}
 
 function AutoTextarea({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -274,7 +24,7 @@ function AutoTextarea({ value, onChange, placeholder }: { value: string; onChang
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="w-full resize-none overflow-hidden border-2 border-black p-3 text-[15px] leading-relaxed outline-none placeholder:text-gray-400 focus:bg-[#f6fff3]"
+      className="w-full resize-none overflow-hidden moldura p-3 text-[15px] leading-relaxed outline-none placeholder:text-tinta-clara focus:bg-claro"
     />
   )
 }
@@ -323,7 +73,7 @@ function TagInput({ tags, onChange }: { tags: string[]; onChange: (t: string[]) 
 const Rings = () => (
   <div className="absolute bottom-3 left-1.5 top-3 flex flex-col justify-around" aria-hidden>
     {[0, 1, 2].map((i) => (
-      <span key={i} className="block h-3 w-3 border-2 border-black bg-rosa" />
+      <span key={i} className="block h-3 w-3 moldura bg-fundo" />
     ))}
   </div>
 )
@@ -339,7 +89,9 @@ export function DiaryScreen() {
     return [...map.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([d, list]) => [d, list.sort((a, b) => b.time.localeCompare(a.time))] as const)
   }, [app.diary, app.activeLogId])
 
-  const todayCounts = MOODS.map((m) => ({ id: m.id, n: app.todayMoods.filter((x) => x === m.id).length })).filter((x) => x.n > 0)
+  /** humor secreto (chapadão): aparece no dia em que teve beck em ~/erva */
+  const secreto = app.ervaLigada && app.erva.becks.some((b) => b.date === app.today)
+  const todayCounts = TODOS_HUMORES.map((m) => ({ id: m.id, n: app.todayMoods.filter((x) => x === m.id).length })).filter((x) => x.n > 0)
 
   const editEntry = (id: string) => {
     app.closeLog()
@@ -349,39 +101,54 @@ export function DiaryScreen() {
 
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/diario" right={<TxtBtn onClick={() => app.setView('stats')}>progresso</TxtBtn>} />
+      <ScreenHeader path="~/diario" onBack={() => app.setView('dashboard')} right={<TxtBtn onClick={() => app.setView('stats')}>progresso</TxtBtn>} />
 
       {active ? (
         <PixelCard
-          title={`${active.date.split('-').reverse().join('/')} · ${active.time.slice(0, 5)}`}
+          title={`${active.date.split('-').reverse().slice(0, 2).join('/')} · ${active.time.slice(0, 5)}`}
           action={
             <TxtBtn active onClick={app.closeLog}>
               pronto
             </TxtBtn>
           }
           bodyClass="p-4 space-y-4"
+          help="salva sozinho enquanto você escreve. o humor é opcional: toque de novo no mesmo pra tirar. tags que se repetem 3x ou mais no mês viram sugestão de hábito. esqueceu de escrever na hora? mude o dia e a hora lá embaixo."
         >
           <div>
-            <p className="mb-1 text-xs font-bold">humor (opcional · toque de novo pra tirar)</p>
+            <p className="mb-1 text-xs font-bold">humor (opcional)</p>
             <div className="flex justify-around">
-              {MOODS.map((m) => (
-                <span key={m.id} className={`border-2 ${active.mood === m.id ? 'border-black bg-verde' : 'border-transparent'}`}>
+              {(secreto || active.mood === 'chapado' ? [...MOODS, HUMOR_SECRETO] : MOODS).map((m) => (
+                <span key={m.id} className={`border-2 ${active.mood === m.id ? 'border-linha bg-destaque' : 'border-transparent'}`}>
                   <Emoticon id={m.id} label={m.label} onClick={() => patch(active.id, { mood: active.mood === m.id ? null : m.id })} />
                 </span>
               ))}
             </div>
           </div>
           <AutoTextarea value={active.text} onChange={(v) => patch(active.id, { text: v })} placeholder=">_ o que aconteceu hoje?" />
-          <Labeled label="o que você fez hoje? (tags)" hint="ex: cozinhar, desenhar. tags que se repetem viram sugestão de hábito.">
+          <Labeled label="o que você fez hoje? (tags)">
             <TagInput tags={active.tags} onChange={(tags) => patch(active.id, { tags })} />
           </Labeled>
-          <p className="text-[11px] text-gray-500">// salva sozinho enquanto você escreve</p>
+          <div className="flex items-end gap-3 border-t-2 border-dashed border-linha pt-3">
+            <Labeled label="dia" className="min-w-0 flex-1">
+              <Field type="date" value={active.date} max={app.today} onChange={(e) => e.target.value && patch(active.id, { date: e.target.value })} />
+            </Labeled>
+            <Labeled label="hora" className="w-[112px] shrink-0">
+              <Field
+                type="time"
+                value={active.time.slice(0, 5)}
+                onChange={(e) => e.target.value && patch(active.id, { time: `${e.target.value}:${active.time.slice(6, 8) || '00'}` })}
+              />
+            </Labeled>
+          </div>
+          <div className="flex justify-end">
+            <ConfirmDelete label="apagar entrada" onConfirm={() => app.removeDiary(active.id)} />
+          </div>
         </PixelCard>
       ) : (
         <PixelCard title="nova entrada">
           <div className="mb-2 flex min-h-5 flex-wrap items-center gap-1.5 text-xs">
             <span className="font-bold">humor de hoje:</span>
-            {todayCounts.length === 0 && <span className="text-gray-400">nenhum ainda</span>}
+            {todayCounts.length === 0 && <span className="text-tinta-clara">nenhum ainda</span>}
             {todayCounts.map((c) => (
               <span key={c.id} className="flex items-center gap-0.5">
                 <Emoticon id={c.id} size="sm" />x{c.n}
@@ -389,7 +156,7 @@ export function DiaryScreen() {
             ))}
           </div>
           <div className="flex justify-around">
-            {MOODS.map((m) => (
+            {(secreto ? [...MOODS, HUMOR_SECRETO] : MOODS).map((m) => (
               <Emoticon key={m.id} id={m.id} label={m.label} onClick={() => app.startLog(m.id)} />
             ))}
           </div>
@@ -399,12 +166,10 @@ export function DiaryScreen() {
         </PixelCard>
       )}
 
-      <LastFmCard />
-
       {grouped.length === 0 && !active && <p className="text-center text-sm">// nenhum log ainda</p>}
       {grouped.map(([date, list]) => (
         <section key={date} className="space-y-3">
-          <p className="inline-block bg-black px-2 py-0.5 text-xs font-bold text-verde-neon">
+          <p className="inline-block bg-forte px-2 py-0.5 text-xs font-bold text-white">
             {date === app.today ? 'hoje' : date.split('-').reverse().join('/')}
           </p>
           {list.map((e) => (
@@ -412,8 +177,8 @@ export function DiaryScreen() {
               <Rings />
               <div className="flex items-start gap-2 p-4">
                 <button type="button" className="min-w-0 flex-1 text-left" onClick={() => editEntry(e.id)}>
-                  <p className="text-[11px] font-bold text-gray-500">{e.time.slice(0, 5)}</p>
-                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{e.text || <span className="text-gray-400">(sem texto)</span>}</p>
+                  <p className="text-[11px] font-bold text-tinta-suave">{e.time.slice(0, 5)}</p>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{e.text || <span className="text-tinta-clara">(sem texto)</span>}</p>
                   {e.tags.length > 0 && (
                     <span className="mt-2 flex flex-wrap gap-1">
                       {e.tags.map((t) => (
@@ -423,7 +188,7 @@ export function DiaryScreen() {
                   )}
                 </button>
                 {e.mood && <Emoticon id={e.mood} />}
-                <ConfirmDelete label="x" onConfirm={() => app.setDiary((p) => p.filter((x) => x.id !== e.id))} />
+                <ConfirmDelete label="x" onConfirm={() => app.removeDiary(e.id)} />
               </div>
             </article>
           ))}

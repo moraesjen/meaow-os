@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Note, NoteTheme, Sticker } from '../types'
 import { uid } from '../lib'
-import { NOTE_THEMES, STICKER_PACK } from '../data'
+import { NOTE_THEMES, STICKER_SHEETS } from '../data'
 import { processSticker } from '../device'
-import { BlockBtn, CARD, ConfirmDelete, ScreenHeader, Segmented, TxtBtn } from '../ui'
+import { BlockBtn, CARD, ConfirmDelete, ScreenHeader, Segmented, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
@@ -13,10 +13,77 @@ import { useApp } from '../store'
 
 interface ThemeLook {
   patterned: boolean // estampa no fundo inteiro + texto num contêiner translúcido por cima
-  frame?: { className: string; style: CSSProperties }
+  /** moldura em volta do papel (estampa, janela de programa, cortiça...) */
+  frame?: { className: string; style?: CSSProperties }
+  /** em cima do papel, dentro da moldura (barra de título, bichinho espiando) */
+  header?: ReactNode
+  /** enfeites soltos por cima da moldura (não atrapalham o toque) */
+  deco?: ReactNode
   paper: { className: string; style?: CSSProperties }
   editor?: CSSProperties
+  /** ajuste do texto na miniatura da lista (pra não ficar embaixo dos enfeites) */
+  cartao?: CSSProperties
   swatch: CSSProperties
+  /** faixa no topo da miniatura da lista (se não tiver, usa o swatch) */
+  banner?: CSSProperties
+}
+
+/* ---- papéis em forma de janela e de cartão (das referências): tudo em css, então crescem junto com o texto ---- */
+
+/** linhas de caderno a cada `passo` px */
+const pautado = (cor: string, passo: number) => `repeating-linear-gradient(to bottom, transparent 0 ${passo - 1}px, ${cor} ${passo - 1}px ${passo}px)`
+/** quadriculado: linhas nas duas direções */
+const quadros = (cor: string, passo: number) =>
+  `repeating-linear-gradient(to right, transparent 0 ${passo - 1}px, ${cor} ${passo - 1}px ${passo}px), ${pautado(cor, passo)}`
+/** borda de ondinhas: bolinhas nas 4 beiradas + o miolo cheio */
+const ondinhas = (cor: string, r: number) => {
+  const bola = `radial-gradient(circle, ${cor} ${r - 0.5}px, transparent ${r}px)`
+  const t = `${r * 2}px ${r * 2}px`
+  return {
+    backgroundImage: [bola, bola, bola, bola, `linear-gradient(${cor}, ${cor})`].join(', '),
+    backgroundSize: [t, t, t, t, `calc(100% - ${r * 2}px) calc(100% - ${r * 2}px)`].join(', '),
+    backgroundPosition: 'left top, left bottom, left top, right top, center',
+    backgroundRepeat: 'repeat-x, repeat-x, repeat-y, repeat-y, no-repeat',
+  } satisfies CSSProperties
+}
+/** papel rasgado: zigue-zague em cima e embaixo (máscara) */
+const RASGADO: CSSProperties = {
+  WebkitMaskImage:
+    'linear-gradient(#000 0 0), conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg), conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)',
+  WebkitMaskSize: '100% calc(100% - 14px), 10px 7px, 10px 7px',
+  WebkitMaskPosition: '0 7px, 0 0, 0 100%',
+  WebkitMaskRepeat: 'no-repeat, repeat-x, repeat-x',
+}
+
+/** os três quadradinhos do canto da janela */
+function BotoesJanela({ cores, borda }: { cores: [string, string, string]; borda: string }) {
+  return (
+    <span className="flex shrink-0 gap-1" aria-hidden>
+      {(['–', '□', '✕'] as const).map((g, i) => (
+        <span key={g} className="flex h-4 w-[18px] items-center justify-center rounded-[3px] border text-[10px] leading-none font-bold" style={{ background: cores[i], borderColor: borda, color: i === 2 ? '#fff' : borda }}>
+          {g}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** bichinho espiando por cima de um cartão (a imagem tem o bicho e as patinhas; o cartão é css).
+    as medidas vêm da imagem original: largura da imagem / largura do cartão, onde o cartão começa e onde a borda de cima fica */
+function espiando(img: string, imgW: number, largura: string, imgH: number, caixaY: number): ReactNode {
+  // o bichinho fica centralizado num tamanho perto do original (sem esticar = sem borrar), com as patinhas por cima da borda
+  return (
+    <div className="pointer-events-none relative z-10 mx-auto select-none" style={{ width: largura }}>
+      <img
+        src={img}
+        alt=""
+        aria-hidden
+        draggable={false}
+        className="block w-full"
+        style={{ marginBottom: `${(-(imgH - caixaY) / imgW) * 100}%` }}
+      />
+    </div>
+  )
 }
 
 export function themeLook(t: NoteTheme): ThemeLook {
@@ -24,7 +91,7 @@ export function themeLook(t: NoteTheme): ThemeLook {
     patterned: true,
     frame: { className: 'pixelated', style: { backgroundColor: bg, backgroundImage: `url('/${file}')`, backgroundSize: '64px 64px' } },
     // vidro fosco: dá pra ver a estampa, mas ela fica suave atrás das letras
-    paper: { className: 'bg-white/55 backdrop-blur-[1.5px]' },
+    paper: { className: 'bg-campo/55 backdrop-blur-[1.5px]' },
     swatch: { backgroundColor: bg, backgroundImage: `url('/${file}')`, backgroundSize: '32px 32px' },
   })
   switch (t) {
@@ -52,8 +119,188 @@ export function themeLook(t: NoteTheme): ThemeLook {
       return pattern('pattern-lavanda.png', '#F1EAFF')
     case 'pessego':
       return pattern('pattern-pessego.png', '#FFEDE4')
+
+    // janela rosa de programa de desenho: barra de título, menu e o papel quadriculado
+    case 'pintura':
+      return {
+        patterned: false,
+        frame: { className: 'm-2 border-[3px] border-[#9C6A9E] bg-[#F2B2CD] p-[3px] pt-0 shadow-[3px_3px_0_0_#D7A9CF]' },
+        header: (
+          <>
+            <div className="-mx-[3px] flex items-center gap-1.5 px-2 py-1 font-pixel text-[13px] font-bold text-[#5E3A63]" style={{ background: 'linear-gradient(90deg, #C595CF, #E7A6D2 55%, #F2B6D1)' }}>
+              <span className="inline-block h-3 w-4 shrink-0 border-2 border-[#5E3A63] bg-[#9C7FC0]" aria-hidden />
+              <span className="min-w-0 flex-1 truncate">sem título</span>
+              <BotoesJanela cores={['#F6C6DA', '#F6C6DA', '#F6C6DA']} borda="#7B4B80" />
+            </div>
+            <div className="-mx-[3px] mb-[3px] flex gap-3 overflow-hidden whitespace-nowrap border-y-2 border-[#9C6A9E] bg-[#F5BDD5] px-2 py-0.5 font-pixel text-[12px] text-[#6E4774]" aria-hidden>
+              <span>arquivo</span>
+              <span>editar</span>
+              <span>exibir</span>
+              <span>imagem</span>
+            </div>
+          </>
+        ),
+        paper: { className: 'border-2 border-[#9C6A9E]', style: { backgroundColor: '#FFFFFF', backgroundImage: quadros('#F6CFE0', 22) } },
+        editor: { lineHeight: '22px', paddingTop: 11, color: '#4A2E4F' },
+        swatch: { backgroundColor: '#fff', backgroundImage: `linear-gradient(#E7A6D2 0 9px, #9C6A9E 9px 11px, transparent 11px), ${quadros('#F6CFE0', 7)}` },
+      }
+    // bloco de notas do windows 7, em rosa
+    case 'notepad':
+      return {
+        patterned: false,
+        frame: {
+          className: 'm-2 rounded-t-[8px] border border-[#7D6A80] p-[6px] pt-0 shadow-[2px_3px_0_0_rgba(90,60,90,.25)]',
+          style: { background: 'linear-gradient(180deg, #FCE6F8, #F4C6EC 30px, #F6D3F0)' },
+        },
+        header: (
+          <div className="flex h-8 items-center gap-1.5 text-[12px] text-[#2B2430]" style={{ fontFamily: 'system-ui, sans-serif' }}>
+            <span className="inline-block h-4 w-3.5 shrink-0 border border-[#5B8FB0] bg-[repeating-linear-gradient(#DDF2FF_0_2px,#8CC4E8_2px_3px)]" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">sem título - bloco de notas</span>
+            <span className="flex shrink-0 self-start overflow-hidden rounded-b-[5px] border border-t-0 border-[#7D6A80] text-[11px] leading-none" aria-hidden>
+              <span className="flex h-5 w-7 items-center justify-center border-r border-[#9C8AA0] bg-gradient-to-b from-[#F8EEF7] to-[#E2CFE0]">–</span>
+              <span className="flex h-5 w-7 items-center justify-center border-r border-[#9C8AA0] bg-gradient-to-b from-[#F8EEF7] to-[#E2CFE0]">□</span>
+              <span className="flex h-5 w-11 items-center justify-center bg-gradient-to-b from-[#EB9A8E] to-[#C2392C] font-bold text-white">✕</span>
+            </span>
+          </div>
+        ),
+        paper: { className: 'border border-[#A895A8]', style: { backgroundColor: '#F8F8F8' } },
+        editor: { color: '#222', fontFamily: 'system-ui, sans-serif' },
+        swatch: { backgroundColor: '#F8F8F8', backgroundImage: 'linear-gradient(#F4C6EC 0 9px, #7D6A80 9px 10px, transparent 10px)', borderRadius: 0 },
+      }
+    // janela de post-it: barra lilás, ferramentas e o papel amarelo com a pontinha dobrada
+    case 'postit':
+      return {
+        patterned: false,
+        frame: { className: 'm-2 rounded-[6px] border-2 border-[#8D90CC] bg-[#EEEEF3] p-[3px] pt-0 shadow-[3px_3px_0_0_#C9CBEA]' },
+        header: (
+          <>
+            <div className="-mx-[3px] flex items-center gap-1.5 rounded-t-[3px] px-2 py-1 font-pixel text-[13px] text-white" style={{ background: 'linear-gradient(90deg, #8BA6F6, #B7A9F4 60%, #CDA8F2)' }}>
+              <span className="inline-block h-3 w-4 shrink-0 rounded-[2px] border border-[#B7872E] bg-[#F7D57E]" aria-hidden />
+              <span className="min-w-0 flex-1 truncate [text-shadow:1px_1px_0_#7C82C9]">sticky note</span>
+              <BotoesJanela cores={['#AFC4FF', '#C8B8F7', '#F59CC0']} borda="#6A6FB8" />
+            </div>
+            <div className="flex items-center gap-2.5 px-1.5 py-1 text-[11px] font-bold text-[#7C7FB8]" aria-hidden>
+              <span className="inline-block h-3 w-3.5 rounded-[2px] border border-[#B7872E] bg-[#F7D57E]" />
+              <span className="h-3 w-px bg-[#C9CAD8]" />
+              <span className="border border-dashed border-[#8D90CC] px-0.5 leading-3">T</span>
+              <span className="inline-block h-3 w-3 border border-[#8D6FC4] bg-[#CDB2F2]" />
+              <span className="h-3 w-px bg-[#C9CAD8]" />
+              <span className="text-[#E0679B]">▥</span>
+              <span className="ml-auto tracking-[-1px] text-[#B9BAD0]">⠿</span>
+            </div>
+          </>
+        ),
+        paper: { className: 'border border-[#D8CE9C]', style: { backgroundColor: '#FDF3C2' } },
+        deco: (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute bottom-[4px] right-[4px] z-[18] h-9 w-9"
+            style={{ background: 'linear-gradient(315deg, #EEEEF3 0 50%, #F2D27C 50% 100%)', boxShadow: '-1px -1px 2px rgba(150,120,40,.25)' }}
+          />
+        ),
+        editor: { color: '#4B3F1E', paddingBottom: 44 },
+        swatch: { backgroundColor: '#FDF3C2', backgroundImage: 'linear-gradient(#B7A9F4 0 9px, #EEEEF3 9px 13px, transparent 13px)' },
+      }
+    // folha quadriculada azulada com estrelinhas e o coelhinho lendo
+    case 'quadriculado':
+      return {
+        patterned: false,
+        paper: { className: '', style: { backgroundColor: '#E1E8F7', backgroundImage: quadros('rgba(108,114,140,.42)', 18) } },
+        deco: (
+          <>
+            <img src="/papel/quadri-estrelas.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute left-1.5 top-1.5 z-[15] w-14 select-none" />
+            <img src="/papel/quadri-coelho.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute bottom-1.5 right-2 z-[15] w-9 select-none" />
+          </>
+        ),
+        editor: { lineHeight: '18px', paddingTop: 54, paddingBottom: 84, color: '#28305A' },
+        cartao: { paddingTop: 30 },
+        swatch: { backgroundColor: '#E1E8F7', backgroundImage: quadros('rgba(108,114,140,.5)', 6) },
+      }
+    // recorte de caderno rasgado, com a fita azul pautada atrás e as estrelas bordadas
+    case 'recorte':
+      return {
+        patterned: false,
+        frame: {
+          className: 'relative m-2 pb-7 pr-4',
+          // a fita azul pautada aparece só embaixo, à direita
+          style: {
+            backgroundImage: `${pautado('#2E3352', 14)}, linear-gradient(#97A2CF, #97A2CF)`,
+            backgroundSize: '58% 40%, 58% 40%',
+            backgroundPosition: 'right bottom, right bottom',
+            backgroundRepeat: 'no-repeat',
+          },
+        },
+        paper: {
+          className: '',
+          style: { backgroundColor: '#EFE5CC', backgroundImage: pautado('#DDAE9F', 28), ...RASGADO, boxShadow: 'none' },
+        },
+        deco: (
+          <>
+            <img src="/papel/recorte-estrelas.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute -left-1 top-0 z-[18] w-[72px] select-none" />
+            <img src="/papel/recorte-estrelas.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute -bottom-1 right-0 z-[18] w-12 rotate-[25deg] select-none" />
+          </>
+        ),
+        editor: { lineHeight: '28px', paddingTop: 58, paddingLeft: 26, color: '#3E3324' },
+        cartao: { paddingTop: 34 },
+        swatch: { backgroundColor: '#EFE5CC', backgroundImage: `linear-gradient(135deg, transparent 70%, #97A2CF 70%), ${pautado('#DDAE9F', 7)}` },
+      }
+    // cartão creme pautado com borda de ondinhas rosa
+    case 'ondinha':
+      return {
+        patterned: false,
+        frame: { className: 'm-2 p-[15px]', style: ondinhas('#E9B4C4', 8) },
+        paper: { className: '', style: { backgroundColor: '#F5E5D5', backgroundImage: pautado('#A8B0AE', 28) } },
+        editor: { lineHeight: '28px', paddingTop: 0, color: '#5A3B3B' },
+        swatch: { ...ondinhas('#E9B4C4', 4), backgroundColor: '#F5E5D5' },
+      }
+    // mural de cortiça com um bilhete rosa preso por fita
+    case 'mural':
+      return {
+        patterned: false,
+        frame: {
+          className: 'relative border-[7px] border-[#D59A5E] p-4 pt-6 shadow-[inset_0_0_0_2px_#B77B42]',
+          style: { backgroundImage: "url('/papel/cortica.jpg')", backgroundSize: '280px auto', backgroundColor: '#C08A55' },
+        },
+        paper: { className: 'shadow-[2px_3px_0_0_rgba(90,50,20,.35)]', style: { backgroundColor: '#F8C9DC' } },
+        deco: (
+          <>
+            <img src="/stickers/papelaria/washi.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute left-1/2 top-2.5 z-[18] w-28 -translate-x-1/2 -rotate-3 select-none" />
+            <img src="/stickers/papelaria/alfinete-verde.png" alt="" aria-hidden draggable={false} className="pointer-events-none absolute bottom-1 right-2 z-[18] w-7 select-none" />
+          </>
+        ),
+        editor: { paddingTop: 22, color: '#6A2F4A' },
+        swatch: { backgroundImage: "linear-gradient(#F8C9DC, #F8C9DC), url('/papel/cortica.jpg')", backgroundSize: '60% 60%, cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat', borderColor: '#D59A5E' },
+      }
+    // o cachorrinho de boina espiando por cima do cartão creme pontilhado
+    case 'pudim':
+      return {
+        patterned: false,
+        frame: { className: 'm-2 mt-1 [container-type:inline-size]' },
+        header: espiando('/papel/pudim-topo.png', 736, 'min(62%, 300px)', 380, 325),
+        paper: {
+          className: 'border-[#45260F] [border-width:1.6cqw] [border-radius:5.5cqw] before:pointer-events-none before:absolute before:[inset:1.6cqw] before:rounded-[3.5cqw] before:border-dashed before:border-[#7B5C47] before:[border-width:max(2px,0.6cqw)]',
+          style: { backgroundColor: '#FDF6DA' },
+        },
+        editor: { paddingTop: 22, paddingLeft: 22, paddingRight: 22, color: '#4A2C17' },
+        swatch: { backgroundColor: '#FDF6DA', backgroundImage: "url('/papel/pudim-topo.png')", backgroundSize: '100% auto', backgroundRepeat: 'no-repeat', backgroundPosition: 'center -2px' },
+        banner: { backgroundColor: '#FDF6DA', backgroundImage: "url('/papel/pudim-topo.png')", backgroundSize: 'auto 125%', backgroundRepeat: 'no-repeat', backgroundPosition: 'center 0' },
+      }
+    // o hamster branquinho espiando por cima do cartão branco com tracejado rosa
+    case 'hamster':
+      return {
+        patterned: false,
+        frame: { className: 'm-2 mt-1 [container-type:inline-size]' },
+        header: espiando('/papel/hamster-topo.png', 370, 'min(56%, 250px)', 162, 145),
+        paper: {
+          className: 'border-[#E4C3D1] [border-width:max(2px,0.6cqw)] [border-radius:3.5cqw] before:pointer-events-none before:absolute before:[inset:1.6cqw] before:rounded-[2.5cqw] before:border-dashed before:border-[#E9C9D6] before:[border-width:2px]',
+          style: { backgroundColor: '#FFFFFF' },
+        },
+        editor: { paddingTop: 20, paddingLeft: 20, paddingRight: 20, color: '#5A4049' },
+        swatch: { backgroundColor: '#FFFFFF', backgroundImage: "url('/papel/hamster-topo.png')", backgroundSize: '100% auto', backgroundRepeat: 'no-repeat', backgroundPosition: 'center 2px' },
+        banner: { backgroundColor: '#FFFFFF', backgroundImage: "url('/papel/hamster-topo.png')", backgroundSize: 'auto 115%', backgroundRepeat: 'no-repeat', backgroundPosition: 'center 2px' },
+      }
     default:
-      return { patterned: false, paper: { className: 'bg-white' }, swatch: { backgroundColor: '#ffffff' } }
+      return { patterned: false, paper: { className: 'bg-campo' }, swatch: { backgroundColor: '#ffffff' } }
   }
 }
 
@@ -105,38 +352,24 @@ const plainPreview = (html: string) =>
 
 /* ---------------- lista ---------------- */
 
+/** card da lista: só título + começo do texto no papel da nota (os adesivos ficam só dentro da nota) */
 function NoteCard({ n }: { n: Note }) {
   const app = useApp()
   const look = themeLook(n.theme)
   const preview = plainPreview(n.html)
-  const stickers = n.stickers ?? []
   return (
-    <div className={`${CARD} flex flex-col`}>
-      <button
-        type="button"
-        onClick={() => app.openNote(n.id)}
-        className={`relative h-36 overflow-hidden text-left text-xs leading-snug ${look.patterned ? `p-2 ${look.frame?.className ?? ''}` : ''}`}
-        style={look.patterned ? look.frame?.style : undefined}
-      >
-        <span className={`block h-full overflow-hidden p-2 ${look.patterned ? 'glass-text border-2 border-black bg-white/55' : look.paper.className}`} style={look.patterned ? undefined : look.paper.style}>
-          <b className="mb-1 block truncate text-sm">{n.title || 'sem título'}</b>
-          {preview || <span className="text-gray-400">(vazia)</span>}
-        </span>
-        {stickers.slice(0, 3).map((s, i) => (
-          <img
-            key={s.id}
-            src={s.src}
-            alt=""
-            className={`absolute bottom-1.5 h-9 w-9 object-contain ${s.pixel ? 'pixelated' : ''}`}
-            style={{ right: 6 + i * 24, transform: `rotate(${s.rot}deg)` }}
-          />
-        ))}
-      </button>
-      <div className="flex flex-wrap items-center justify-between gap-1 border-t-[3px] border-black px-1 py-0.5">
-        <TxtBtn onClick={() => app.archiveNote(n.id, !n.archived)}>{n.archived ? 'desarquivar' : 'arquivar'}</TxtBtn>
-        <ConfirmDelete onConfirm={() => app.deleteNote(n.id)} label="x" />
-      </div>
-    </div>
+    // todas as miniaturas iguais: faixa com o papel de parede em cima + título e prévia embaixo
+    <button
+      type="button"
+      onClick={() => app.openNote(n.id)}
+      className={`${CARD} flex h-40 w-full flex-col overflow-hidden text-left active:translate-x-[2px] active:translate-y-[2px]`}
+    >
+      <span aria-hidden className="pixelated block h-12 w-full shrink-0 border-b-2 border-linha" style={{ ...(look.banner ?? look.swatch), borderRadius: 0 }} />
+      <span className="flex min-h-0 w-full flex-1 flex-col bg-campo px-2.5 py-2">
+        <b className="mb-1 block shrink-0 truncate text-sm leading-tight">{n.title || 'sem título'}</b>
+        <span className="line-clamp-4 min-h-0 text-xs leading-snug text-tinta-suave">{preview || <span className="opacity-60">(vazia)</span>}</span>
+      </span>
+    </button>
   )
 }
 
@@ -152,6 +385,7 @@ export function NotesArchive() {
     <div className="space-y-4">
       <ScreenHeader
         path="~/notas"
+        onBack={() => app.setView('dashboard')}
         right={
           <TxtBtn active onClick={() => app.newNote()}>
             + nova
@@ -167,7 +401,7 @@ export function NotesArchive() {
         onChange={setTab}
       />
       {list.length === 0 && (
-        <p className="py-6 text-center text-sm">{tab === 'ativas' ? '// nenhuma nota. toque em [ + nova ]' : '// nada arquivado. use [ arquivar ] pra tirar uma nota da lista sem apagar.'}</p>
+        <p className="py-6 text-center text-sm">{tab === 'ativas' ? '// nenhuma nota' : '// nada arquivado'}</p>
       )}
       <div className="grid grid-cols-2 gap-4">
         {list.map((n) => (
@@ -182,6 +416,32 @@ export function NotesArchive() {
 
 type Gesture = 'move' | 'resize' | 'rotate'
 
+/** área interna do papel, onde os adesivos ficam (px) */
+type Area = { w: number; h: number }
+
+const clamp = (v: number, min: number, max: number) => (max < min ? (min + max) / 2 : Math.min(max, Math.max(min, v)))
+
+/**
+ * Encaixa o adesivo dentro do papel, contando a rotação: nenhum canto sai da borda da nota.
+ * x/y = canto de cima à esquerda do adesivo sem girar, w = largura, ratio = altura/largura da imagem.
+ * Se não couber, o adesivo encolhe; o centro fica o mais perto possível de onde ele estava.
+ */
+function fitSticker(s: Pick<Sticker, 'x' | 'y' | 'w' | 'rot'>, ratio: number, area: Area | null): Pick<Sticker, 'x' | 'y' | 'w'> {
+  if (!area || area.w <= 0 || area.h <= 0) return { x: s.x, y: s.y, w: s.w }
+  const rad = (s.rot * Math.PI) / 180
+  const cos = Math.abs(Math.cos(rad))
+  const sin = Math.abs(Math.sin(rad))
+  // girado, o adesivo ocupa (w·cos + h·sin) de largura e (w·sin + h·cos) de altura
+  const maxW = Math.min(area.w / (cos + ratio * sin), area.h / (sin + ratio * cos))
+  const w = Math.max(24, Math.min(s.w, Math.floor(maxW)))
+  const h = w * ratio
+  const bw = w * cos + h * sin
+  const bh = w * sin + h * cos
+  const cx = clamp(s.x + s.w / 2, bw / 2, area.w - bw / 2)
+  const cy = clamp(s.y + (s.w * ratio) / 2, bh / 2, area.h - bh / 2)
+  return { x: Math.round(cx - w / 2), y: Math.round(cy - h / 2), w }
+}
+
 export function NoteEditor({ note }: { note: Note }) {
   const app = useApp()
   const editorRef = useRef<HTMLDivElement | null>(null)
@@ -190,11 +450,30 @@ export function NoteEditor({ note }: { note: Note }) {
   const fileRef = useRef<HTMLInputElement>(null)
   const savedRange = useRef<Range | null>(null)
   const [panel, setPanel] = useState(false)
+  const [cartela, setCartela] = useState(STICKER_SHEETS[0].id)
+  const folha = STICKER_SHEETS.find((c) => c.id === cartela) ?? STICKER_SHEETS[0]
   const [busy, setBusy] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
   const [dragging, setDragging] = useState<Sticker[] | null>(null)
+  /** tamanho do papel agora (muda com o texto, a tela e o aparelho) */
+  const [area, setArea] = useState<Area | null>(null)
+  /** altura/largura de cada adesivo, medida quando a imagem carrega */
+  const [ratios, setRatios] = useState<Record<string, number>>({})
   const look = themeLook(note.theme)
   const stickers = dragging ?? note.stickers ?? []
+  const ratioOf = (s: Sticker) => ratios[s.id] ?? 1
+
+  // acompanha o tamanho do papel: os adesivos são sempre desenhados dentro dele (até os salvos num aparelho com tela maior)
+  useEffect(() => {
+    const el = paperRef.current
+    if (!el) return
+    const measure = () => setArea((a) => (a && a.w === el.clientWidth && a.h === el.clientHeight ? a : { w: el.clientWidth, h: el.clientHeight }))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   // o HTML entra quando o nó do editor nasce (a estrutura é a mesma em todos os temas, então ele não é recriado)
   const setEditor = (el: HTMLDivElement | null) => {
@@ -231,16 +510,21 @@ export function NoteEditor({ note }: { note: Note }) {
   }
 
   /* ---- adesivos ---- */
-  const saveStickers = (list: Sticker[]) => app.updateNote(note.id, { stickers: list })
+  // sempre a partir da lista mais nova (a imagem demora pra processar; nada que mudou nesse meio-tempo se perde)
+  const editStickers = (fn: (list: Sticker[]) => Sticker[]) =>
+    app.setNotes((p) => p.map((n) => (n.id === note.id ? { ...n, stickers: fn(n.stickers ?? []), updatedAt: Date.now() } : n)))
+  const saveStickers = (list: Sticker[]) => editStickers(() => list)
 
   const addSticker = (src: string, pixel: boolean) => {
     const paper = paperRef.current
     const w = 96
     const width = paper?.clientWidth ?? 300
     const top = paper?.getBoundingClientRect().top ?? 0
-    const y = Math.max(12, Math.round(window.innerHeight * 0.3 - top))
-    const s: Sticker = { id: uid(), src, x: Math.round((width - w) / 2 + (Math.random() * 40 - 20)), y, w, rot: Math.round(Math.random() * 16 - 8), pixel }
-    saveStickers([...(note.stickers ?? []), s])
+    // aparece perto do meio da tela, um pouco torto, e sempre dentro do papel
+    const raw = { x: Math.round((width - w) / 2 + (Math.random() * 40 - 20)), y: Math.round(window.innerHeight * 0.3 - top), w, rot: Math.round(Math.random() * 16 - 8) }
+    const box = paper ? { w: paper.clientWidth, h: paper.clientHeight } : null
+    const s: Sticker = { id: uid(), src, pixel, ...raw, ...fitSticker(raw, 1, box) }
+    editStickers((list) => [...list, s])
     setSel(s.id)
     setPanel(false)
   }
@@ -259,32 +543,44 @@ export function NoteEditor({ note }: { note: Note }) {
   }
 
   const removeSticker = (id: string) => {
-    saveStickers((note.stickers ?? []).filter((s) => s.id !== id))
+    const list = note.stickers ?? []
+    const i = list.findIndex((s) => s.id === id)
+    const gone = list[i]
+    editStickers((l) => l.filter((s) => s.id !== id))
     setSel(null)
+    if (gone)
+      app.log('[ ok ] adesivo removido', () => editStickers((l) => (l.some((s) => s.id === gone.id) ? l : [...l.slice(0, i), gone, ...l.slice(i)])))
   }
 
-  /** arrastar / redimensionar / girar com o dedo ou mouse; só salva ao soltar */
+  /** arrastar / redimensionar / girar com o dedo ou mouse; o adesivo não sai do papel; só salva ao soltar */
   const startGesture = (e: ReactPointerEvent<HTMLElement>, s: Sticker, mode: Gesture) => {
     e.preventDefault()
     e.stopPropagation()
     setSel(s.id)
     const paper = paperRef.current
     if (!paper) return
-    const pr = paper.getBoundingClientRect()
-    const box = (e.currentTarget.closest('[data-sticker]') as HTMLElement | null)?.getBoundingClientRect()
-    const cx = box ? box.left + box.width / 2 : e.clientX
-    const cy = box ? box.top + box.height / 2 : e.clientY
-    const start = { px: e.clientX, py: e.clientY, x: s.x, y: s.y, w: s.w }
-    let current = note.stickers ?? []
+    const box: Area = { w: paper.clientWidth, h: paper.clientHeight }
+    const el = e.currentTarget.closest('[data-sticker]') as HTMLElement | null
+    const ratio = ratios[s.id] ?? (el && el.offsetWidth > 0 ? el.offsetHeight / el.offsetWidth : 1)
+    const r = el?.getBoundingClientRect()
+    const cx = r ? r.left + r.width / 2 : e.clientX
+    const cy = r ? r.top + r.height / 2 : e.clientY
+    // parte de onde o adesivo aparece na tela (já encaixado no papel)
+    const base: Sticker = { ...s, ...fitSticker(s, ratio, box) }
+    const start = { px: e.clientX, py: e.clientY }
+    let current = (note.stickers ?? []).map((x) => (x.id === s.id ? base : x))
+    /** cada movimento recalcula a partir do começo do gesto e encaixa no papel */
     const apply = (patch: Partial<Sticker>) => {
-      current = current.map((x) => (x.id === s.id ? { ...x, ...patch } : x))
+      const next = { ...base, ...patch }
+      const fitted: Sticker = { ...next, ...fitSticker(next, ratio, box) }
+      current = current.map((x) => (x.id === s.id ? fitted : x))
       setDragging(current)
     }
     const move = (ev: PointerEvent) => {
       const dx = ev.clientX - start.px
       const dy = ev.clientY - start.py
-      if (mode === 'move') apply({ x: Math.round(Math.min(pr.width - 24, Math.max(24 - start.w, start.x + dx))), y: Math.round(Math.max(-12, start.y + dy)) })
-      else if (mode === 'resize') apply({ w: Math.round(Math.max(40, Math.min(pr.width, start.w + (dx + dy) / 2))) })
+      if (mode === 'move') apply({ x: Math.round(base.x + dx), y: Math.round(base.y + dy) })
+      else if (mode === 'resize') apply({ w: Math.round(Math.max(40, base.w + (dx + dy) / 2)) })
       else apply({ rot: Math.round((Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI + 90) })
     }
     const up = () => {
@@ -299,40 +595,48 @@ export function NoteEditor({ note }: { note: Note }) {
     window.addEventListener('pointercancel', up)
   }
 
-  const paperMinH = stickers.length ? Math.max(...stickers.map((s) => s.y + s.w * 1.3 + 24)) : undefined
-
   return (
     <div className="flex flex-col gap-4">
       <ScreenHeader
         path={`~/notas/${note.title || 'sem_titulo'}.txt`}
         onBack={() => app.setView('notas')}
         right={
-          <TxtBtn
-            onClick={() => {
-              app.archiveNote(note.id, !note.archived)
-              app.setView('notas')
-            }}
-          >
-            {note.archived ? 'desarquivar' : 'arquivar'}
-          </TxtBtn>
+          <span className="flex items-center">
+            <TxtBtn
+              onClick={() => {
+                app.archiveNote(note.id, !note.archived)
+                app.setView('notas')
+              }}
+            >
+              {note.archived ? 'desarquivar' : 'arquivar'}
+            </TxtBtn>
+            <ConfirmDelete
+              label="apagar"
+              onConfirm={() => {
+                app.deleteNote(note.id)
+                app.setView('notas')
+              }}
+            />
+          </span>
         }
       />
       <div className={`${CARD} flex min-h-[65vh] flex-col`}>
         {/* papel de parede */}
-        <div className="flex flex-wrap gap-x-2.5 gap-y-2 border-b-[3px] border-black p-3">
+        {/* os 7 papéis numa linha só, que desliza pro lado (antes o último caía sozinho na linha de baixo) */}
+        <div className="no-scrollbar flex gap-2.5 overflow-x-auto border-b-2 border-linha p-3">
           {NOTE_THEMES.map((t) => {
             const on = note.theme === t.id
             return (
               <button key={t.id} type="button" onClick={() => app.updateNote(note.id, { theme: t.id })} aria-pressed={on} className="flex shrink-0 flex-col items-center gap-1">
-                <span className={`pixelated block h-10 w-10 border-2 border-black ${on ? 'shadow-[0_0_0_3px_#7FDB6A]' : ''}`} style={themeLook(t.id).swatch} />
-                <span className={`px-0.5 text-[11px] font-bold ${on ? 'bg-black text-verde-neon' : ''}`}>{t.label}</span>
+                <span className={`pixelated block h-10 w-10 moldura ${on ? 'shadow-[0_0_0_3px_var(--color-barra)]' : ''}`} style={themeLook(t.id).swatch} />
+                <span className={`px-0.5 text-[11px] font-bold ${on ? 'bg-forte text-white' : ''}`}>{t.label}</span>
               </button>
             )
           })}
         </div>
 
         {/* formatação (preventDefault no mousedown: os botões não roubam o foco do texto) */}
-        <div className="flex flex-wrap items-center gap-1 border-b-[3px] border-black px-2 py-1.5" onMouseDown={(e) => e.preventDefault()}>
+        <div className="flex flex-wrap items-center gap-1 border-b-2 border-linha px-2 py-1.5" onMouseDown={(e) => e.preventDefault()}>
           <TxtBtn onClick={() => cmd('bold')} title="negrito">
             <b>B</b>
           </TxtBtn>
@@ -345,15 +649,41 @@ export function NoteEditor({ note }: { note: Note }) {
           <TxtBtn active={panel} onClick={() => setPanel((p) => !p)}>
             + adesivo
           </TxtBtn>
+          {/* adesivo selecionado: tirar daqui também (o x do cantinho pode ficar escondido na borda do papel) */}
+          {sel && stickers.some((s) => s.id === sel) && (
+            <TxtBtn danger onClick={() => removeSticker(sel)}>
+              x tirar adesivo
+            </TxtBtn>
+          )}
         </div>
 
         {panel && (
-          <div className="border-b-[3px] border-black bg-rosa-claro p-3">
-            <p className="mb-2 text-xs font-bold">adesivos prontos</p>
-            <div className="grid grid-cols-8 gap-1">
-              {STICKER_PACK.map((p) => (
-                <button key={p.id} type="button" onClick={() => addSticker(p.src, true)} className="aspect-square border-2 border-black bg-white p-0.5 active:bg-verde" title={p.id}>
-                  <img src={p.src} alt={p.id} className="pixelated h-full w-full" draggable={false} />
+          <div className="border-b-2 border-linha bg-claro p-3">
+            <WithHelp
+              className="mb-2"
+              help="png com fundo transparente vira adesivo. no papel: toque nele pra selecionar · arraste pra mover · quadradinho rosa muda o tamanho · ↻ gira · x (ou [ x tirar adesivo ] lá em cima) tira."
+            >
+              <p className="text-xs font-bold">cartelas de adesivo</p>
+            </WithHelp>
+            {/* uma aba por cartela (desliza pro lado se não couber) */}
+            <div className="no-scrollbar -mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3">
+              {STICKER_SHEETS.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCartela(c.id)}
+                  aria-pressed={c.id === folha.id}
+                  className={`min-h-[32px] shrink-0 moldura px-2 text-[11px] font-bold ${c.id === folha.id ? 'bg-forte text-white' : 'bg-campo'}`}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            {/* a cartela: papel branco com os adesivos soltos, 5 por linha (grandes o bastante pro dedo) */}
+            <div className="grid max-h-[248px] grid-cols-5 gap-1.5 overflow-y-auto moldura bg-campo p-1.5">
+              {folha.items.map((p) => (
+                <button key={p.id} type="button" onClick={() => addSticker(p.src, folha.pixel)} className="flex aspect-square items-center justify-center p-1 active:bg-destaque" title={p.id}>
+                  <img src={p.src} alt={p.id} className="max-h-full max-w-full object-contain" loading="lazy" draggable={false} />
                 </button>
               ))}
             </div>
@@ -361,9 +691,7 @@ export function NoteEditor({ note }: { note: Note }) {
               <BlockBtn size="sm" tone="neon" disabled={busy} onClick={() => fileRef.current?.click()}>
                 {busy ? '[ processando... ]' : '[ subir imagem do celular ]'}
               </BlockBtn>
-              <span className="text-[11px] text-gray-600">png com fundo transparente vira adesivo</span>
             </div>
-            <p className="mt-2 text-[11px] leading-snug text-gray-600">no papel: arraste pra mover · quadradinho verde muda o tamanho · ↻ gira · x tira</p>
           </div>
         )}
         <input
@@ -381,18 +709,22 @@ export function NoteEditor({ note }: { note: Note }) {
           value={note.title}
           onChange={(e) => app.updateNote(note.id, { title: e.target.value })}
           placeholder="título da nota"
-          className="min-h-[48px] border-b-[3px] border-black px-4 text-base font-bold outline-none placeholder:text-gray-400"
+          className="min-h-[48px] border-b-2 border-linha px-4 text-base font-bold outline-none placeholder:text-tinta-clara"
         />
 
-        {/* moldura (estampa) > papel > texto + adesivos — a mesma estrutura em todos os temas */}
-        <div className={`flex flex-1 flex-col ${look.patterned ? `p-3 ${look.frame?.className ?? ''}` : ''}`} style={look.patterned ? look.frame?.style : undefined}>
+        {/* moldura (estampa, janela, cortiça...) > cabeçalho > papel > texto + adesivos — a mesma estrutura em todos os temas */}
+        <div
+          className={`relative flex flex-1 flex-col ${look.frame ? look.frame.className : ''} ${look.patterned ? 'p-3' : ''}`}
+          style={look.frame?.style}
+        >
+          {look.header}
           <div
             ref={paperRef}
             onPointerDown={(e) => {
               if (!(e.target as HTMLElement).closest('[data-sticker]')) setSel(null)
             }}
-            className={`relative flex-1 ${look.patterned ? 'border-2 border-black shadow-[3px_3px_0px_0px_#000000]' : ''} ${look.paper.className}`}
-            style={{ ...look.paper.style, minHeight: paperMinH }}
+            className={`papel relative flex-1 ${look.patterned ? 'moldura shadow-[3px_3px_0px_0px_var(--color-sombra)]' : ''} ${look.paper.className}`}
+            style={look.paper.style}
           >
             <div
               ref={setEditor}
@@ -411,35 +743,46 @@ export function NoteEditor({ note }: { note: Note }) {
                   sync()
                 }
               }}
-              className={`rich min-h-[45vh] p-4 text-[15px] ${look.patterned ? 'glass-text' : ''}`}
+              className={`rich relative z-[16] min-h-[45vh] p-4 text-[15px] ${look.patterned ? 'glass-text' : ''}`}
               style={look.editor}
             />
             {stickers.map((s) => {
               const on = sel === s.id
+              // sempre desenhado dentro do papel (vale também pra adesivo salvo num aparelho de tela maior)
+              const f = fitSticker(s, ratioOf(s), area)
               return (
                 <div
                   key={s.id}
                   data-sticker
                   className="sticker absolute"
-                  style={{ left: s.x, top: s.y, width: s.w, transform: `rotate(${s.rot}deg)`, zIndex: on ? 30 : 20 }}
+                  style={{ left: f.x, top: f.y, width: f.w, transform: `rotate(${s.rot}deg)`, zIndex: on ? 30 : 20 }}
                   onPointerDown={(e) => startGesture(e, s, 'move')}
                 >
-                  <img src={s.src} alt="adesivo" draggable={false} className={`block w-full ${s.pixel ? 'pixelated' : ''}`} />
+                  <img
+                    src={s.src}
+                    alt="adesivo"
+                    draggable={false}
+                    className={`block w-full ${s.pixel ? 'pixelated' : ''}`}
+                    onLoad={(e) => {
+                      const im = e.currentTarget
+                      if (im.naturalWidth > 0) setRatios((rs) => (rs[s.id] ? rs : { ...rs, [s.id]: im.naturalHeight / im.naturalWidth }))
+                    }}
+                  />
                   {on && (
                     <>
-                      <span className="pointer-events-none absolute -inset-1.5 border-2 border-dashed border-black" />
+                      <span className="pointer-events-none absolute -inset-1.5 border-2 border-dashed border-linha" />
                       <button
                         type="button"
                         onPointerDown={(e) => e.stopPropagation()}
                         onClick={() => removeSticker(s.id)}
-                        className="absolute -left-3.5 -top-3.5 h-7 w-7 border-2 border-black bg-salmao text-xs font-bold"
+                        className="absolute -left-3.5 -top-3.5 h-7 w-7 moldura bg-salmao text-xs font-bold"
                         aria-label="tirar adesivo"
                       >
                         x
                       </button>
                       <span
                         onPointerDown={(e) => startGesture(e, s, 'rotate')}
-                        className="absolute -top-10 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center border-2 border-black bg-white text-sm font-bold"
+                        className="absolute -top-10 left-1/2 flex h-7 w-7 -translate-x-1/2 items-center justify-center moldura bg-campo text-sm font-bold"
                         role="button"
                         aria-label="girar adesivo"
                       >
@@ -447,7 +790,7 @@ export function NoteEditor({ note }: { note: Note }) {
                       </span>
                       <span
                         onPointerDown={(e) => startGesture(e, s, 'resize')}
-                        className="absolute -bottom-3.5 -right-3.5 h-7 w-7 border-2 border-black bg-verde"
+                        className="absolute -bottom-3.5 -right-3.5 h-7 w-7 moldura bg-destaque"
                         role="button"
                         aria-label="mudar tamanho do adesivo"
                       />
@@ -457,6 +800,7 @@ export function NoteEditor({ note }: { note: Note }) {
               )
             })}
           </div>
+          {look.deco}
         </div>
       </div>
     </div>

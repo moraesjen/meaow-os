@@ -1,4 +1,5 @@
-# Gera os assets pixel-art do app: emoticons MSN, estampas das notas, adesivos prontos e ícones PWA.
+# Gera os assets pixel-art do app: estampas das notas, adesivos prontos e o ícone
+# do gatinho (PWA em public/, tela de abertura em assets/logo.png e ícone do APK em android-res/).
 # Uso (Windows PowerShell):  powershell -ExecutionPolicy Bypass -File scripts/gen-assets.ps1
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -43,48 +44,8 @@ public class Px {
 }
 
 public static class Gen {
-  static Color K = Color.Black, Wt = Color.White;
-
-  // =================== EMOTICONS MSN (32x32) ===================
-  static Px Ball(string baseHex, string darkHex) {
-    Px p = new Px(32, 32);
-    Color bs = Px.C(baseHex), dk = Px.C(darkHex);
-    double cx = 16, cy = 16, r = 14.5;
-    for (int x = 0; x < 32; x++) for (int y = 0; y < 32; y++) {
-      double dx = x + .5 - cx, dy = y + .5 - cy, d = Math.Sqrt(dx * dx + dy * dy);
-      if (d > r) continue;
-      if (d > r - 1.3) { p.S(x, y, dk); continue; }
-      double shade = (dx * 0.45 + dy * 0.75) / r;
-      p.S(x, y, shade < 0 ? Px.Mix(bs, Wt, -shade * 0.45) : Px.Mix(bs, dk, shade * 0.55));
-    }
-    for (int x = 0; x < 32; x++) for (int y = 0; y < 32; y++) {
-      double ex = (x + .5 - 12) / 7.0, ey = (y + .5 - 8.5) / 3.6;
-      if (ex * ex + ey * ey <= 1) p.S(x, y, Px.Mix(p.G(x, y), Wt, 0.75 - (ey + 1) * 0.2));
-    }
-    return p;
-  }
-  static void Eyes(Px p) { p.Rect(10, 11, 3, 4, K); p.Rect(19, 11, 3, 4, K); p.S(10, 11, Wt); p.S(19, 11, Wt); }
-  static void Smile(Px p, Color c, int x0, int x1, double depth, int baseY) {
-    double mid = (x0 + x1 + 1) / 2.0, half = (x1 - x0 + 1) / 2.0;
-    for (int x = x0; x <= x1; x++) { double u = (x + .5 - mid) / half; int y = (int)Math.Round(baseY + (1 - u * u) * depth); p.S(x, y, c); p.S(x, y + 1, c); }
-  }
-  static void Frown(Px p, Color c) { for (int x = 10; x <= 21; x++) { double u = (x + .5 - 16) / 6.0; int y = (int)Math.Round(24 - (1 - u * u) * 3); p.S(x, y, c); p.S(x, y + 1, c); } }
-
-  public static void Emoticons(string dir) {
-    Color mouth = Px.C("#5a2a00");
-    Px p;
-    p = Ball("#ffd21f", "#c27a00"); Eyes(p); Smile(p, mouth, 9, 22, 4, 18); p.Save(dir + "/msn-feliz.png", 1);
-    p = Ball("#ffd21f", "#c27a00"); Eyes(p); Frown(p, mouth); p.Rect(22, 15, 2, 4, Px.C("#3aa0ff")); p.S(22, 15, Wt); p.Save(dir + "/msn-triste.png", 1);
-    // calma ^-^ : olhos fechados em arco, sorriso pequeno, bochechas
-    p = Ball("#ffd21f", "#c27a00");
-    int[] arc = { 2, 1, 0, 0, 1, 2 };
-    for (int i = 0; i < 6; i++) { p.S(8 + i, 11 + arc[i], K); p.S(8 + i, 12 + arc[i], K); p.S(18 + i, 11 + arc[i], K); p.S(18 + i, 12 + arc[i], K); }
-    p.Ellipse(8.5, 17.5, 2.2, 1.2, Px.C("#ff9cb5")); p.Ellipse(23.5, 17.5, 2.2, 1.2, Px.C("#ff9cb5"));
-    Smile(p, mouth, 12, 19, 2, 20);
-    p.Save(dir + "/msn-calma.png", 1);
-    p = Ball("#ff5040", "#8a0d00"); p.Rect(10, 13, 3, 3, K); p.Rect(19, 13, 3, 3, K);
-    p.Line(8, 9, 13, 12, K); p.Line(8, 10, 13, 13, K); p.Line(23, 9, 18, 12, K); p.Line(23, 10, 18, 13, K); Frown(p, K); p.Save(dir + "/msn-raiva.png", 1);
-  }
+  // tinta dos traços: ameixa (o app não usa preto)
+  static Color K = Px.C("#55303F"), Wt = Color.White;
 
   // =================== PATTERNS / ÍCONES ===================
   public static void Patterns(string dir) {
@@ -140,7 +101,7 @@ public static class Gen {
   }
 
   public static void Stickers(string dir) {
-    Color k = Px.C("#1a1020");
+    Color k = Px.C("#55303F"); // contorno ameixa (nada de preto)
     Sticker(dir, "coracao", new string[] {
       "..KKK.....KKK...",
       ".KPPPK...KPPPK..",
@@ -251,29 +212,276 @@ public static class Gen {
       "...KRRYRRK......",
       "....KRRRK.......",
       ".....KKK........" }, new Dictionary<char, Color> { { 'K', k }, { 'R', Px.C("#ff4f5e") }, { 'G', Px.C("#5fbf4f") }, { 'Y', Px.C("#ffe08a") }, { 'W', Wt } });
+
+    // ---- estilo OS antigo: cartinha, cursor, disquete, balão, pasta, game boy, bolo, ursinho, cd e janelinha ----
+    Color rosa = Px.C("#ffb3cf"), rosaClaro = Px.C("#ffe6f0"), pink = Px.C("#ff8fb5"), coracao = Px.C("#ff4f7a"), lilas = Px.C("#c9b2db");
+    Sticker(dir, "cartinha", new string[] {
+      "KKKKKKKKKKKKKKK",
+      "KPCCCCCCCCCCCPK",
+      "KCPCCCCCCCCCPCK",
+      "KCCPCCCCCCCPCCK",
+      "KCCCPCCCCCPCCCK",
+      "KCCCCDDCDDCCCCK",
+      "KCCCCDDDDDCCCCK",
+      "KCCCCCDDDCCCCCK",
+      "KCCCCCCDCCCCCCK",
+      "KCCCCCCCCCCCCCK",
+      "KKKKKKKKKKKKKKK" }, new Dictionary<char, Color> { { 'K', k }, { 'C', Px.C("#fff3d6") }, { 'P', pink }, { 'D', coracao } });
+    Sticker(dir, "cursor", new string[] {
+      "..K..........",
+      "..KK.........",
+      "..KQK........",
+      "..KQQK.......",
+      "..KQQQK......",
+      "..KQQQQK.....",
+      "..KQQQQQK....",
+      "..KQQQQQQK...",
+      "..KQQQQQQQK..",
+      "..KQQQQQQQQK.",
+      "..KQQQQQKKKKK",
+      "..KQQKQQK....",
+      "..KQK.KQQK...",
+      "..KK..KQQK...",
+      ".......KQQK..",
+      "........KK..." }, new Dictionary<char, Color> { { 'K', k }, { 'Q', Px.C("#ffd1e3") } });
+    Sticker(dir, "disquete", new string[] {
+      ".KKKKKKKKKKKK..",
+      ".KPPKGGGGKGKPK.",
+      ".KPPKGGGGKGKPPK",
+      ".KPPKGGGGKGKPPK",
+      ".KPPKKKKKKKKPPK",
+      ".KPPPPPPPPPPPPK",
+      ".KPWWWWWWWWWWPK",
+      ".KPWWWDDWDDWWPK",
+      ".KPWWWDDDDDWWPK",
+      ".KPWWWWDDDWWWPK",
+      ".KPWWWWWDWWWWPK",
+      ".KPWWWWWWWWWWPK",
+      ".KKKKKKKKKKKKKK" }, new Dictionary<char, Color> { { 'K', k }, { 'P', rosa }, { 'G', Px.C("#e6ddf5") }, { 'W', Wt }, { 'D', coracao } });
+    Sticker(dir, "balao", new string[] {
+      "...KKKKKKKKK...",
+      "..KWWWWWWWWWK..",
+      ".KWWWWWWWWWWWK.",
+      "KWWWWDDWDDWWWWK",
+      "KWWWDDDDDDDWWWK",
+      "KWWWDDDDDDDWWWK",
+      "KWWWWDDDDDWWWWK",
+      ".KWWWWDDDWWWWK.",
+      "..KWWWWDWWWWK..",
+      "...KWKKKKKKK...",
+      "..KWK..........",
+      "..KK..........." }, new Dictionary<char, Color> { { 'K', k }, { 'W', Wt }, { 'D', coracao } });
+    Sticker(dir, "pasta", new string[] {
+      "KKKKKK.........",
+      "KPPPPPKKKKKKKK.",
+      "KPPPPPPPPPPPPPK",
+      "KKKKKKKKKKKKKKK",
+      "KQQQQQQQQQQQQQK",
+      "KQQQQDDQDDQQQQK",
+      "KQQQQDDDDDQQQQK",
+      "KQQQQQDDDQQQQQK",
+      "KQQQQQQDQQQQQQK",
+      "KQQQQQQQQQQQQQK",
+      "KKKKKKKKKKKKKKK" }, new Dictionary<char, Color> { { 'K', k }, { 'P', rosa }, { 'Q', Px.C("#ffd6e5") }, { 'D', coracao } });
+    Sticker(dir, "gameboy", new string[] {
+      "..KKKKKKKKKKK",
+      "..KPPPPPPPPPK",
+      "..KPKKKKKKKPK",
+      "..KPKGGGGGKPK",
+      "..KPKGWGGGKPK",
+      "..KPKGGGGGKPK",
+      "..KPKKKKKKKPK",
+      "..KPPPPPPPPPK",
+      "..KPPKPPPPDPK",
+      "..KPKKKPPDPPK",
+      "..KPPKPPPPPPK",
+      "..KPPPPPPPPPK",
+      "..KPPPPPPLPLK",
+      "..KKKKKKKKKKK" }, new Dictionary<char, Color> { { 'K', k }, { 'P', Px.C("#ffc2d9") }, { 'G', Px.C("#d6efd9") }, { 'W', Wt }, { 'D', coracao }, { 'L', pink } });
+    Sticker(dir, "bolo", new string[] {
+      "......KGK......",
+      ".....KDDDK.....",
+      ".....KDWDK.....",
+      "..KKKKKKKKKKK..",
+      ".KCCCCCCCCCCCK.",
+      "KCCPCCCPCCCPCCK",
+      "KPPPPPPPPPPPPPK",
+      "KYYYYYYYYYYYYYK",
+      "KDDDDDDDDDDDDDK",
+      "KYYYYYYYYYYYYYK",
+      "KKKKKKKKKKKKKKK",
+      ".KLLLLLLLLLLLK.",
+      "..KKKKKKKKKKK.." }, new Dictionary<char, Color> { { 'K', k }, { 'C', Px.C("#fff3d6") }, { 'P', pink }, { 'Y', Px.C("#ffe08a") }, { 'D', Px.C("#ff4f5e") }, { 'G', Px.C("#5fbf4f") }, { 'L', Px.C("#d9c8ec") }, { 'W', Wt } });
+    Sticker(dir, "ursinho", new string[] {
+      "..KKK.....KKK.",
+      ".KPQPK...KPQPK",
+      ".KPPPKKKKKPPPK",
+      "..KPPPPPPPPPK.",
+      ".KPPPPPPPPPPPK",
+      ".KPPKPPPPPKPPK",
+      ".KPPPPQQQPPPPK",
+      ".KPDPPQKQPPDPK",
+      "..KPPPQQQPPPK.",
+      "...KKKKKKKKK.." }, new Dictionary<char, Color> { { 'K', k }, { 'P', Px.C("#ffc2d9") }, { 'Q', Px.C("#fff0f5") }, { 'D', pink } });
+    Sticker(dir, "cd", new string[] {
+      ".....KKKKKK....",
+      "...KKLLLLLLKK..",
+      "..KLLWWLLLLLLK.",
+      "..KLWWLLLLLLLK.",
+      ".KLLWLLLLLLBBLK",
+      ".KLLLLLKKLLLBLK",
+      ".KLLLLK..KLLLLK",
+      ".KLLLLK..KLLLLK",
+      ".KLBLLLKKLLLLLK",
+      ".KLBBLLLLLLPLLK",
+      "..KLLLLLLLPPLK.",
+      "..KLLLLLLLLWLK.",
+      "...KKLLLLLLKK..",
+      ".....KKKKKK...." }, new Dictionary<char, Color> { { 'K', k }, { 'L', Px.C("#e6ddf5") }, { 'W', Wt }, { 'B', Px.C("#bfe3ff") }, { 'P', Px.C("#ffc2d9") } });
+    Sticker(dir, "janela", new string[] {
+      "KKKKKKKKKKKKKKKK",
+      "KPPPPPPPPPPPPPPK",
+      "KPDPDPLPLPWPWPPK",
+      "KPDDDPLLLPWWWPPK",
+      "KPPDPPPLPPPWPPPK",
+      "KKKKKKKKKKKKKKKK",
+      "KQQQQQQQQQQQQQQK",
+      "KQQQKKKKKKKKQQQK",
+      "KQQQKWWDWDWKQQQK",
+      "KQQQKWWDDDWKQQQK",
+      "KQQQKWWWDWWKQQQK",
+      "KQQQKKKKKKKKQQQK",
+      "KQQQQQQQQQQQQQQK",
+      "KKKKKKKKKKKKKKKK" }, new Dictionary<char, Color> { { 'K', k }, { 'P', rosa }, { 'Q', rosaClaro }, { 'D', coracao }, { 'L', lilas }, { 'W', Wt } });
   }
 
-  public static void Icons(string dir) {
-    Px p = new Px(32, 32); p.Rect(0, 0, 32, 32, Px.C("#FFD1DC")); p.Rect(4, 4, 24, 24, K); p.Rect(5, 5, 22, 22, Wt);
-    string[] h = { ".XX..XX.", "XXXXXXXX", "XXXXXXXX", "XXXXXXXX", ".XXXXXX.", "..XXXX..", "...XX..." };
-    for (int j = 0; j < h.Length; j++) for (int i = 0; i < 8; i++) if (h[j][i] == 'X') p.Rect(8 + i * 2, 9 + j * 2, 2, 2, Px.C("#39ff14"));
-    p.Save(dir + "/icon-192.png", 6); p.Save(dir + "/icon-512.png", 16);
+  // =================== ÍCONE DO APP: o gatinho do meaow (29x32) ===================
+  // K = preto, W = branco (olhos), . = fundo
+  static readonly string[] CAT = {
+    "......KKK....................",
+    "......KKK....................",
+    "......KKKK...................",
+    "......KKKK....KKK............",
+    "......KKKK...KKKKK.....KKK...",
+    "......KKKK...KKKKK....KKKK...",
+    "......KKKKK.KKKKKKKKKKKKKK...",
+    "......KKKKK.KKKKKKKKKKKKKK...",
+    "......KKKKK.KKKKKKKKKKKKKK...",
+    "......KKKKK.KKKKKKKKKKKKKK...",
+    "......KKKKKKKKKKKKKKKKKKKK...",
+    ".....KKKKKKKKKKKKKWKKKKWKKK..",
+    "....KKKKKKKKKKKKKKWKKKKWKKK..",
+    "....KKKKKKKKKKKKKKWKKKKWKKK..",
+    "...KKKKKKKKKKKKKKKKKKKKKKKK..",
+    "...KKKKKKKKKKKKKKKKKKKKKKKK..",
+    "..KKKKKKKKKKKKKKKKKKKKKKKKK..",
+    "..KKKKKKKKKKKKKKKKKKKKKKKKK..",
+    "..KKKKKKKKKKKKKKKKKKKKKKKK...",
+    "..KKKKKKKKKKKKKKKKKKKKKKK....",
+    ".KKKKKKKKKKKKKKKKKKKKKKKKK...",
+    ".KKKKKKKKKKKKKKKKKKKKKKKKK...",
+    ".KKKKKKKKKKKKKKKKKKKKKKKKKK..",
+    "KKKKKK.KKKKKKKKKKKKKKKKKKKK..",
+    "KKKKK....KKKKKKKKKKKKKKKKKKK.",
+    "KKKKK.....KKKKKKKKK...KKKKKK.",
+    "KKKK......KKKKKK.......KKKKKK",
+    "KKKK......KKKKKK........KKKKK",
+    ".KK.......KKKKK...........KK.",
+    "..........KKKKK..............",
+    "..........KKKKK..............",
+    "...........KKK..............." };
+
+  // o que tem na célula (gx, gy) do desenho: 0 = fundo, 1 = preto, 2 = branco (olhos)
+  static int CatAt(double gx, double gy) {
+    int i = (int)Math.Floor(gx), j = (int)Math.Floor(gy);
+    if (i < 0 || j < 0 || j >= CAT.Length || i >= CAT[j].Length) return 0;
+    char c = CAT[j][i];
+    return c == 'K' ? 1 : c == 'W' ? 2 : 0;
+  }
+
+  // fundo branco: 0 = nenhum (transparente), 1 = quadrado, 2 = quadrado arredondado, 3 = círculo
+  static bool InBg(int shape, double x, double y, int size) {
+    if (shape == 0) return false;
+    if (shape == 1) return true;
+    double c = size / 2.0;
+    if (shape == 3) { double dx = x - c, dy = y - c; return dx * dx + dy * dy <= c * c; }
+    double r = size * 0.2, ex = Math.Min(x, size - x), ey = Math.Min(y, size - y);
+    if (ex >= r || ey >= r) return true;
+    double qx = r - ex, qy = r - ey;
+    return qx * qx + qy * qy <= r * r;
+  }
+
+  // gato centralizado, `cell` px por pixel do desenho (inteiro = nítido; fracionário = borda suavizada)
+  // eyes = false: olhos vazados (ícone temático do Android usa só a silhueta)
+  static void Cat(string path, int size, double cell, int shape, bool eyes) {
+    double ox = Math.Round((size - CAT[0].Length * cell) / 2), oy = Math.Round((size - CAT.Length * cell) / 2);
+    const int S = 4;
+    using (Bitmap b = new Bitmap(size, size, PixelFormat.Format32bppArgb)) {
+      for (int y = 0; y < size; y++) for (int x = 0; x < size; x++) {
+        double a = 0, v = 0;
+        for (int sy = 0; sy < S; sy++) for (int sx = 0; sx < S; sx++) {
+          double px = x + (sx + .5) / S, py = y + (sy + .5) / S;
+          int k = CatAt((px - ox) / cell, (py - oy) / cell);
+          if (k == 1) a += 1;
+          else if ((k == 2 && eyes) || InBg(shape, px, py, size)) { a += 1; v += 255; }
+        }
+        if (a == 0) { b.SetPixel(x, y, Color.FromArgb(0, 0, 0, 0)); continue; }
+        int g = (int)Math.Round(v / a);
+        b.SetPixel(x, y, Color.FromArgb((int)Math.Round(a * 255 / (S * S)), g, g, g));
+      }
+      b.Save(path, ImageFormat.Png);
+    }
+  }
+
+  public static void Icons(string pub, string root) {
+    // PWA (navegador e tela inicial): gatinho no quadrado branco
+    Cat(pub + "/icon-192.png", 192, 4, 1, true);
+    Cat(pub + "/icon-512.png", 512, 11, 1, true);
+    // tela de abertura do APK: o workflow passa assets/logo.png pro @capacitor/assets, que põe no fundo rosa
+    Cat(root + "/assets/logo.png", 1024, 30, 0, true);
+    // ícone do APK: o workflow copia android-res/ por cima do projeto android
+    string res = root + "/android-res";
+    string[] dens = { "mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi" };
+    double[] k = { 1, 1.5, 2, 3, 4 };
+    for (int i = 0; i < dens.Length; i++) {
+      string d = res + "/mipmap-" + dens[i];
+      System.IO.Directory.CreateDirectory(d);
+      int legacy = (int)Math.Round(48 * k[i]), adaptive = (int)Math.Round(108 * k[i]);
+      Cat(d + "/meaow_icon.png", legacy, k[i], 2, true);              // Android 6 e 7
+      Cat(d + "/meaow_icon_round.png", legacy, k[i], 3, true);        // Android 7.1 (redondo)
+      Cat(d + "/meaow_icon_fg.png", adaptive, 1.5 * k[i], 0, true);   // Android 8+: frente do ícone (o fundo branco vem do xml)
+      Cat(d + "/meaow_icon_mono.png", adaptive, 1.5 * k[i], 0, false); // Android 13+: ícone temático
+    }
+    string any = res + "/mipmap-anydpi-v26";
+    System.IO.Directory.CreateDirectory(any);
+    string xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+      + "<adaptive-icon xmlns:android=\"http://schemas.android.com/apk/res/android\">\n"
+      + "    <background android:drawable=\"@color/meaow_icon_bg\" />\n"
+      + "    <foreground android:drawable=\"@mipmap/meaow_icon_fg\" />\n"
+      + "    <monochrome android:drawable=\"@mipmap/meaow_icon_mono\" />\n"
+      + "</adaptive-icon>\n";
+    System.IO.File.WriteAllText(any + "/meaow_icon.xml", xml);
+    System.IO.File.WriteAllText(any + "/meaow_icon_round.xml", xml);
+    System.IO.Directory.CreateDirectory(res + "/values");
+    System.IO.File.WriteAllText(res + "/values/meaow_icon.xml",
+      "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <color name=\"meaow_icon_bg\">#FFFFFF</color>\n</resources>\n");
   }
 }
 '@
 
 Add-Type -TypeDefinition $src -ReferencedAssemblies System.Drawing
 
-# limpa assets de versões antigas (criador de avatar e emoticons fora do set)
+# limpa assets de versões antigas: o criador de avatar, os emoticons msn e as carinhas de humor em png
+# (os humores agora são desenhados no próprio app, nas cores do tema: Emoticon em src/ui.tsx)
 $oldAvatar = Join-Path $pub 'avatar'
 if (Test-Path $oldAvatar) { Remove-Item $oldAvatar -Recurse -Force }
-foreach ($old in 'apaixonada', 'cool', 'piscada', 'sono', 'surpresa') { $f = Join-Path $pub "msn-$old.png"; if (Test-Path $f) { Remove-Item $f -Force } }
+foreach ($old in 'apaixonada', 'cool', 'piscada', 'sono', 'surpresa', 'feliz', 'triste', 'calma', 'raiva') { $f = Join-Path $pub "msn-$old.png"; if (Test-Path $f) { Remove-Item $f -Force } }
+foreach ($old in 'feliz', 'raiva', 'triste', 'calma', 'entediada') { $f = Join-Path $pub "humor-$old.png"; if (Test-Path $f) { Remove-Item $f -Force } }
 
 $stk = Join-Path $pub 'stickers'
 New-Item -ItemType Directory -Force $stk | Out-Null
 
-[Gen]::Emoticons($pub)
 [Gen]::Patterns($pub)
 [Gen]::Stickers($stk)
-[Gen]::Icons($pub)
-Write-Output "assets gerados em $pub"
+[Gen]::Icons($pub, $root)
+Write-Output "assets gerados em $pub, assets/logo.png e android-res/"

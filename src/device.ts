@@ -1,4 +1,5 @@
-import { todayKey } from './lib'
+import { STAMP_PREFIX, todayKey } from './lib'
+import { isNativeApp, onAppPause, shareTextFile, writeDocument } from './native'
 
 /* ============================================================
    Recursos do aparelho: foto de perfil e backup dos dados
@@ -79,8 +80,8 @@ export async function processSticker(file: File): Promise<string> {
 
 const PREFIX = 'jos2:'
 
-/** baixa um .json com todos os dados do app */
-export function exportBackup() {
+/** todos os dados do app num texto .json (o mesmo formato do exportar / importar) */
+function backupText() {
   const data: Record<string, unknown> = {}
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i)
@@ -91,12 +92,18 @@ export function exportBackup() {
       /* chave corrompida: ignora */
     }
   }
-  const blob = new Blob([JSON.stringify({ app: 'jennyfer.os', version: 2, exportedAt: new Date().toISOString(), data }, null, 2)], {
-    type: 'application/json',
-  })
+  return JSON.stringify({ app: 'meaow', version: 2, exportedAt: new Date().toISOString(), data }, null, 2)
+}
+
+/** baixa um .json com todos os dados do app (no APK: abre o "compartilhar" do Android pra salvar onde quiser) */
+export async function exportBackup() {
+  const text = backupText()
+  const name = `meaow-backup-${todayKey()}.json`
+  if (isNativeApp()) return shareTextFile(name, text)
+  const blob = new Blob([text], { type: 'application/json' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `jennyfer-os-backup-${todayKey()}.json`
+  a.download = name
   document.body.appendChild(a)
   a.click()
   a.remove()
@@ -106,7 +113,83 @@ export function exportBackup() {
 /** restaura um backup exportado e recarrega o app */
 export async function importBackup(file: File) {
   const json = JSON.parse(await file.text()) as { app?: string; data?: Record<string, unknown> }
-  if (json.app !== 'jennyfer.os' || !json.data) throw new Error('esse arquivo não é um backup do jennyfer.os')
-  for (const [k, v] of Object.entries(json.data)) if (k.startsWith(PREFIX)) localStorage.setItem(k, JSON.stringify(v))
+  // backups de antes da troca de nome saíram como "jennyfer.os" e continuam valendo
+  if ((json.app !== 'meaow' && json.app !== 'jennyfer.os') || !json.data) throw new Error('esse arquivo não é um backup do meaow')
+  // carimbo = agora: o que veio do backup conta como a versão mais nova (com a nuvem ligada, sobe e substitui a de lá)
+  const now = String(Date.now())
+  for (const [k, v] of Object.entries(json.data)) {
+    if (!k.startsWith(PREFIX)) continue
+    localStorage.setItem(k, JSON.stringify(v))
+    localStorage.setItem(STAMP_PREFIX + k.slice(PREFIX.length), now)
+  }
   location.reload()
+}
+
+/* ---------------- backup automático (só no APK) ----------------
+   copia tudo pra Documentos/meaow/ sempre que o app vai pro fundo (no máx. 1x a cada 10 min)
+   e uma vez ao abrir. a pasta Documentos é pública: o arquivo fica lá mesmo se o app for
+   desinstalado, e o [ importar ] do ~/perfil consegue abrir ele.
+   depois de reinstalar, o Android não deixa o app novo regravar o arquivo do antigo:
+   aí ele passa a gravar num nome novo (meaow-backup-<data>.json) */
+
+const AUTO_KEY = 'jos-autobackup' // fora do prefixo jos2: (não vai no backup nem na nuvem)
+const AUTO_DIR = 'meaow'
+const AUTO_MIN_MS = 10 * 60_000
+
+export type AutoBackupInfo = { at: number; file: string } | { at: number; file: string; error: string }
+
+export function readAutoBackup(): AutoBackupInfo | null {
+  try {
+    const raw = localStorage.getItem(AUTO_KEY)
+    return raw ? (JSON.parse(raw) as AutoBackupInfo) : null
+  } catch {
+    return null
+  }
+}
+
+function saveAutoInfo(info: AutoBackupInfo) {
+  try {
+    localStorage.setItem(AUTO_KEY, JSON.stringify(info))
+  } catch {
+    /* storage cheio */
+  }
+  window.dispatchEvent(new Event('jos-autobackup'))
+}
+
+/** grava agora (force: ignora o intervalo mínimo) */
+export async function runAutoBackup(force = false) {
+  if (!isNativeApp()) return
+  const last = readAutoBackup()
+  if (!force && last && !('error' in last) && Date.now() - last.at < AUTO_MIN_MS) return
+  // app recém-instalado e vazio: não sobrescreve um backup bom com dados vazios
+  // (carimbo '0' = valor padrão que nunca foi editado; chave sem carimbo = dado de versão antiga do app)
+  const keys = Object.keys(localStorage)
+  const temDados = keys.some((k) => {
+    if (!k.startsWith(PREFIX)) return false
+    const stamp = localStorage.getItem(STAMP_PREFIX + k.slice(PREFIX.length))
+    return stamp == null || stamp !== '0'
+  })
+  if (!temDados) return
+  const text = backupText()
+  const tries = [last?.file || `${AUTO_DIR}/meaow-backup.json`, `${AUTO_DIR}/meaow-backup-${todayKey()}-${Date.now().toString(36)}.json`]
+  let lastError = ''
+  for (const file of tries) {
+    try {
+      await writeDocument(file, text)
+      saveAutoInfo({ at: Date.now(), file })
+      return
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : String(e)
+    }
+  }
+  saveAutoInfo({ at: Date.now(), file: tries[0], error: lastError || 'não deu pra gravar' })
+}
+
+let autoStarted = false
+/** liga o backup automático (chamado 1x ao abrir o app) */
+export function startAutoBackup() {
+  if (autoStarted || !isNativeApp()) return
+  autoStarted = true
+  setTimeout(() => void runAutoBackup(true), 5000)
+  onAppPause(() => void runAutoBackup())
 }

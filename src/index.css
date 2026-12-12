@@ -1,26 +1,371 @@
 @import "tailwindcss";
 
+/* fontes padrão (cara de computador antigo): VT323 no texto, Jersey 10 nos títulos. as duas são desenhadas pequenas,
+   então o size-adjust aumenta elas pra caber no mesmo tamanho das outras (o layout não muda).
+   "clássica" (em ~/perfil) volta pra JetBrains Mono + Pixelify Sans */
+@font-face { font-family: "meaow terminal"; src: url("./assets/fonts/vt323-latin-400-normal.woff2") format("woff2"); size-adjust: 128%; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "meaow terminal"; src: url("./assets/fonts/vt323-latin-ext-400-normal.woff2") format("woff2"); size-adjust: 128%; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "meaow titulo"; src: url("./assets/fonts/jersey-10-latin-400-normal.woff2") format("woff2"); size-adjust: 118%; font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "meaow titulo"; src: url("./assets/fonts/jersey-10-latin-ext-400-normal.woff2") format("woff2"); size-adjust: 118%; font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
 /* ===== design tokens =====
    fontes empacotadas via @fontsource (funcionam offline no APK)
-   cores: rosa bebê de fundo, verde SUAVE p/ destaques grandes,
-   neon só em texto sobre preto (cara de terminal) */
+   visual fofo de OS antigo em pixel art: cada card é uma janelinha com barra de título e três coraçõezinhos,
+   texto escuro do próprio tema (nada de preto), bordas finas com cantos de pixel.
+   as cores têm nome de PAPEL (fundo, destaque...): os valores abaixo são do tema rosa e cada tema troca lá embaixo.
+   as paletas vêm das referências escolhidas pro app, e cada uma vai do bem claro ao bem escuro:
+   - fundo (a área de trabalho) e janela (corpo dos cards) claros; faixa = barra de título; linha e sombra = moldura
+   - forte = o tom mais intenso (aba e opção escolhidas, com letra branca por cima, contraste 5:1 ou mais)
+   - destaque e barra = a cor que contrasta (botão principal, o que já foi feito, barras de progresso)
+   - tinta = o tom mais escuro da paleta, no lugar do preto */
 @theme {
+  --font-mono: "meaow terminal", "JetBrains Mono", ui-monospace, monospace;
+  --font-pixel: "meaow titulo", "Pixelify Sans", ui-monospace, monospace;
+
+  /* janelas */
+  --color-fundo: #FFE4F5;        /* fundo do app (a área de trabalho) */
+  --color-janela: #FFF7FC;       /* corpo dos cards */
+  --color-campo: #FFFFFF;        /* campos, botões e caixinhas (branco nos temas claros, cinza-escuro nos escuros) */
+  --color-faixa: #F8BBD6;        /* barra de título dos cards */
+  --color-linha: #EB9BBE;        /* bordas */
+  --color-sombra: #F5C6DA;       /* sombra pixel dos cards e botões */
+  --color-claro: #F3EAF8;        /* caixas de explicação, campo em foco */
+  /* cores fortes */
+  --color-forte: #CA217C;        /* selecionado (aba, opção): letra branca por cima */
+  --color-destaque: #C9B2DB;     /* botão principal, feito, [ ok ], [ ? ] aberto */
+  --color-barra: #E1688B;        /* barras de progresso, marca de hoje */
+  /* texto */
+  --color-tinta: #441900;        /* texto */
+  --color-tinta-suave: #87566A;  /* texto secundário */
+  --color-tinta-clara: #C8A2B6;  /* exemplo dentro do campo, desativado */
+  /* avisos: iguais em todos os temas claros (os escuros trocam por tons que aparecem no preto) */
+  --color-salmao: #FFB0B0;       /* atenção (atrasada, pendente) */
+  --color-perigo: #D2405F;       /* apagar, faltou dinheiro */
+
+  /* cores dos ícones do "meu computador" (Icone em src/ui.tsx).
+     cada ícone tem a cor dele de verdade (porquinho rosa, post-it amarelo, tela azul...);
+     o tema só puxa de leve esses tons (14% da cor forte) e entra inteiro num detalhe só (coraçãozinho, barra, ímã) */
+  --color-ic-traco: var(--color-tinta);
+  --color-ic-luz: #FFFFFF;
+  --color-ic-cor: var(--color-forte);
+  --color-ic-claro: color-mix(in oklab, #F1EFF4 90%, var(--color-forte));
+  --color-ic-cinza: color-mix(in oklab, #C9C4D0 86%, var(--color-forte));
+  --color-ic-grafite: color-mix(in oklab, #8D8796 86%, var(--color-forte));
+  --color-ic-rosa: color-mix(in oklab, #F7AFC6 88%, var(--color-forte));
+  --color-ic-rosa-escuro: color-mix(in oklab, #E2789A 88%, var(--color-forte));
+  --color-ic-amarelo: color-mix(in oklab, #FFE37E 88%, var(--color-forte));
+  --color-ic-amarelo-escuro: color-mix(in oklab, #EDB646 88%, var(--color-forte));
+  --color-ic-vermelho: color-mix(in oklab, #E9545A 88%, var(--color-forte));
+  --color-ic-vermelho-escuro: color-mix(in oklab, #B93A45 88%, var(--color-forte));
+  --color-ic-azul: color-mix(in oklab, #86CDF2 86%, var(--color-forte));
+  --color-ic-verde: color-mix(in oklab, #7FCF72 86%, var(--color-forte));
+  --color-ic-verde-escuro: color-mix(in oklab, #2E9A35 90%, var(--color-forte));
+  --color-ic-papel: color-mix(in oklab, #FFF9EA 92%, var(--color-forte));
+  --color-ic-madeira: color-mix(in oklab, #D59A63 88%, var(--color-forte));
+  --color-ic-madeira-escura: color-mix(in oklab, #A56A3E 88%, var(--color-forte));
+}
+
+/* a moldura é um svg (url não lê variável de cor), então cada tema leva o seu com a cor da linha */
+:root { --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23EB9BBE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E"); }
+
+/* ===== temas. o escolhido fica em <html data-tema="...">; a prévia do seletor usa o mesmo atributo numa div,
+   por isso o rosa também tem bloco próprio (dentro de uma prévia ele precisa voltar pros valores dele) =====
+   rosa: rosa-claro, lavanda e fúcsia, texto castanho
+   framboesa: rosa-antigo, malva e framboesa escura, texto café
+   chocolate: caramelo, rosa-malva e laranja, forte e texto chocolate
+   morango: creme, rosa-morango e verde-folha, forte vermelho
+   mirtilo: lavanda-azulada, creme e azul royal, texto marinho
+   uva: lilás, roxo-azulado e roxo vivo, texto índigo
+   amora: rosa-metálico, pink e lilás, forte amora, texto roxo-escuro
+   algodão: rosa-blush e azul-cristal, texto chocolate
+   cereja: amêndoa, rosa-pérola e rubi, texto escarlate-escuro
+   figo: rosa-empoeirado, lavanda-antiga e taupe, forte cor de fígado
+   hortênsia: pervinca, azul-aço e índigo, texto carvão
+   outono: taupe, laranja-cerveja e vermelho-sangue
+   escuros (fundo preto, letra clara; o papel das notas continua claro):
+   preto: só tons de preto e cinza
+   noite: preto, azul-cetáceo, ameixa e carmim
+   brasa: preto, bordô, vermelho e laranja */
+[data-tema="rosa"] {
+  --color-fundo: #FFE4F5; --color-janela: #FFF7FC; --color-campo: #FFFFFF; --color-faixa: #F8BBD6; --color-linha: #EB9BBE; --color-sombra: #F5C6DA; --color-claro: #F3EAF8;
+  --color-forte: #CA217C; --color-destaque: #C9B2DB; --color-barra: #E1688B;
+  --color-tinta: #441900; --color-tinta-suave: #87566A; --color-tinta-clara: #C8A2B6;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23EB9BBE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="framboesa"] {
+  --color-fundo: #F2DCEF; --color-janela: #FDF6FB; --color-campo: #FFFFFF; --color-faixa: #E6BCDA; --color-linha: #CF93BF; --color-sombra: #E2B8D6; --color-claro: #F8EAF5;
+  --color-forte: #7E2A53; --color-destaque: #DCA8CF; --color-barra: #BA71A2;
+  --color-tinta: #461D3A; --color-tinta-suave: #7A4E6E; --color-tinta-clara: #BFA0B8;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23CF93BF' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="chocolate"] {
+  --color-fundo: #F7E4CF; --color-janela: #FFF9EE; --color-campo: #FFFFFF; --color-faixa: #E9C3A6; --color-linha: #C99A7C; --color-sombra: #E8CDB3; --color-claro: #FBEFE2;
+  --color-forte: #7A3B2E; --color-destaque: #F3C9C4; --color-barra: #D9784A;
+  --color-tinta: #45151B; --color-tinta-suave: #80484D; --color-tinta-clara: #C8A08F;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23E09AA9' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="morango"] {
+  --color-fundo: #FFF3E6; --color-janela: #FFFFF3; --color-campo: #FFFFFF; --color-faixa: #FFC9C2; --color-linha: #F0A098; --color-sombra: #F6CDBF; --color-claro: #F1FAE2;
+  --color-forte: #A30002; --color-destaque: #CDEFA4; --color-barra: #4E9F2B;
+  --color-tinta: #4A1D12; --color-tinta-suave: #7C4A3E; --color-tinta-clara: #C9A99A;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23F0A098' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="mirtilo"] {
+  --color-fundo: #E2E5FB; --color-janela: #FAFAFF; --color-campo: #FFFFFF; --color-faixa: #C7D4F8; --color-linha: #9EB3EE; --color-sombra: #C0CCF3; --color-claro: #F3EFE6;
+  --color-forte: #1747BB; --color-destaque: #D0C5F4; --color-barra: #276CE4;
+  --color-tinta: #14285E; --color-tinta-suave: #4A5A8E; --color-tinta-clara: #A3ADD0;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%239EB3EE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="uva"] {
+  --color-fundo: #EBE4FD; --color-janela: #FBF9FF; --color-campo: #FFFFFF; --color-faixa: #D3C6F8; --color-linha: #ACA2E6; --color-sombra: #CEC6F2; --color-claro: #F3EEFF;
+  --color-forte: #7546E8; --color-destaque: #C2B4F4; --color-barra: #8E6CF0;
+  --color-tinta: #2D1C7F; --color-tinta-suave: #5A4E9C; --color-tinta-clara: #ADA4D8;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23ACA2E6' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="amora"] {
+  --color-fundo: #F8DCE6; --color-janela: #FFF5F8; --color-campo: #FFFFFF; --color-faixa: #EDABBE; --color-linha: #DC8DAE; --color-sombra: #EDB7C8; --color-claro: #F6EAF6;
+  --color-forte: #872D72; --color-destaque: #CBB8E4; --color-barra: #DE5C8F;
+  --color-tinta: #411E57; --color-tinta-suave: #74507F; --color-tinta-clara: #C4A3BC;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23DC8DAE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+
+
+[data-tema="algodao"] {
+  --color-fundo: #FBE3E9; --color-janela: #FFF7F9; --color-campo: #FFFFFF; --color-faixa: #F2B6C4; --color-linha: #DE8FA3; --color-sombra: #F1C2CE; --color-claro: #E4F1F5;
+  --color-forte: #477698; --color-destaque: #BFDCE6; --color-barra: #599AAF;
+  --color-tinta: #5F1E30; --color-tinta-suave: #8A5563; --color-tinta-clara: #C9A3AD;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23DE8FA3' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="cereja"] {
+  --color-fundo: #F6E4DA; --color-janela: #FFF8F4; --color-campo: #FFFFFF; --color-faixa: #E2B3C2; --color-linha: #C98593; --color-sombra: #E8C3C3; --color-claro: #FBEDE6;
+  --color-forte: #781727; --color-destaque: #F2C9B5; --color-barra: #AC5667;
+  --color-tinta: #4E0714; --color-tinta-suave: #844A55; --color-tinta-clara: #C79AA2;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23C98593' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="figo"] {
+  --color-fundo: #F2E3E7; --color-janela: #FCF7F8; --color-campo: #FFFFFF; --color-faixa: #E1BFCA; --color-linha: #B39CA5; --color-sombra: #DCC6CD; --color-claro: #F3ECEA;
+  --color-forte: #724E4D; --color-destaque: #DCCBBF; --color-barra: #7C6B72;
+  --color-tinta: #463B40; --color-tinta-suave: #6D5F66; --color-tinta-clara: #B5A6AD;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23B39CA5' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="hortensia"] {
+  --color-fundo: #E3E9F8; --color-janela: #F8FAFF; --color-campo: #FFFFFF; --color-faixa: #C0CDEC; --color-linha: #9AA6DA; --color-sombra: #C3CCEB; --color-claro: #EDF2FB;
+  --color-forte: #2F3A6E; --color-destaque: #ABC4E6; --color-barra: #7174B9;
+  --color-tinta: #302F38; --color-tinta-suave: #5B5D74; --color-tinta-clara: #A4A9C4;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%239AA6DA' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="outono"] {
+  --color-fundo: #F3EBDD; --color-janela: #FFFBF4; --color-campo: #FFFFFF; --color-faixa: #DCC8A4; --color-linha: #C4AE85; --color-sombra: #E2D3B5; --color-claro: #F8EFDF;
+  --color-forte: #A41917; --color-destaque: #F6C68A; --color-barra: #EE8B1A;
+  --color-tinta: #33302E; --color-tinta-suave: #6E6252; --color-tinta-clara: #B3A893;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23C4AE85' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="preto"] {
+  --color-fundo: #0E0E12; --color-janela: #17171D; --color-campo: #1E1E25; --color-faixa: #2A2A33; --color-linha: #43434F; --color-sombra: #000000; --color-claro: #202028;
+  --color-forte: #6A6A7A; --color-destaque: #3C3C48; --color-barra: #B8B8C8;
+  --color-tinta: #EEEEF3; --color-tinta-suave: #A8A8B5; --color-tinta-clara: #6E6E7C;
+  --color-salmao: #7D2B3A; --color-perigo: #E8486A; color-scheme: dark;
+  --color-ic-traco: #0B0A0E;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%2343434F' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="noite"] {
+  --color-fundo: #07050C; --color-janela: #0F1328; --color-campo: #161A33; --color-faixa: #4A0C3A; --color-linha: #6B1E55; --color-sombra: #000000; --color-claro: #1A1530;
+  --color-forte: #AA0235; --color-destaque: #5A0A44; --color-barra: #E0306A;
+  --color-tinta: #F7E4EC; --color-tinta-suave: #C9A5B8; --color-tinta-clara: #7A5A6E;
+  --color-salmao: #8A1C3C; --color-perigo: #E8486A; color-scheme: dark;
+  --color-ic-traco: #0B0A0E;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%236B1E55' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="brasa"] {
+  --color-fundo: #0A0303; --color-janela: #170707; --color-campo: #1D0808; --color-faixa: #4A0A0A; --color-linha: #7B0205; --color-sombra: #000000; --color-claro: #220B0B;
+  --color-forte: #BB040B; --color-destaque: #5C0A0B; --color-barra: #F94B24;
+  --color-tinta: #FCE9E2; --color-tinta-suave: #D9A69A; --color-tinta-clara: #8A5248;
+  --color-salmao: #8A2A14; --color-perigo: #E8486A; color-scheme: dark;
+  --color-ic-traco: #0B0A0E;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%237B0205' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+/* paletas novas (as 6 mandadas depois): oliva, orquídea, hortelã, carmesim, e os escuros pink e laranja */
+[data-tema="matcha"] {
+  --color-fundo: #FBE3E6; --color-janela: #FBFBF4; --color-campo: #FFFFFF; --color-faixa: #C9D2AE; --color-linha: #9FAA7E; --color-sombra: #DCE2C8; --color-claro: #F3F3E9;
+  --color-forte: #626749; --color-destaque: #FBD1D5; --color-barra: #EA6F9E;
+  --color-tinta: #3D4130; --color-tinta-suave: #6A6F55; --color-tinta-clara: #B3B79E;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%239FAA7E' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="orquidea"] {
+  --color-fundo: #E4E8DC; --color-janela: #FAFBF7; --color-campo: #FFFFFF; --color-faixa: #D6C9DA; --color-linha: #B39FBA; --color-sombra: #CCCBC7; --color-claro: #EEF1EA;
+  --color-forte: #7D4F8F; --color-destaque: #C9CFB4; --color-barra: #A577B5;
+  --color-tinta: #3A2D41; --color-tinta-suave: #6B5C70; --color-tinta-clara: #B5ABB8;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23B39FBA' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="hortela"] {
+  --color-fundo: #D1EACD; --color-janela: #F4FBF2; --color-campo: #FFFFFF; --color-faixa: #A5C4B4; --color-linha: #7E9E8D; --color-sombra: #B5D3BF; --color-claro: #E6F3E3;
+  --color-forte: #7C5687; --color-destaque: #D9C6DE; --color-barra: #5E9C78;
+  --color-tinta: #382D27; --color-tinta-suave: #5E5650; --color-tinta-clara: #9FB0A3;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%237E9E8D' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="marinheiro"] {
+  --color-fundo: #F4E9E1; --color-janela: #FFFDF4; --color-campo: #FFFFFF; --color-faixa: #E8B9B5; --color-linha: #C97875; --color-sombra: #E7CFC5; --color-claro: #E3EFF3;
+  --color-forte: #9B1F39; --color-destaque: #BCD9E5; --color-barra: #2D7895;
+  --color-tinta: #011343; --color-tinta-suave: #3E4C72; --color-tinta-clara: #A6AEC4;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23C97875' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="chiclete"] {
+  --color-fundo: #010103; --color-janela: #120D12; --color-campo: #1C141B; --color-faixa: #3D1528; --color-linha: #6E2447; --color-sombra: #000000; --color-claro: #1F1520;
+  --color-forte: #CF3C72; --color-destaque: #5A1D3A; --color-barra: #FA91B2;
+  --color-tinta: #FFD9E6; --color-tinta-suave: #C4BECA; --color-tinta-clara: #7D6A75;
+  --color-salmao: #7A2440; --color-perigo: #FF5C8A; color-scheme: dark;
+  --color-ic-traco: #0B0A0E;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%236E2447' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="crepusculo"] {
+  --color-fundo: #0D0C12; --color-janela: #0E1A28; --color-campo: #132233; --color-faixa: #203C47; --color-linha: #2F5866; --color-sombra: #000000; --color-claro: #142636;
+  --color-forte: #C4471B; --color-destaque: #5A2A16; --color-barra: #FFB054;
+  --color-tinta: #FCEBDD; --color-tinta-suave: #B9C4CC; --color-tinta-clara: #5D6E78;
+  --color-salmao: #7A3418; --color-perigo: #FF7A5C; color-scheme: dark;
+  --color-ic-traco: #0B0A0E;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%232F5866' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+/* ~/erva: não é escolhível; a tela entra nele sozinha (verde de propósito, kkk) */
+[data-tema="erva"] {
+  --color-fundo: #CFE6C4; --color-janela: #F3FAEE; --color-campo: #FFFFFF; --color-faixa: #9FCB8C; --color-linha: #4F8A4A; --color-sombra: #A6CC96; --color-claro: #E2F2D9;
+  --color-forte: #2F6B35; --color-destaque: #C7E8A6; --color-barra: #5BAA4E;
+  --color-tinta: #1E2E1B; --color-tinta-suave: #4A5E45; --color-tinta-clara: #93AD8B;
+  --color-salmao: #F3C9A6;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%234F8A4A' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+/* paletas da terceira leva: cacau (chocolate e rosa), camélia (menta ao carmim), romã (creme e vermelhos); escuros ameixa, naval e ametista */
+[data-tema="cacau"] {
+  --color-fundo: #F4D9E6; --color-janela: #FFF9FB; --color-campo: #FFFFFF; --color-faixa: #EBBDD3; --color-linha: #CE8DAE; --color-sombra: #E9C5D6; --color-claro: #E6EFE8;
+  --color-forte: #643E35; --color-destaque: #DCD5EE; --color-barra: #C9659A;
+  --color-tinta: #4A2C25; --color-tinta-suave: #7C5A52; --color-tinta-clara: #C3A6A8;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23CE8DAE' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="camelia"] {
+  --color-fundo: #D5E6E2; --color-janela: #F8FCFB; --color-campo: #FFFFFF; --color-faixa: #BECBD4; --color-linha: #9EA4B8; --color-sombra: #C2D4D2; --color-claro: #EAF3F0;
+  --color-forte: #A41E3A; --color-destaque: #E6C9D0; --color-barra: #B24E68;
+  --color-tinta: #33283A; --color-tinta-suave: #615868; --color-tinta-clara: #A8AEB9;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%239EA4B8' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="roma"] {
+  --color-fundo: #F6E8CF; --color-janela: #FFFBF3; --color-campo: #FFFFFF; --color-faixa: #F1BEC4; --color-linha: #D9899A; --color-sombra: #EDD4B8; --color-claro: #FCF0E4;
+  --color-forte: #742330; --color-destaque: #F7C7CC; --color-barra: #C33A57;
+  --color-tinta: #4A141C; --color-tinta-suave: #80444C; --color-tinta-clara: #CBA39C;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23D9899A' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="ameixa"] {
+  --color-fundo: #1A0918; --color-janela: #260F22; --color-campo: #30152B; --color-faixa: #4A1428; --color-linha: #6E2A4A; --color-sombra: #000000; --color-claro: #2C1429;
+  --color-forte: #A13C66; --color-destaque: #5E1F3A; --color-barra: #E39AB2;
+  --color-tinta: #FBF0DC; --color-tinta-suave: #D2B9B6; --color-tinta-clara: #7C5B68;
+  --color-salmao: #6E2238; --color-perigo: #FF6B8A; color-scheme: dark;
+  --color-ic-traco: #0B0A0E;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%236E2A4A' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="naval"] {
+  --color-fundo: #11151C; --color-janela: #19212C; --color-campo: #212B38; --color-faixa: #24303F; --color-linha: #3F4C5F; --color-sombra: #000000; --color-claro: #1E2734;
+  --color-forte: #A8363F; --color-destaque: #4A2A31; --color-barra: #D9CFC3;
+  --color-tinta: #F0E9DF; --color-tinta-suave: #AFB7C3; --color-tinta-clara: #5F6B7C;
+  --color-salmao: #6A2A30; --color-perigo: #FF6B6B; color-scheme: dark;
+  --color-ic-traco: #0B0A0E;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%233F4C5F' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+[data-tema="ametista"] {
+  --color-fundo: #161323; --color-janela: #1F1B32; --color-campo: #28233F; --color-faixa: #3A2E51; --color-linha: #5B4579; --color-sombra: #000000; --color-claro: #241F39;
+  --color-forte: #8259A8; --color-destaque: #3E1737; --color-barra: #A67EBE;
+  --color-tinta: #F2EAF8; --color-tinta-suave: #BFB2D0; --color-tinta-clara: #6D6386;
+  --color-salmao: #5A2050; --color-perigo: #FF6B9A; color-scheme: dark;
+  --color-ic-traco: #0B0A0E;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%235B4579' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+}
+/* temas escuros: o papel das notas continua papel (claro, com letra escura), como uma folha em cima da mesa */
+:is([data-tema="preto"], [data-tema="noite"], [data-tema="brasa"], [data-tema="chiclete"], [data-tema="crepusculo"], [data-tema="ameixa"], [data-tema="naval"], [data-tema="ametista"]) .papel {
+  --color-tinta: #2E2A33; --color-tinta-suave: #5E5866; --color-tinta-clara: #A39FAB;
+  --color-campo: #FFFFFF; --color-claro: #F4F1F6; --color-linha: #CFC9D6; --color-sombra: #E4E0EA;
+  --moldura: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='6' shape-rendering='crispEdges'%3E%3Cpath fill='%23CFC9D6' d='M2 0h2v2H2zM0 2h2v2H0zM4 2h2v2H4zM2 4h2v2H2z'/%3E%3C/svg%3E");
+  color: var(--color-tinta);
+}
+
+/* moldura pixel: borda de 2px na cor da linha, com os cantos "comidos" (o canto arredondado da pixel art).
+   o fundo não passa por baixo da borda, então o canto fica vazado */
+@utility moldura {
+  border-width: 2px;
+  border-style: solid;
+  border-image-source: var(--moldura);
+  border-image-slice: 2;
+  border-image-width: 2px;
+  border-image-repeat: stretch;
+  background-clip: padding-box;
+}
+
+/* bloco cheio com os cantos de pixel (aba ativa) */
+@utility cantos {
+  clip-path: polygon(2px 0, calc(100% - 2px) 0, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 0 calc(100% - 2px), 0 2px);
+}
+
+/* ===== cara de computador antigo ===== */
+:root { --relevo-luz: rgba(255, 255, 255, 0.7); }
+:is([data-tema="preto"], [data-tema="noite"], [data-tema="brasa"], [data-tema="chiclete"], [data-tema="crepusculo"], [data-tema="ameixa"], [data-tema="naval"], [data-tema="ametista"]) { --relevo-luz: rgba(255, 255, 255, 0.14); }
+
+/* botão em relevo: luz em cima/esquerda, sombra embaixo/direita (como os botões dos sistemas antigos); apertado, afunda */
+@utility relevo {
+  box-shadow: inset 2px 2px 0 0 var(--relevo-luz), inset -2px -2px 0 0 color-mix(in oklab, var(--color-linha) 55%, transparent), 2px 2px 0 0 var(--color-sombra);
+  &:active:not(:disabled) {
+    box-shadow: inset 2px 2px 0 0 color-mix(in oklab, var(--color-linha) 55%, transparent), inset -1px -1px 0 0 var(--relevo-luz);
+  }
+}
+/* campo rebaixado (onde se digita) */
+@utility afundado {
+  box-shadow: inset 2px 2px 0 0 color-mix(in oklab, var(--color-linha) 35%, transparent);
+}
+/* área de trabalho: uma trama de pontinhos de pixel bem sutil */
+@utility mesa {
+  background-color: var(--color-fundo);
+  background-image: linear-gradient(color-mix(in oklab, var(--color-linha) 30%, transparent) 0 0);
+  background-size: 2px 2px;
+  background-repeat: repeat;
+  -webkit-mask: none;
+  background-image: radial-gradient(color-mix(in oklab, var(--color-linha) 38%, transparent) 0 1px, transparent 1px);
+  background-size: 10px 10px;
+  background-position: 0 0;
+}
+
+/* a VT323 não tem negrito: em vez do negrito borrado do navegador, a letra é repetida 1px pro lado (negrito de pixel) */
+html:not([data-fonte="classica"]) :is(b, strong, .font-bold, .font-semibold) { font-synthesis-weight: none; text-shadow: 0.06em 0 0 currentColor; }
+html:not([data-fonte="classica"]) .font-pixel { text-shadow: none; }
+
+/* efeitos do card do perfil (ganhos nas missões) */
+/* tela de tubo (ligada em ~/perfil, por cima do app todo): linhas de varredura + cantinhos escurecidos */
+.tela-tubo {
+  background:
+    radial-gradient(ellipse at center, transparent 62%, color-mix(in oklab, var(--color-linha) 16%, transparent) 100%),
+    repeating-linear-gradient(to bottom, transparent 0 2px, color-mix(in oklab, var(--color-linha) 11%, transparent) 2px 3px);
+}
+.efeito-arcoiris {
+  background: linear-gradient(to right, #F59AB5 0 16.6%, #F8C48C 16.6% 33.3%, #F8E58C 33.3% 50%, #A8DC9A 50% 66.6%, #9CC9F2 66.6% 83.3%, #C3A8EE 83.3%);
+}
+@keyframes pisca { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.efeito-pisca { animation: pisca 1.1s steps(4) infinite; }
+@keyframes sobe { 0% { transform: translateY(18px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-26px); opacity: 0; } }
+.efeito-sobe { animation: sobe 1.5s steps(8) infinite; }
+@media (prefers-reduced-motion: reduce) { .efeito-pisca, .efeito-sobe { animation: none; opacity: 0.8; } }
+
+::selection { background: var(--color-destaque); }
+
+[data-fonte="classica"] {
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-pixel: "Pixelify Sans", "JetBrains Mono", ui-monospace, monospace;
-
-  --color-rosa: #FFD1DC;
-  --color-rosa-claro: #FFF0F5;
-  --color-verde: #BDF3AB;
-  --color-verde-barra: #7FDB6A;
-  --color-verde-neon: #39FF14;
-  --color-salmao: #FFB0B0;
 }
 
 html, body, #root { height: 100%; }
+/* a página em si nunca rola (só o <main>): assim o teclado não consegue deixar o topo preso fora da tela */
+html, body { overflow: hidden; overscroll-behavior: none; }
 body {
   margin: 0;
-  background: var(--color-rosa, #FFD1DC);
-  color: #111;
+  background: var(--color-fundo, #FFE4F5);
+  color: var(--color-tinta);
   font-family: var(--font-mono);
   -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
@@ -42,15 +387,16 @@ body {
   to { opacity: 1; transform: none; }
 }
 .screen-in { animation: screen-in 180ms steps(3, end) both; }
+/* aviso em cima da barra de abas: sobe em 2 "quadros" (só movimento: mesmo se a animação travar, ele aparece) */
+@keyframes toast-in {
+  from { transform: translateY(10px); }
+  to { transform: none; }
+}
+.toast-in { animation: toast-in 140ms steps(2, end) both; }
 
-/* equalizador 8-bit do last.fm */
-@keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
-.eq span { animation: eq 900ms steps(4) infinite; }
-.eq span:nth-child(2) { animation-delay: -300ms; }
-.eq span:nth-child(3) { animation-delay: -600ms; }
 
 @media (prefers-reduced-motion: reduce) {
-  .screen-in, .cursor-blink, .eq span { animation: none; }
+  .screen-in, .toast-in, .cursor-blink { animation: none; }
 }
 
 /* Rich text das notas (o preflight do Tailwind zera listas) */
@@ -61,9 +407,9 @@ body {
 .rich i, .rich em { font-style: italic; }
 .rich input[type="checkbox"] {
   width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px;
-  accent-color: #7FDB6A;
+  accent-color: var(--color-forte);
 }
-.rich:empty::before { content: attr(data-placeholder); color: #9ca3af; }
+.rich:empty::before { content: attr(data-placeholder); color: var(--color-tinta-clara); }
 .rich:focus { outline: none; }
 
 /* texto sobre o contêiner translúcido das notas com estampa: contorno branco suave = leitura fácil */
@@ -71,3 +417,15 @@ body {
 
 /* adesivos: arrastar sem rolar a página */
 .sticker { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+/* campos de data e hora: sem a setinha nativa (no Android ela fica colada na borda); a nossa entra pelo <Field>.
+   o seletor nativo continua abrindo ao tocar em qualquer parte do campo */
+.campo-data { -webkit-appearance: none; appearance: none; position: relative; text-align: left; }
+.campo-data::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.campo-data::-webkit-inner-spin-button, .campo-data::-webkit-clear-button { display: none; }
+.campo-data::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.campo-data::-webkit-datetime-edit { padding: 0; }
+
+/* a fonte pixel junta "fi" num símbolo só (que parece um A: "~/Anancas", "perAl"). sem ligaduras em lugar nenhum */
+html, body, button, input, textarea, select { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "dlig" 0; }
+.font-pixel { font-variant-ligatures: none; font-feature-settings: "liga" 0, "clig" 0, "dlig" 0, "calt" 0; }

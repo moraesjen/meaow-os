@@ -1,0 +1,9 @@
+
+  VITE v6.4.6  ready in 1268 ms
+
+  ➜  Local:   http://localhost:5199/
+  ➜  Network: use --host to expose
+3:05:07 AM [vite] (client) hmr update /src/screens/StatsCasa.tsx, /src/index.css
+3:05:16 AM [vite] (client) hmr update /src/screens/StatsCasa.tsx, /src/index.css
+3:05:32 AM [vite] (client) page reload README.md
+3:05:38 AM [vite] (client) page reload README.md

@@ -1,0 +1,136 @@
+# Monta o APK do meaow a cada push (ou à mão, em Actions > apk android > Run workflow).
+# O APK fica na release "apk" do repositório (meaow.apk) e também como artefato da execução.
+# A cópia com o nome antigo (jennyfer-os.apk) saiu: a release fica só com o meaow.apk.
+name: apk android
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: instalar dependências
+        run: npm install --no-audit --no-fund
+
+      - name: montar o app (web)
+        # número da versão (aparece em ~/perfil): 0.1.<nº da execução>
+        env:
+          APP_VERSION: 0.1.${{ github.run_number }}
+        run: npm run build
+
+      - name: criar o projeto android
+        run: |
+          npx cap add android
+          # tela de abertura: o gatinho de assets/logo.png no fundo rosa (os ícones gerados aqui ficam só de reserva)
+          npx --yes @capacitor/assets@3 generate --android \
+            --iconBackgroundColor '#FFFFFF' --iconBackgroundColorDark '#FFFFFF' \
+            --splashBackgroundColor '#FFE4F5' --splashBackgroundColorDark '#FFE4F5' \
+            || echo "aviso: ícones não gerados, usando o padrão do Capacitor"
+          # barras do sistema rosa com ícones escuros, e o app não passa por baixo delas
+          STYLES=android/app/src/main/res/values/styles.xml
+          sed -i 's|\(<style name="AppTheme.NoActionBar"[^>]*>\)|\1\n        <item name="android:statusBarColor">#FFE4F5</item>\n        <item name="android:navigationBarColor">#FFFFFF</item>\n        <item name="android:windowLightStatusBar">true</item>\n        <item name="android:windowLightNavigationBar">true</item>\n        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>|' "$STYLES"
+          npx cap sync android
+          # ícone do app: o gatinho pixel-art de android-res/ (nítido em cada densidade; sai do scripts/gen-assets.ps1)
+          cp -r android-res/. android/app/src/main/res/
+          MANIFEST=android/app/src/main/AndroidManifest.xml
+          sed -i 's|@mipmap/ic_launcher_round"|@mipmap/meaow_icon_round"|g; s|@mipmap/ic_launcher"|@mipmap/meaow_icon"|g' "$MANIFEST"
+          grep -n 'android:icon\|android:roundIcon' "$MANIFEST" || true
+          grep -q '@mipmap/meaow_icon"' "$MANIFEST" || echo "aviso: ícone do gatinho não aplicado, fica o gerado a partir do logo"
+          # backup automático em Documentos/meaow: Android 10 ou mais antigo precisa da permissão de gravar
+          sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|&\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />|' "$MANIFEST"
+          sed -i 's|<application|<application android:requestLegacyExternalStorage="true"|' "$MANIFEST"
+          # teclado: a tela encolhe (em vez de empurrar o app pra cima e esconder o topo, que ficava preso)
+          sed -i 's|<activity|<activity android:windowSoftInputMode="adjustResize"|' "$MANIFEST"
+          grep -q 'adjustResize' "$MANIFEST" || { echo "erro: não consegui ligar o adjustResize"; exit 1; }
+
+      - name: número da versão (cada APK novo é maior que o anterior, senão o Android não atualiza)
+        run: |
+          GRADLE=android/app/build.gradle
+          # 100 + nº da execução: sempre sobe, e fica acima do versionCode 1 dos APKs antigos
+          sed -i -E "s/versionCode [0-9]+/versionCode $((100 + ${{ github.run_number }}))/; s/versionName \"[^\"]*\"/versionName \"0.1.${{ github.run_number }}\"/" "$GRADLE"
+          grep -n 'versionCode\|versionName' "$GRADLE"
+          grep -q "versionCode $((100 + ${{ github.run_number }}))" "$GRADLE" || { echo "erro: não consegui mudar o versionCode"; exit 1; }
+
+      - name: chave fixa de assinatura (cada APK novo instala por cima do anterior, sem perder os dados)
+        run: |
+          # NUNCA gerar outra chave: um APK com chave diferente não instala por cima (teria que desinstalar e perder os dados)
+          if [ ! -f android-keystore/debug.keystore ]; then
+            echo "erro: android-keystore/debug.keystore sumiu. traga ela de volta de um commit antigo (git checkout 45bda7d -- android-keystore)"
+            exit 1
+          fi
+          # antes a chave era só copiada pra ~/.android, e o Gradle não lia de lá: cada APK saía com uma chave nova
+          # (por isso o Android dizia "conflito com um pacote já existente"). agora o build.gradle aponta pra ela
+          cat >> android/app/build.gradle <<'GRADLE'
+
+          // meaow: sempre a mesma chave (android-keystore/ na raiz do repositório)
+          android {
+              signingConfigs {
+                  meaow {
+                      storeFile rootProject.file('../android-keystore/debug.keystore')
+                      storePassword 'android'
+                      keyAlias 'androiddebugkey'
+                      keyPassword 'android'
+                  }
+              }
+              buildTypes {
+                  debug { signingConfig signingConfigs.meaow }
+                  release { signingConfig signingConfigs.meaow }
+              }
+          }
+          GRADLE
+          tail -20 android/app/build.gradle
+
+      - name: montar o APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: dar nome ao arquivo
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk meaow.apk
+
+      - name: conferir a assinatura (o APK tem que ter a chave fixa, senão não atualiza por cima)
+        run: |
+          esperado=$(keytool -list -v -keystore android-keystore/debug.keystore -storepass android -alias androiddebugkey | grep 'SHA256:' | head -1 | awk '{print $2}')
+          veio=$(keytool -printcert -jarfile meaow.apk | grep 'SHA256:' | head -1 | awk '{print $2}')
+          echo "chave fixa: $esperado"
+          echo "APK:        $veio"
+          if [ -z "$veio" ] || [ "$esperado" != "$veio" ]; then
+            echo "erro: o APK não saiu com a chave fixa. não publico pra não obrigar a desinstalar"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meaow-apk
+          path: meaow.apk
+
+      - name: publicar na release "apk"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="APK mais recente do meaow: baixe meaow.apk no celular e instale (vai por cima da versão anterior, sem perder os dados)."
+          gh release view apk >/dev/null 2>&1 || gh release create apk --target "$GITHUB_SHA" --prerelease --title "meaow (android)" --notes "$NOTES"
+          gh release edit apk --title "meaow (android)" --notes "$NOTES" || echo "aviso: não consegui renomear a release"
+          gh release upload apk meaow.apk --clobber
+          # apaga a cópia com o nome antigo que ficou de versões anteriores (se já não existir, segue normal)
+          gh release delete-asset apk jennyfer-os.apk --yes || echo "jennyfer-os.apk já não estava na release"

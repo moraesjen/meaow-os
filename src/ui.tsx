@@ -1,33 +1,87 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
 import type { MoodId, Profile } from './types'
-import { DAY_PRESETS, DIAS, DIAS_LETRA, moodSrc, NEON, SEMANA } from './data'
+import { BARRA, DAY_PRESETS, DIAS, DIAS_LETRA, moodLabel, SEMANA } from './data'
 import { formatMoneyInput } from './lib'
 
 /* ============================================================
    Design system 8-bit: pixel cards, botões de texto, campos
+   cada card é uma janelinha de OS antigo: barra de título com três coraçõezinhos
    ============================================================ */
 
-/** moldura do pixel card (sem fundo) — use quando o card tiver cor de destaque */
-export const CARD_FRAME = 'border-[3px] border-black rounded-none shadow-[4px_4px_0px_0px_#000000]'
-export const CARD = `bg-white ${CARD_FRAME}`
+/** moldura do pixel card (sem fundo): borda com cantos de pixel + sombra suave. use sozinha quando o card tiver cor de destaque */
+export const CARD_FRAME = 'moldura shadow-[3px_3px_0_0_var(--color-sombra)]'
+export const CARD = `bg-janela ${CARD_FRAME}`
 
-export function PixelCard({ title, action, children, className = '', bodyClass = 'p-4', headerClass = '', style }: {
+/** coração pixel 7x6 (sem contorno, como os da barra de título das janelinhas) */
+const CORACAO_D = 'M1 0h2v1h1V0h2v1h1v2H6v1H5v1H4v1H3V5H2V4H1V3H0V1h1z'
+export const Coracao = ({ className = 'h-[9px] w-[10.5px]', cor = 'fill-forte' }: { className?: string; cor?: string }) => (
+  <svg viewBox="0 0 7 6" className={`shrink-0 ${className}`} shapeRendering="crispEdges" aria-hidden>
+    <path d={CORACAO_D} className={cor} />
+  </svg>
+)
+
+/**
+ * os três coraçõezinhos da barra de título (forte, contraste e branco).
+ * meio: troca o do meio quando a barra já é da cor de contraste · ultimo: troca o branco quando o fundo é quase branco
+ */
+export const Coracoes = ({ meio = 'fill-destaque', ultimo = 'fill-white', className = '', tamanho }: { meio?: string; ultimo?: string; className?: string; tamanho?: string }) => (
+  <span className={`flex shrink-0 items-center gap-[3px] ${className}`} aria-hidden>
+    <Coracao className={tamanho} cor="fill-forte" />
+    <Coracao className={tamanho} cor={meio} />
+    <Coracao className={tamanho} cor={ultimo} />
+  </span>
+)
+
+/** os três botõezinhos de janela (minimizar, maximizar, fechar) da barra de título: só enfeite */
+const DESENHO_BOTAO = { min: 'M2 6h5v1H2z', max: 'M2 2h5v5H2zM3 3v3h3V3z', x: 'M2 2h1v1H2zM6 2h1v1H6zM3 3h1v1H3zM5 3h1v1H5zM4 4h1v1H4zM3 5h1v1H3zM5 5h1v1H5zM2 6h1v1H2zM6 6h1v1H6z' }
+export function BotoesJanela() {
+  return (
+    <span className="flex shrink-0 gap-1" aria-hidden>
+      {(['min', 'max', 'x'] as const).map((k) => (
+        <svg key={k} viewBox="0 0 9 9" className="h-[18px] w-[18px] moldura relevo bg-campo" shapeRendering="crispEdges">
+          <path d={DESENHO_BOTAO[k]} className="fill-tinta" fillRule="evenodd" />
+        </svg>
+      ))}
+    </span>
+  )
+}
+
+export function PixelCard({ title, action, help, children, className = '', bodyClass = 'p-4', headerClass = '', style }: {
   title?: ReactNode
   action?: ReactNode
+  /** "como funciona" do card: fica escondido atrás de um [ ? ] ao lado do título */
+  help?: ReactNode
   children: ReactNode
   className?: string
   bodyClass?: string
   headerClass?: string
   style?: CSSProperties
 }) {
+  const [helpOpen, setHelpOpen] = useState(false)
+  // barra de título na cor de faixa do tema; um headerClass com cor própria (ex: bg-destaque) fica no lugar dela
+  const corPropria = /(^|\s)bg-/.test(headerClass)
   return (
     <section className={`${CARD} ${className}`} style={style}>
       {title != null && (
-        <header className={`flex min-h-[48px] items-center justify-between gap-2 border-b-[3px] border-black px-4 py-1 ${headerClass}`}>
-          <h2 className="flex min-w-0 items-center gap-2 font-pixel text-xl leading-none lowercase">{title}</h2>
-          {action && <div className="shrink-0">{action}</div>}
+        <header className={`flex min-h-[48px] items-center justify-between gap-2 border-b-2 border-linha px-3 py-1 ${corPropria ? '' : 'bg-faixa'} ${headerClass}`}>
+          <div className="flex min-w-0 items-center gap-2">
+            <Coracoes meio={corPropria ? 'fill-white' : 'fill-destaque'} />
+            <div className="flex min-w-0 items-center gap-2.5">
+              {/* título comprido corta com reticências em vez de passar por cima do [ ? ] e dos botões */}
+              <h2 className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap font-pixel text-xl leading-none lowercase [&>*]:inline-flex [&>*]:align-middle">{title}</h2>
+              {help != null && <QBtn open={helpOpen} onClick={() => setHelpOpen((o) => !o)} />}
+            </div>
+          </div>
+          {/* os botõezinhos de janela são enfeite: só com título curto (senão o título é cortado por causa deles) */}
+          {action ? <div className="shrink-0">{action}</div> : typeof title === 'string' && title.length + (help != null ? 5 : 0) <= 17 ? <BotoesJanela /> : null}
         </header>
+      )}
+      {/* a explicação fica num bloco próprio, com o mesmo respiro em todo card (o corpo pode ser grid, lista colada etc.) */}
+      {help != null && helpOpen && (
+        <div className={bodyClass.trim() ? 'px-4 pb-1 pt-4' : 'p-3'}>
+          <HelpBox>{help}</HelpBox>
+        </div>
       )}
       <div className={bodyClass}>{children}</div>
     </section>
@@ -51,7 +105,7 @@ export function TxtBtn({ children, onClick, active, danger, className = '', titl
       onClick={onClick}
       disabled={disabled}
       className={`min-h-9 whitespace-nowrap px-1.5 text-xs font-bold transition-colors active:translate-y-px disabled:opacity-30 ${
-        active ? 'bg-black text-verde-neon' : danger ? 'text-red-600 hover:bg-red-600 hover:text-white' : 'hover:bg-black hover:text-white'
+        active ? 'bg-forte text-white' : danger ? 'text-perigo hover:bg-perigo hover:text-white' : 'hover:bg-forte hover:text-white'
       } ${className}`}
     >
       [ {children} ]
@@ -59,7 +113,7 @@ export function TxtBtn({ children, onClick, active, danger, className = '', titl
   )
 }
 
-/** Botão de bloco com borda e sombra dura. tone "neon" = ação principal (verde suave) */
+/** Botão de bloco com moldura rosa e sombra suave. tone "neon" = ação principal (rosa chiclete) */
 export function BlockBtn({ children, onClick, tone = 'white', size = 'md', className = '', disabled }: {
   children: ReactNode
   onClick?: () => void
@@ -68,14 +122,14 @@ export function BlockBtn({ children, onClick, tone = 'white', size = 'md', class
   className?: string
   disabled?: boolean
 }) {
-  const bg = tone === 'neon' ? 'bg-verde' : tone === 'salmao' ? 'bg-salmao' : 'bg-white'
+  const bg = tone === 'neon' ? 'bg-destaque' : tone === 'salmao' ? 'bg-salmao' : 'bg-campo'
   const sz = size === 'sm' ? 'min-h-[38px] px-2.5 py-1' : 'min-h-[46px] px-3 py-2'
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`shrink-0 whitespace-nowrap border-2 border-black text-xs font-bold shadow-[3px_3px_0px_0px_#000000] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:opacity-40 ${sz} ${bg} ${className}`}
+      className={`shrink-0 whitespace-nowrap moldura relevo text-xs font-bold active:translate-x-[1px] active:translate-y-[1px] disabled:opacity-40 ${sz} ${bg} ${className}`}
     >
       {children}
     </button>
@@ -90,7 +144,7 @@ export function Segmented<T extends string>({ options, value, onChange, flat }: 
   flat?: boolean
 }) {
   return (
-    <div className={`flex bg-white ${flat ? 'border-2 border-black' : CARD}`} role="tablist">
+    <div className={`flex bg-campo ${flat ? 'moldura' : CARD}`} role="tablist">
       {options.map((o, i) => (
         <button
           key={o.id}
@@ -98,8 +152,8 @@ export function Segmented<T extends string>({ options, value, onChange, flat }: 
           role="tab"
           aria-selected={value === o.id}
           onClick={() => onChange(o.id)}
-          className={`flex-1 px-2 text-xs font-bold ${flat ? 'min-h-[38px]' : 'min-h-[44px]'} ${i > 0 ? (flat ? 'border-l-2 border-black' : 'border-l-[3px] border-black') : ''} ${
-            value === o.id ? 'bg-black text-verde-neon' : 'active:bg-verde'
+          className={`flex-1 px-2 text-xs font-bold ${flat ? 'min-h-[38px]' : 'min-h-[44px]'} ${i > 0 ? (flat ? 'border-l-2 border-linha' : 'border-l-2 border-linha') : ''} ${
+            value === o.id ? 'bg-forte text-white' : 'active:bg-destaque'
           }`}
         >
           {o.label}
@@ -113,8 +167,8 @@ export function Segmented<T extends string>({ options, value, onChange, flat }: 
 export function Check({ checked, onToggle, label, meta }: { checked: boolean; onToggle: () => void; label: ReactNode; meta?: ReactNode }) {
   return (
     <button type="button" onClick={onToggle} className="flex min-h-[44px] w-full items-center gap-2 text-left text-sm">
-      <span className={`shrink-0 font-bold ${checked ? 'bg-verde' : ''}`}>{checked ? '[X]' : '[ ]'}</span>
-      <span className={`min-w-0 flex-1 ${checked ? 'text-gray-400 line-through' : ''}`}>{label}</span>
+      <span className={`shrink-0 font-bold ${checked ? 'bg-destaque' : ''}`}>{checked ? '[X]' : '[ ]'}</span>
+      <span className={`min-w-0 flex-1 ${checked ? 'text-tinta-clara line-through' : ''}`}>{label}</span>
       {meta}
     </button>
   )
@@ -135,7 +189,7 @@ export function DayChips({ value, onChange }: { value: number[]; onChange: (d: n
             aria-label={DIAS[d]}
             title={DIAS[d]}
             onClick={() => toggle(d)}
-            className={`h-10 w-10 border-2 border-black text-xs font-bold ${value.includes(d) ? 'bg-black text-verde-neon' : 'bg-white'}`}
+            className={`h-10 w-10 moldura text-xs font-bold ${value.includes(d) ? 'bg-forte text-white' : 'bg-campo'}`}
           >
             {DIAS_LETRA[d]}
           </button>
@@ -159,7 +213,7 @@ export function DaysView({ days }: { days: number[] }) {
       {SEMANA.map((d) => (
         <span
           key={d}
-          className={`flex h-5 w-5 items-center justify-center border border-black text-[10px] font-bold leading-none ${days.includes(d) ? 'bg-black text-verde-neon' : 'bg-white text-gray-300'}`}
+          className={`flex h-5 w-5 items-center justify-center border border-linha text-[10px] font-bold leading-none ${days.includes(d) ? 'bg-forte text-white' : 'bg-campo text-tinta-clara'}`}
         >
           {DIAS_LETRA[d]}
         </span>
@@ -168,12 +222,127 @@ export function DaysView({ days }: { days: number[] }) {
   )
 }
 
+/* ---------------- humores ----------------
+   carinhas em pixel art, no estilo dos emojis amarelos de 8-bit: contorno marrom, brilho em cima à esquerda,
+   sombra laranja embaixo à direita e bochechas vermelhas. as cores são fixas (não mudam com o tema).
+   grade de 18x18: o rosto é o mesmo pra todos e cada humor desenha os traços por cima.
+   letras: O contorno · Y amarelo · L luz · W brilho · H sombra · K traço · R bochecha · M boca · A lágrima · V raiva · N risco escuro */
+const COR_HUMOR: Record<string, string> = {
+  O: '#8A4A0B', Y: '#FFE21A', L: '#FFF39A', W: '#FFFFFF', H: '#F7B500', K: '#7A3D05', R: '#F2553A', M: '#F06A7A', A: '#7FD6FF', V: '#E8352B', N: '#2E2A2B',
+}
+/** cada humor tem a sua cor, em tom pastel (alegria amarelinho, tristeza azul, raiva vermelho-rosado, tédio lilás-acinzentado, calma menta).
+    O contorno · Y rosto · L brilho · H sombra · K olhos e boca · R bochecha · M língua · A lágrima · V marca de bravo · N risquinhos */
+const PALETA_HUMOR: Record<MoodId, Record<string, string>> = {
+  feliz: { O: '#B98C4E', Y: '#FFE7A1', L: '#FFF6D8', H: '#F4CD7C', K: '#6B4A2B', R: '#F7AFA6', M: '#F293A2' },
+  triste: { O: '#5F82AA', Y: '#C3DCF3', L: '#E8F2FC', H: '#A2C1E2', K: '#3B5476', R: '#F2BACB', A: '#F4FBFF' },
+  raiva: { O: '#B05E62', Y: '#F8BDB8', L: '#FDE0DC', H: '#EE9F99', K: '#6E2F35', R: '#EC8C8F', V: '#D9464F' },
+  entediada: { O: '#877B9F', Y: '#DED6EC', L: '#F2EEF8', H: '#C5BBDA', K: '#4F4664', R: '#EEC3D4', N: '#8C82A6' },
+  calma: { O: '#6F9B6B', Y: '#CDEBC9', L: '#E9F6E7', H: '#ADD6A8', K: '#3F5E3D', R: '#F2BDC6' },
+  // o secreto: verdinho, olho vermelho e caído, sorrisão e a fumacinha
+  chapado: { O: '#4F8A45', Y: '#BFE6A3', L: '#E4F6D6', H: '#93CC78', K: '#2B4524', R: '#F2B8B8', V: '#EE7F7F', N: '#A3AE9F' },
+}
+const ROSTO_BASE = [
+  '......OOOOOO......',
+  '....OOLLLYYYOO....',
+  '...OLLWWYYYYYYO...',
+  '..OLLWYYYYYYYYYO..',
+  '.OLLYYYYYYYYYYYYO.',
+  '.OLYYYYYYYYYYYYYO.',
+  'OLYYYYYYYYYYYYYYYO',
+  'OLYYYYYYYYYYYYYYYO',
+  'OYYYYYYYYYYYYYYYHO',
+  'OYYYYYYYYYYYYYYYHO',
+  'OYYYYYYYYYYYYYYYHO',
+  'OYYYYYYYYYYYYYYHHO',
+  '.OYYYYYYYYYYYYYHO.',
+  '.OYYYYYYYYYYYYHHO.',
+  '..OYYYYYYYYYYHHO..',
+  '...OYYYYYYYHHHO...',
+  '....OOHHHHHHOO....',
+  '......OOOOOO......',
+]
+/** traços de cada humor: [linha onde começa, linhas] ('.' = deixa o rosto aparecer) */
+const TRACOS_HUMOR: Record<MoodId, [number, string[]][]> = {
+  // alegria: olhinhos de quem está rindo, boca aberta com a língua e bochechas
+  feliz: [
+    [6, ['....KK......KK....', '...K..K....K..K...']],
+    [9, ['..RR..........RR..', '......KKKKKK......', '......KMMMMK......', '.......KMMK.......', '........KK........']],
+  ],
+  // tristeza: olhos fechados caídos, duas cachoeiras de lágrima e a boquinha pra baixo
+  triste: [
+    [6, ['.....KK....KK.....', '...KK........KK...']],
+    [8, [
+      '...AA........AA...',
+      '.R.AA........AA.R.',
+      '...AA........AA...',
+      '...AA...KK...AA...',
+      '...AA..K..K..AA...',
+      '...AA........AA...',
+      '...AA........AA...',
+      '....AA......AA....',
+    ]],
+  ],
+  // raiva: sobrancelhas em V, olhos fixos, boca pra baixo e a marquinha de bravo
+  raiva: [
+    [1, ['.............VV.VV', '.............V...V', '..................', '.............V...V', '.............VV.VV']],
+    [5, ['...KK........KK...', '.....KK....KK.....', '..................', '.....K......K.....', '.....K......K.....']],
+    [10, ['..RR..........RR..', '.......KKKK.......', '......K....K......']],
+  ],
+  // tédio: pálpebras pesadas olhando pro lado, boquinha reta e os risquinhos de "afe"
+  entediada: [
+    [0, ['............N.N.N.', '............N.N.N.', '............N.N.N.', '............N.N.N.', '..............N.N.']],
+    [7, ['...KKKK....KKKK...', '.....KK......KK...']],
+    [10, ['..RR..........RR..', '..................', '.......KKKK.......']],
+  ],
+  // calma (dos logs antigos): olhos fechados contentes e um sorrisinho
+  calma: [
+    [7, ['...K..K....K..K...', '....KK......KK....']],
+    [10, ['..RR..........RR..', '.......K..K.......', '........KK........']],
+  ],
+  // chapadão: pálpebra pesada em cima do olho vermelho, sorrisão bobo e fumacinha subindo
+  chapado: [
+    [0, ['.............NN...', '............N..N..', '..............N.N.', '...............NN.']],
+    [6, ['...KKKK....KKKK...', '...VVKV....VVKV...', '....VV......VV....']],
+    [10, ['..RR..........RR..', '.....K......K.....', '......KKKKKK......']],
+  ],
+}
+/** rosto + traços -> um caminho por cor (pixels vizinhos da mesma cor viram um retângulo só) */
+const caminhosHumor = new Map<MoodId, [string, string][]>()
+function desenhoHumor(id: MoodId) {
+  const pronto = caminhosHumor.get(id)
+  if (pronto) return pronto
+  const grade = ROSTO_BASE.map((r) => r.split(''))
+  for (const [y0, linhas] of TRACOS_HUMOR[id])
+    linhas.forEach((linha, dy) => [...linha].forEach((ch, x) => ch !== '.' && grade[y0 + dy] && (grade[y0 + dy][x] = ch)))
+  const porCor = new Map<string, string>()
+  grade.forEach((row, y) => {
+    let x = 0
+    while (x < row.length) {
+      const ch = row[x]
+      let fim = x
+      while (fim < row.length && row[fim] === ch) fim++
+      if (ch !== '.') porCor.set(ch, (porCor.get(ch) ?? '') + `M${x} ${y}h${fim - x}v1h${x - fim}z`)
+      x = fim
+    }
+  })
+  const out = [...porCor.entries()]
+  caminhosHumor.set(id, out)
+  return out
+}
+
+/** carinha de humor em pixel art. sm 18px (1px por pixel), md 36px, lg 54px: sempre nítida */
 export function Emoticon({ id, onClick, size = 'md', label }: { id: MoodId; onClick?: () => void; size?: 'sm' | 'md' | 'lg'; label?: string }) {
-  const cls = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-12 h-12' : 'w-8 h-8'
-  const img = <img src={moodSrc(id)} alt={`humor: ${id}`} className={`${cls} rounded-full border border-black pixelated`} draggable={false} />
+  const cls = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-10 h-10' : 'w-[26px] h-[26px]'
+  const img = (
+    <svg viewBox="0 0 18 18" className={`shrink-0 ${cls}`} shapeRendering="crispEdges" role="img" aria-label={`humor: ${moodLabel(id)}`}>
+      {desenhoHumor(id).map(([ch, d]) => (
+        <path key={ch} d={d} fill={PALETA_HUMOR[id][ch] ?? COR_HUMOR[ch]} />
+      ))}
+    </svg>
+  )
   if (!onClick) return img
   return (
-    <button type="button" onClick={onClick} title={id} className="flex min-h-[48px] min-w-[48px] flex-col items-center justify-center gap-1 transition-transform active:scale-90">
+    <button type="button" onClick={onClick} title={moodLabel(id)} className="flex min-h-[48px] min-w-[48px] flex-col items-center justify-center gap-1 transition-transform active:scale-90">
       {img}
       {label && <span className="text-[11px] font-bold">{label}</span>}
     </button>
@@ -183,54 +352,64 @@ export function Emoticon({ id, onClick, size = 'md', label }: { id: MoodId; onCl
 /** Cursor de bloco piscando (referência sutil de terminal) */
 export const Cursor = () => <span className="cursor-blink" aria-hidden>█</span>
 
+/** "digita" o texto só ao entrar na tela; se ele mudar depois (ex.: título da nota), aparece na hora, sem piscar */
 function useTypewriter(text: string, speed = 16) {
-  const [n, setN] = useState(text.length)
+  const [n, setN] = useState(() => (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? -1 : 0))
+  const len = useRef(text.length)
+  len.current = text.length
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      setN(text.length)
-      return
-    }
+    if (n < 0) return
     let i = 0
-    setN(0)
     const t = setInterval(() => {
       i += 1
-      setN(i)
-      if (i >= text.length) clearInterval(t)
+      if (i >= len.current) {
+        clearInterval(t)
+        setN(-1)
+      } else setN(i)
     }, speed)
     return () => clearInterval(t)
-  }, [text, speed])
-  return text.slice(0, n)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return n < 0 ? text : text.slice(0, n)
 }
 
-/** Cabeçalho das telas: o caminho "digita" ao entrar na tela */
-export function ScreenHeader({ path, onBack, right }: { path: string; onBack?: () => void; right?: ReactNode }) {
+/**
+ * Cabeçalho das telas: o caminho "digita" ao entrar na tela.
+ * Fica preso no topo ao rolar (faixa rosa atrás), então o [ < ] de voltar está sempre à mão
+ * — inclusive no ./cron, que abre rolado até a hora atual.
+ * -mx-4/-mt-2 cobrem o padding do <main> (px-4 pt-2): a faixa vai de ponta a ponta e o card fica no mesmo lugar.
+ * -top-2 (e não top-0): o sticky para no padding-top do <main>, então sobe 8px pra faixa rosa tapar essa fresta.
+ * A sombra rosa de 8px embaixo faz o conteúdo sumir um pouco antes do card (sem mudar o espaçamento).
+ * z-40: acima dos adesivos das notas (z 20/30) e abaixo da barra de abas (z-50).
+ */
+export function ScreenHeader({ path, onBack, right, onTitleTap }: { path: string; onBack?: () => void; right?: ReactNode; onTitleTap?: () => void }) {
   const typed = useTypewriter(path)
   return (
-    <div className={`${CARD} flex min-h-[52px] items-center justify-between gap-2 px-2 py-1`}>
-      <div className="flex min-w-0 items-center gap-1">
-        {onBack && (
-          <TxtBtn onClick={onBack} title="voltar">
-            {'<'}
-          </TxtBtn>
-        )}
-        <h1 className="truncate font-pixel text-2xl leading-none">
-          {typed}
-          <Cursor />
-        </h1>
+    <div className="sticky -top-2 z-40 -mx-4 -mt-2 bg-fundo px-4 pt-2 shadow-[0_8px_0_0_var(--color-fundo)]">
+      <div className={`${CARD} flex min-h-[52px] items-center justify-between gap-2 px-2 py-1`}>
+        <div className="flex min-w-0 items-center gap-1">
+          {onBack && (
+            <TxtBtn onClick={onBack} title="voltar">
+              {'<'}
+            </TxtBtn>
+          )}
+          <h1 className="truncate font-pixel text-2xl leading-none" onClick={onTitleTap}>
+            {typed}
+            <Cursor />
+          </h1>
+        </div>
+        {/* sem botão à direita, ficam os coraçõezinhos de janela (o branco vira a cor da faixa, senão some no fundo claro) */}
+        {right ? <div className="shrink-0">{right}</div> : <Coracoes ultimo="fill-faixa" className="mr-1" />}
       </div>
-      {right && <div className="shrink-0">{right}</div>}
     </div>
   )
 }
 
-/** silhueta pixel-art usada enquanto não há foto */
+/** enquanto não há foto: o avatar padrão "pessoa sem foto" (cabeça + ombros, sem rosto), em pixel-art 16x16 */
 const PixelPerson = () => (
-  <svg viewBox="0 0 12 12" className="h-full w-full" shapeRendering="crispEdges" aria-hidden>
-    <rect width="12" height="12" fill="#FFF0F5" />
-    <path d="M4 2h4v1h1v3H8v1H4V6H3V3h1z" fill="#000" />
-    <path d="M5 7h2v1H5z" fill="#000" />
-    <path d="M2 8h8v1h1v3H1V9h1z" fill="#000" />
-    <path d="M5 4h1v1H5zM7 4h1v1H7z" fill="#39FF14" />
+  <svg viewBox="0 0 16 16" className="h-full w-full" shapeRendering="crispEdges" role="img" aria-label="sem foto de perfil">
+    <rect width="16" height="16" className="fill-claro" />
+    <path d="M6 2h4v1h1v5h-1v1H6V8H5V3h1zM4 10h8v1h2v1h1v4H1v-4h1v-1h2z" className="fill-destaque" />
   </svg>
 )
 
@@ -238,7 +417,7 @@ const PixelPerson = () => (
 export function ProfilePhoto({ profile, className = 'h-24 w-24' }: { profile: Profile; className?: string }) {
   const src = profile.pixel ? (profile.photoPixel ?? profile.photo) : profile.photo
   return (
-    <div className={`relative shrink-0 overflow-hidden bg-rosa-claro ${className}`}>
+    <div className={`relative shrink-0 overflow-hidden bg-claro ${className}`}>
       {src ? (
         <img src={src} alt="foto de perfil" draggable={false} className={`h-full w-full object-cover ${profile.pixel ? 'pixelated' : ''}`} />
       ) : (
@@ -248,15 +427,27 @@ export function ProfilePhoto({ profile, className = 'h-24 w-24' }: { profile: Pr
   )
 }
 
-export function Field({ className = '', ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+/** setinha pixel-art pra baixo (campos de data e hora), na cor do texto */
+const Seta = () => (
+  <svg viewBox="0 0 7 4" className="pointer-events-none absolute right-3 top-1/2 h-[6px] w-[10px] -translate-y-1/2" shapeRendering="crispEdges" aria-hidden>
+    <path d="M0 0h7v1H6v1H5v1H4v1H3V3H2V2H1V1H0z" fill="currentColor" />
+  </svg>
+)
+
+export function Field({ className = '', type, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   // se quem usa já define a largura (ex: w-[96px]), não aplica o w-full padrão (as duas classes brigariam)
   const hasWidth = /(^|\s)w-/.test(className)
-  return (
-    <input
-      {...rest}
-      className={`min-h-[44px] min-w-0 border-2 border-black bg-white px-2.5 text-sm outline-none placeholder:text-gray-400 focus:bg-[#f3fff0] ${hasWidth ? '' : 'w-full'} ${className}`}
-    />
-  )
+  const base = 'min-h-[44px] min-w-0 moldura afundado bg-campo px-2.5 text-sm outline-none placeholder:text-tinta-clara focus:bg-claro'
+  // data e hora: a seta do Android ficava colada na borda. a nativa some (campo-data no css) e entra a nossa, com respiro
+  if (type === 'date' || type === 'time') {
+    return (
+      <div className={`relative text-tinta ${hasWidth ? '' : 'w-full'} ${className}`}>
+        <input {...rest} type={type} className={`campo-data w-full pr-9 ${base}`} />
+        <Seta />
+      </div>
+    )
+  }
+  return <input {...rest} type={type} className={`${base} ${hasWidth ? '' : 'w-full'} ${className}`} />
 }
 
 /** Campo de dinheiro: formata enquanto digita (1200 -> 1.200) */
@@ -269,8 +460,8 @@ export function MoneyField({ value, onChange, placeholder = '0,00', autoFocus, o
   label?: string
 }) {
   return (
-    <div className="flex min-h-[44px] min-w-0 items-stretch border-2 border-black bg-white focus-within:bg-[#f3fff0]">
-      <span className="flex items-center border-r-2 border-black bg-rosa-claro px-2 text-xs font-bold">R$</span>
+    <div className="flex min-h-[44px] min-w-0 items-stretch moldura bg-campo focus-within:bg-claro">
+      <span className="flex items-center border-r-2 border-linha bg-claro px-2 text-xs font-bold">R$</span>
       <input
         inputMode="decimal"
         autoFocus={autoFocus}
@@ -279,19 +470,37 @@ export function MoneyField({ value, onChange, placeholder = '0,00', autoFocus, o
         onKeyDown={(e) => e.key === 'Enter' && onEnter?.()}
         placeholder={placeholder}
         aria-label={label}
-        className="w-full min-w-0 bg-transparent px-2 text-sm outline-none placeholder:text-gray-400"
+        className="w-full min-w-0 bg-transparent px-2 text-sm outline-none placeholder:text-tinta-clara"
       />
     </div>
   )
 }
 
-/** Rótulo visível acima de um campo (+ dica opcional) */
-export function Labeled({ label, hint, children, className = '' }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
+/**
+ * Rótulo visível acima de um campo.
+ * `hint` fica sempre à vista (avisos curtos que não podem passar batido); `help` fica atrás de um [ ? ].
+ */
+export function Labeled({ label, hint, help, children, className = '' }: {
+  label: string
+  hint?: ReactNode
+  help?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
   return (
     <div className={`min-w-0 ${className}`}>
-      <span className="mb-1 block text-xs font-bold">{label}</span>
+      {help != null ? (
+        <div className="mb-1 flex items-center gap-2">
+          <span className="min-w-0 text-xs font-bold">{label}</span>
+          <QBtn open={open} onClick={() => setOpen((o) => !o)} className="-my-1" />
+        </div>
+      ) : (
+        <span className="mb-1 block text-xs font-bold">{label}</span>
+      )}
+      {help != null && open && <HelpBox className="mb-2">{help}</HelpBox>}
       {children}
-      {hint && <span className="mt-1 block text-[11px] leading-snug text-gray-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-[11px] leading-snug text-tinta-suave">{hint}</span>}
     </div>
   )
 }
@@ -304,7 +513,49 @@ export function Help({ children, label = 'como funciona' }: { children: ReactNod
       <TxtBtn active={open} onClick={() => setOpen((o) => !o)}>
         ? {label}
       </TxtBtn>
-      {open && <div className="mt-2 border-2 border-dashed border-black bg-rosa-claro p-3 text-xs leading-relaxed">{children}</div>}
+      {open && <HelpBox className="mt-2">{children}</HelpBox>}
+    </div>
+  )
+}
+
+/** [ ? ]: mostra/esconde a explicação de como aquilo funciona. abre ali mesmo, embaixo (sem pop-up) */
+export function QBtn({ open, onClick, className = '' }: { open: boolean; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={open}
+      aria-label={open ? 'esconder explicação' : 'como funciona'}
+      title="como funciona"
+      className={`group flex min-h-9 shrink-0 items-center whitespace-nowrap font-mono text-xs font-bold normal-case active:translate-y-px ${className}`}
+    >
+      {/* o destaque fica só em volta do [ ? ] (não encosta nas linhas de cima/baixo); a área de toque continua alta */}
+      <span className={`px-1 leading-5 transition-colors ${open ? 'bg-destaque' : 'group-hover:bg-forte group-hover:text-white'}`}>[ ? ]</span>
+    </button>
+  )
+}
+
+/** a explicação aberta por um [ ? ] */
+export const HelpBox = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
+  <div className={`border-2 border-dashed border-linha bg-claro p-3 text-xs font-normal leading-relaxed text-tinta ${className}`}>{children}</div>
+)
+
+/** bloco com um [ ? ] à direita; a explicação abre logo abaixo dele */
+export function WithHelp({ children, help, align = 'center', className = '' }: {
+  children: ReactNode
+  help: ReactNode
+  /** 'start': o [ ? ] fica no alto (blocos com mais de uma linha) */
+  align?: 'center' | 'start'
+  className?: string
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className={className}>
+      <div className={`flex justify-between gap-2 ${align === 'start' ? 'items-start' : 'items-center'}`}>
+        <div className="min-w-0 flex-1">{children}</div>
+        <QBtn open={open} onClick={() => setOpen((o) => !o)} className={align === 'start' ? '-mt-2' : '-my-2'} />
+      </div>
+      {open && <HelpBox className="mt-2">{help}</HelpBox>}
     </div>
   )
 }
@@ -318,7 +569,7 @@ export function ConfirmDelete({ onConfirm, label = 'excluir' }: { onConfirm: () 
     return () => clearTimeout(t)
   }, [armed])
   return armed ? (
-    <button type="button" onClick={onConfirm} className="min-h-9 whitespace-nowrap bg-red-600 px-2 text-xs font-bold text-white">
+    <button type="button" onClick={onConfirm} className="min-h-9 whitespace-nowrap bg-perigo px-2 text-xs font-bold text-white">
       [ confirmar ]
     </button>
   ) : (
@@ -331,15 +582,15 @@ export function ConfirmDelete({ onConfirm, label = 'excluir' }: { onConfirm: () 
 /** [-] 3x [+] */
 export function Stepper({ value, min, max, onChange, suffix = '' }: { value: number; min: number; max: number; onChange: (v: number) => void; suffix?: string }) {
   return (
-    <div className="flex min-h-[44px] items-stretch border-2 border-black bg-white">
-      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} className="w-10 border-r-2 border-black font-bold active:bg-verde" aria-label="menos">
+    <div className="flex min-h-[44px] items-stretch moldura bg-campo">
+      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} className="w-10 border-r-2 border-linha font-bold active:bg-destaque" aria-label="menos">
         -
       </button>
       <span className="flex flex-1 items-center justify-center font-pixel text-xl">
         {value}
         {suffix}
       </span>
-      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} className="w-10 border-l-2 border-black font-bold active:bg-verde" aria-label="mais">
+      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} className="w-10 border-l-2 border-linha font-bold active:bg-destaque" aria-label="mais">
         +
       </button>
     </div>
@@ -348,10 +599,10 @@ export function Stepper({ value, min, max, onChange, suffix = '' }: { value: num
 
 export function Badge({ children, onRemove }: { children: ReactNode; onRemove?: () => void }) {
   return (
-    <span className="inline-flex items-center gap-1 border border-black bg-gray-100 px-1.5 py-0.5 text-xs font-bold">
+    <span className="inline-flex items-center gap-1 border border-linha bg-claro px-1.5 py-0.5 text-xs font-bold">
       {children}
       {onRemove && (
-        <button type="button" onClick={onRemove} className="px-0.5 hover:bg-black hover:text-white" aria-label="remover tag">
+        <button type="button" onClick={onRemove} className="px-0.5 hover:bg-forte hover:text-white" aria-label="remover tag">
           x
         </button>
       )}
@@ -362,8 +613,8 @@ export function Badge({ children, onRemove }: { children: ReactNode; onRemove?: 
 /** Etiqueta pequena (fixo, atrasada, pulado...) */
 export const Tag = ({ children, tone = 'gray' }: { children: ReactNode; tone?: 'gray' | 'salmao' | 'neon' }) => (
   <span
-    className={`shrink-0 border border-black px-1 text-[11px] font-bold leading-4 ${
-      tone === 'salmao' ? 'bg-salmao' : tone === 'neon' ? 'bg-verde' : 'bg-gray-100 text-gray-600'
+    className={`shrink-0 border border-linha px-1 text-[11px] font-bold leading-4 ${
+      tone === 'salmao' ? 'bg-salmao' : tone === 'neon' ? 'bg-destaque' : 'bg-claro text-tinta-suave'
     }`}
   >
     {children}
@@ -371,19 +622,247 @@ export const Tag = ({ children, tone = 'gray' }: { children: ReactNode; tone?: '
 )
 
 /** Barra segmentada estilo HP de jogo antigo */
-export function HpBar({ value, max, segments = 10, color = NEON, over = '#FFB0B0' }: { value: number; max: number; segments?: number; color?: string; over?: string }) {
+export function HpBar({ value, max, segments = 10, color = BARRA, over = 'var(--color-salmao)' }: { value: number; max: number; segments?: number; color?: string; over?: string }) {
   const ratio = max > 0 ? value / max : 0
   const filled = Math.min(segments, Math.round(ratio * segments))
   return (
-    <span className="inline-flex shrink-0 gap-[2px] border-2 border-black bg-white p-[2px]" aria-label={`${Math.round(ratio * 100)}%`}>
+    <span className="inline-flex shrink-0 gap-[2px] moldura bg-campo p-[2px]" aria-label={`${Math.round(ratio * 100)}%`}>
       {Array.from({ length: segments }, (_, i) => (
-        <span key={i} className="block h-2.5 w-2" style={{ background: i < filled ? (ratio > 1 ? over : color) : '#e5e7eb' }} />
+        <span key={i} className="block h-2.5 w-2" style={{ background: i < filled ? (ratio > 1 ? over : color) : 'color-mix(in oklab, var(--color-linha) 28%, var(--color-campo))' }} />
       ))}
     </span>
   )
 }
 
-/** Linha de sub-título dentro de um card */
-export const SubTitle = ({ children }: { children: ReactNode }) => (
-  <p className="mb-1.5 mt-4 border-b-2 border-dashed border-black pb-1 text-xs font-bold first:mt-0">{children}</p>
-)
+/** Linha de sub-título dentro de um card. `help`: [ ? ] ao lado do título, a explicação abre embaixo */
+export function SubTitle({ children, help }: { children: ReactNode; help?: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  if (help == null) return <p className="mb-1.5 mt-4 border-b-2 border-dashed border-linha pb-1 text-xs font-bold first:mt-0">{children}</p>
+  return (
+    <div className="mb-1.5 mt-4 first:mt-0">
+      <div className="flex items-center gap-2 border-b-2 border-dashed border-linha">
+        <p className="min-w-0 py-1 text-xs font-bold">{children}</p>
+        <QBtn open={open} onClick={() => setOpen((o) => !o)} className="-my-1" />
+      </div>
+      {open && <HelpBox className="mb-3 mt-2">{help}</HelpBox>}
+    </div>
+  )
+}
+
+/* ---------------- ícones pixel-art da janela "meu computador" ----------------
+   cada ícone tem a cor dele de verdade (porquinho rosa, post-it amarelo, envelope com selo vermelho, tela azul);
+   o tema só puxa esses tons de leve e aparece inteiro num detalhe (a luzinha do computador, o dia marcado, a barra mais alta, o ímã...).
+   todos na mesma grade de 15x15, centralizados. cores em src/index.css (--color-ic-*):
+   T traço · L luz · R cor do tema · C claro · G cinza · K grafite · P rosa · Q rosa escuro · Y amarelo · O amarelo escuro
+   V vermelho · X vermelho escuro · U azul · E verde · F verde escuro · W papel · M madeira · D madeira escura · . vazio */
+const COR_ICONE: Record<string, string> = {
+  T: 'fill-ic-traco', L: 'fill-ic-luz', R: 'fill-ic-cor', C: 'fill-ic-claro', G: 'fill-ic-cinza', K: 'fill-ic-grafite',
+  P: 'fill-ic-rosa', Q: 'fill-ic-rosa-escuro', Y: 'fill-ic-amarelo', O: 'fill-ic-amarelo-escuro', V: 'fill-ic-vermelho',
+  X: 'fill-ic-vermelho-escuro', U: 'fill-ic-azul', E: 'fill-ic-verde', W: 'fill-ic-papel', M: 'fill-ic-madeira', D: 'fill-ic-madeira-escura',
+  F: 'fill-ic-verde-escuro',
+}
+const GRADE_ICONE = 15
+
+export const ICONES = {
+  computador: [
+    '.TTTTTTTTTTTTT.',
+    '.TCCCCCCCCCCCT.',
+    '.TCTTTTTTTTTGT.',
+    '.TCTLUUUUUUTGT.',
+    '.TCTUVVUVVUTGT.',
+    '.TCTUVVVVVUTGT.',
+    '.TCTUUVVVUUTGT.',
+    '.TCTUUUVUUUTGT.',
+    '.TCTTTTTTTTTGT.',
+    '.TCCCCCCCEGRGT.',
+    '.TTTTTTTTTTTTT.',
+    '.....TGCGT.....',
+    '...TTTTTTTTT...',
+    '...TCCCCCCGT...',
+    '...TTTTTTTTT...',
+  ],
+  calendario: [
+    '...T.......T...',
+    '..TKT.....TKT..',
+    'TTTKTTTTTTTKTTT',
+    'TVLVVVVVVVVVVVT',
+    'TVVVVVVVVVVVVVT',
+    'TXXXXXXXXXXXXXT',
+    'TTTTTTTTTTTTTTT',
+    'TWWWWWWWWWWWWWT',
+    'TWGGWGGWGGWGGWT',
+    'TWGGWGGWGGWGGWT',
+    'TWWWWWWWWWWWWWT',
+    'TWGGWRRWGGWGGWT',
+    'TWGGWRRWGGWGGWT',
+    'TWWWWWWWWWWWWWT',
+    'TTTTTTTTTTTTTTT',
+  ],
+  prancheta: [
+    '.....TTTTT.....',
+    '....TGLLLGT....',
+    '.TTTTGGGGGTTTT.',
+    '.TMMTTTTTTTMMT.',
+    '.TMWWWWWWWWWMT.',
+    '.TMWEWKKKKWWMT.',
+    '.TMWWWWWWWWWMT.',
+    '.TMWEWKKKKKWMT.',
+    '.TMWWWWWWWWWMT.',
+    '.TMWRWKKKWWWMT.',
+    '.TMWWWWWWWWWMT.',
+    '.TMMMMMMMMMMMT.',
+    '.TDDDDDDDDDDDT.',
+    '.TTTTTTTTTTTTT.',
+  ],
+  envelope: [
+    'TTTTTTTTTTTTTTT',
+    'TTWWWWWWWWWWWTT',
+    'TWTWWWWWWWWWTGT',
+    'TWWTWWWWWWWTWGT',
+    'TWWWTVVWVVTWWGT',
+    'TWWWWVLVVVWWWGT',
+    'TWWWWTVVVTWWWGT',
+    'TWWWTWWVWWTWWGT',
+    'TWWTWWWWWWWTWGT',
+    'TWTWWWWWWWWWTGT',
+    'TTGGGGGGGGGGGTT',
+    'TTTTTTTTTTTTTTT',
+  ],
+  notas: [
+    '.TTTTTTTTTTTTT.',
+    '.TOOOOOOOOOOOT.',
+    '.TYYYYYYYYYYYT.',
+    '.TYLOOOOOOOYYT.',
+    '.TYYYYYYYYYYYT.',
+    '.TYOOOOOOOYYYT.',
+    '.TYYYYYYYYYYYT.',
+    '.TYOOOOOOOOYYT.',
+    '.TYYYYYYYYYYYT.',
+    '.TYOOOOOYYTTTT.',
+    '.TYYYYYYYYTOT..',
+    '.TYYYYYYYYTT...',
+    '.TTTTTTTTTT....',
+  ],
+  grafico: [
+    '..........TTTT.',
+    '..........TLRT.',
+    '..........TRRT.',
+    '.....TTTT.TRRT.',
+    '.....TLUT.TRRT.',
+    '.....TUUT.TRRT.',
+    '.....TUUT.TRRT.',
+    'TTTT.TUUT.TRRT.',
+    'TLET.TUUT.TRRT.',
+    'TEET.TUUT.TRRT.',
+    'TEET.TUUT.TRRT.',
+    'TEET.TUUT.TRRT.',
+    'TTTTTTTTTTTTTT.',
+  ],
+  porquinho: [
+    '.TT.........TT.',
+    '.TQT.......TQT.',
+    '.TQPTTTTTTTPQT.',
+    'TPLLPPPPPPPPPPT',
+    'TPLPPTPPPTPPPPT',
+    'TPPPPPPPPPPPPPT',
+    'TPPPPTTTTTPPPPT',
+    'TPQPTQQQQQTPQPT',
+    'TPPPTQTQTQTPPPT',
+    'TPPPTQQQQQTPPPT',
+    '.TPPPTTTTTPPPT.',
+    '..TPPPPPPPPPT..',
+    '...TTTTTTTTT...',
+  ],
+  geladeira: [
+    '..TTTTTTTTTTT..',
+    '..TLLCCCCCCGT..',
+    '..TLKCCCCCCGT..',
+    '..TCKCCCCCCGT..',
+    '..TCCCCCCCCGT..',
+    '..TTTTTTTTTTT..',
+    '..TLCCCCCCCGT..',
+    '..TCKCCCCCCGT..',
+    '..TCKCCRCRCGT..',
+    '..TCKCCRRRCGT..',
+    '..TCCCCCRCCGT..',
+    '..TGGGGGGGGGT..',
+    '..TTTTTTTTTTT..',
+    '...T.......T...',
+  ],
+  patinha: [
+    '....TT...TT....',
+    '...TLQT.TLQT...',
+    '...TQQT.TQQT...',
+    '.TT.TT...TT.TT.',
+    'TLQT.......TLQT',
+    'TQQT..TTT..TQQT',
+    '.TT..TLPPT..TT.',
+    '....TLPPPPT....',
+    '...TPPPPPPQT...',
+    '...TPPPPPQQT...',
+    '....TTTTTTT....',
+  ],
+  // a folhinha da ~/erva tem grade própria (21x21), copiada do desenho de referência
+  folha: [
+    '..........T..........',
+    '.........TFT.........',
+    '.........TFT.........',
+    '..TTT...TFFFT...TTT..',
+    '..TFFT..TFFFT..TFFT..',
+    '..TFFFTTTFFFTTTFFFT..',
+    '..TFFFFTFFFFFTFFFFT..',
+    '..TFFFFFFFFFFFFFFFT..',
+    'TT.TFFFFFFFFFFFFFT.TT',
+    'TFTFFFFFTFFFTFFFFFTFT',
+    'TFFFFFFFTFFFTFFFFFFFT',
+    'TFFFFFFFFFFFFFFFFFFFT',
+    '.TFFFFFFFFFFFFFFFFFT.',
+    '..TFFFFFFFFFFFFFFFT..',
+    '...TTFFFFFFFFFFFTT...',
+    '..TTFFFFFFFFFFFFFTT..',
+    '..TFFFFFFFFFFFFFFFT..',
+    '..TTTTTTTTFTTTTTTTT..',
+    '.........TFT.........',
+    '.........TFT.........',
+    '.........TTT.........',
+  ],
+} satisfies Record<string, readonly string[]>
+export type IconeId = keyof typeof ICONES
+
+/** desenho -> um caminho por cor (pixels vizinhos da mesma cor viram um retângulo só), centralizado na grade 15x15 */
+/** 15x15 pra todos; um desenho maior (a folhinha) usa a grade do tamanho dele */
+const gradeIcone = (id: IconeId) => Math.max(GRADE_ICONE, ICONES[id].length, ...ICONES[id].map((r) => r.length))
+const caminhosIcone = new Map<IconeId, [string, string][]>()
+function desenhoIcone(id: IconeId) {
+  const pronto = caminhosIcone.get(id)
+  if (pronto) return pronto
+  const rows: readonly string[] = ICONES[id]
+  const g = gradeIcone(id)
+  const ox = Math.floor((g - Math.max(...rows.map((r) => r.length))) / 2)
+  const oy = Math.floor((g - rows.length) / 2)
+  const porCor = new Map<string, string>()
+  rows.forEach((row, y) => {
+    let x = 0
+    while (x < row.length) {
+      const ch = row[x]
+      let fim = x
+      while (fim < row.length && row[fim] === ch) fim++
+      if (ch !== '.') porCor.set(ch, (porCor.get(ch) ?? '') + `M${x + ox} ${y + oy}h${fim - x}v1h${x - fim}z`)
+      x = fim
+    }
+  })
+  const out = [...porCor.entries()]
+  caminhosIcone.set(id, out)
+  return out
+}
+
+/** ícone pixel-art nas cores do tema. 30px = 2px por pixel do desenho (nítido) */
+export function Icone({ id, className = 'h-[30px] w-[30px]' }: { id: IconeId; className?: string }) {
+  return (
+    <svg viewBox={`0 0 ${gradeIcone(id)} ${gradeIcone(id)}`} className={`shrink-0 ${className}`} shapeRendering="crispEdges" aria-hidden>
+      {desenhoIcone(id).map(([ch, d]) => (
+        <path key={ch} d={d} className={COR_ICONE[ch]} />
+      ))}
+    </svg>
+  )
+}
