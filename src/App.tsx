@@ -1,7 +1,7 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import type { View } from './types'
-import { abasDe, temaDe } from './data'
+import { ABAS, abasDe, temaDe } from './data'
 import { CARD, Coracoes, Cursor } from './ui'
 import { AppContext, useApp, useAppStore } from './store'
 import { cloudSignedIn, initialSync, startCloud, useCloudStatus } from './cloud'
@@ -23,17 +23,17 @@ import { ListasScreen } from './screens/Listas'
 const ERVA_FUNDO = '#CFE6C4'
 
 /* =====================================================================
-   meaow â€” gestÃ£o pessoal 8-bit (React + Tailwind, mobile-first)
+   meaow — gestão pessoal 8-bit (React + Tailwind, mobile-first)
    Arquitetura:
-   - store.ts: estado global Ãºnico (useAppStore) compartilhado por contexto
+   - store.ts: estado global único (useAppStore) compartilhado por contexto
    - roteamento por `view` (sem react-router), telas em tela cheia
-   - persistÃªncia local (localStorage) â€” pronto para PWA/Capacitor
-   - nuvem opcional (cloud.ts / Supabase): cÃ³pia sincronizada entre aparelhos
+   - persistência local (localStorage) — pronto para PWA/Capacitor
+   - nuvem opcional (cloud.ts / Supabase): cópia sincronizada entre aparelhos
    ===================================================================== */
 
-const BOOT_LINES = ['montando cofre', 'carregando to-do', 'lendo hÃ¡bitos', 'sincronizando diÃ¡rio']
+const BOOT_LINES = ['montando cofre', 'carregando to-do', 'lendo hábitos', 'sincronizando diário']
 
-/** inicializaÃ§Ã£o rÃ¡pida, 1x por dia (toque para pular) */
+/** inicialização rápida, 1x por dia (toque para pular) */
 function BootScreen({ onDone }: { onDone: () => void }) {
   const [n, setN] = useState(0)
   const done = useRef(onDone)
@@ -53,7 +53,7 @@ function BootScreen({ onDone }: { onDone: () => void }) {
       type="button"
       onClick={() => done.current()}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-fundo p-6 font-mono text-tinta"
-      aria-label="pular inicializaÃ§Ã£o"
+      aria-label="pular inicialização"
     >
       <div className={`${CARD} w-full max-w-xs text-left`}>
         {/* janelinha de OS antigo ligando */}
@@ -82,9 +82,9 @@ function BootScreen({ onDone }: { onDone: () => void }) {
 }
 
 /**
- * topo: como estÃ¡ o dia (itens de hoje + hÃ¡bitos do perÃ­odo) e a barrinha de progresso.
- * forte = tudo de hoje feito, salmÃ£o = depois das 20h com mais da metade pendente.
- * tocar abre o ~/ (o to-do de hoje). o XP e os nÃ­veis ficam escondidos por enquanto
+ * topo: como está o dia (itens de hoje + hábitos do período) e a barrinha de progresso.
+ * forte = tudo de hoje feito, salmão = depois das 20h com mais da metade pendente.
+ * tocar abre o ~/ (o to-do de hoje). o XP e os níveis ficam escondidos por enquanto
  */
 function StatusBar() {
   const app = useApp()
@@ -118,7 +118,7 @@ function StatusBar() {
 }
 
 /**
- * aviso logo acima da barra de abas (nada de pop-up): o que acabou de acontecer + [ desfazer ] quando dÃ¡.
+ * aviso logo acima da barra de abas (nada de pop-up): o que acabou de acontecer + [ desfazer ] quando dá.
  * tocar no texto fecha
  */
 function ToastBar({ low }: { low: boolean }) {
@@ -147,14 +147,14 @@ function ToastBar({ low }: { low: boolean }) {
   )
 }
 
-/** campos que abrem o teclado (checkbox, data e botÃ£o nÃ£o contam) */
+/** campos que abrem o teclado (checkbox, data e botão não contam) */
 const TEXT_INPUTS = new Set(['text', 'search', 'email', 'url', 'tel', 'password', 'number'])
 const opensKeyboard = (el: Element | null) =>
   el instanceof HTMLElement && (el.isContentEditable || el.tagName === 'TEXTAREA' || (el instanceof HTMLInputElement && TEXT_INPUTS.has(el.type)))
 
 /**
- * teclado do celular aberto: um campo de texto em foco E a Ã¡rea visÃ­vel encolheu.
- * (no computador a altura nÃ£o muda, entÃ£o a barra nunca some; fechar o teclado pelo "voltar" tambÃ©m devolve a barra)
+ * teclado do celular aberto: um campo de texto em foco E a área visível encolheu.
+ * (no computador a altura não muda, então a barra nunca some; fechar o teclado pelo "voltar" também devolve a barra)
  */
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false)
@@ -190,9 +190,9 @@ function useKeyboardOpen() {
 }
 
 /**
- * altura do app = a Ã¡rea visÃ­vel de verdade (encolhe quando o teclado abre).
- * com 100dvh o app ficava mais alto que o espaÃ§o acima do teclado: o celular empurrava a pÃ¡gina inteira pra cima
- * pra mostrar o cursor e o topo ficava preso escondido (a pÃ¡gina nÃ£o rola, sÃ³ o <main>). agora quem rola Ã© o <main>.
+ * altura do app = a área visível de verdade (encolhe quando o teclado abre).
+ * com 100dvh o app ficava mais alto que o espaço acima do teclado: o celular empurrava a página inteira pra cima
+ * pra mostrar o cursor e o topo ficava preso escondido (a página não rola, só o <main>). agora quem rola é o <main>.
  */
 function useAppHeight() {
   useEffect(() => {
@@ -204,15 +204,15 @@ function useAppHeight() {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(() => {
         root.style.setProperty('--app-h', `${Math.round(vv.height)}px`)
-        // quando o Android nÃ£o encolhe a janela (tela de ponta a ponta), o navegador desliza a "janela visÃ­vel" pra baixo
-        // pra mostrar o cursor; o app acompanha esse deslize, entÃ£o ele fica sempre inteiro em cima do teclado
+        // quando o Android não encolhe a janela (tela de ponta a ponta), o navegador desliza a "janela visível" pra baixo
+        // pra mostrar o cursor; o app acompanha esse deslize, então ele fica sempre inteiro em cima do teclado
         root.style.setProperty('--app-top', `${Math.max(0, Math.round(vv.offsetTop))}px`)
-        // se o navegador jÃ¡ tinha empurrado a pÃ¡gina, desfaz (o cursor continua visÃ­vel: o <main> rola atÃ© ele)
+        // se o navegador já tinha empurrado a página, desfaz (o cursor continua visível: o <main> rola até ele)
         if (window.scrollY !== 0 || document.documentElement.scrollTop !== 0) window.scrollTo(0, 0)
         const el = document.activeElement
         if (el instanceof HTMLElement && opensKeyboard(el)) {
           if (el.isContentEditable) {
-            // texto longo (notas): leva sÃ³ a linha do cursor pra cima do teclado, sem pular pro fim da nota
+            // texto longo (notas): leva só a linha do cursor pra cima do teclado, sem pular pro fim da nota
             const sel = window.getSelection()
             const r = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null
             if (r && r.height && r.bottom - vv.offsetTop > vv.height - 16) document.querySelector('main')?.scrollBy({ top: r.bottom - vv.offsetTop - vv.height + 48 })
@@ -236,36 +236,96 @@ function useAppHeight() {
 }
 
 /**
- * barra de abas embaixo, como a barra de tarefas de um OS antigo: o ~/ na ponta, feito o botÃ£o iniciar (a tela inicial,
- * onde o meu computador tem todas as telas), e atÃ© 4 atalhos escolhidos em ~/perfil, sÃ³ com o caminho.
- * o ~/ tem largura fixa e os atalhos dividem o resto em partes iguais. o ~/ fica aceso nas telas que nÃ£o tÃªm atalho.
- * some enquanto o teclado estÃ¡ aberto
+ * barra de abas embaixo, como a barra de tarefas de um OS antigo: o ~/ na ponta, feito o botão iniciar (a tela inicial,
+ * onde o meu computador tem todas as telas), e até 4 atalhos escolhidos em ~/perfil, só com o caminho.
+ * o ~/ tem largura fixa e os atalhos dividem o resto em partes iguais. o ~/ fica aceso nas telas que não têm atalho.
+ * some enquanto o teclado está aberto
  */
 function TabBar({ hidden }: { hidden: boolean }) {
   const app = useApp()
+  // menu rápido com todas as telas: segurar o ~/ (em qualquer tela) ou tocar no ~/ já estando no início
+  const [menu, setMenu] = useState(false)
+  const segurou = useRef(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   if (hidden) return null
   const abas = abasDe(app.settings.abas, app.telaLigada)
   const acesa = abas.find((a) => a.match.includes(app.view))
   const itens = [{ v: 'dashboard' as View, label: '~/', on: !acesa }, ...abas.map((a) => ({ v: a.v, label: a.label, on: a === acesa }))]
+  const todas = [{ v: 'dashboard' as View, label: '~/ início', match: ['dashboard' as View] }, ...ABAS.filter((a) => app.telaLigada(a.v))]
+  const vai = (v: View) => {
+    setMenu(false)
+    app.setView(v)
+  }
   return (
-    <nav
-      className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-2 border-linha bg-janela pb-[env(safe-area-inset-bottom)]"
-      style={{ boxShadow: '0 -3px 0 0 var(--color-sombra)' }}
-    >
-      <div className="grid gap-1 px-1 py-1" style={{ gridTemplateColumns: abas.length ? `3rem repeat(${abas.length}, minmax(0, 1fr))` : '3rem' }}>
-        {itens.map((t) => (
-          <button
-            key={t.v}
-            type="button"
-            onClick={() => app.setView(t.v)}
-            aria-current={t.on ? 'page' : undefined}
-            className={`flex min-h-[48px] min-w-0 items-center justify-center whitespace-nowrap text-[11px] font-bold tracking-[-0.02em] ${t.on ? 'cantos bg-forte text-white' : 'active:bg-destaque'}`}
+    <>
+      {menu && (
+        <>
+          {/* fundo: tocar fora fecha */}
+          <button type="button" aria-label="fechar menu" className="fixed inset-0 z-50 bg-black/20" onClick={() => setMenu(false)} />
+          <div
+            role="menu"
+            aria-label="todas as telas"
+            className={`${CARD} fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-1rem)] max-w-[27rem] -translate-x-1/2 p-2`}
           >
-            {t.label}
-          </button>
-        ))}
-      </div>
-    </nav>
+            <p className="px-1 pb-1.5 text-[11px] font-bold text-tinta-suave">ir pra...</p>
+            <div className="grid grid-cols-3 gap-1">
+              {todas.map((a) => {
+                const on = a.match.includes(app.view)
+                return (
+                  <button
+                    key={a.v}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => vai(a.v)}
+                    className={`min-h-[44px] px-1 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-destaque'}`}
+                  >
+                    {a.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </>
+      )}
+      <nav
+        className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-2 border-linha bg-janela pb-[env(safe-area-inset-bottom)]"
+        style={{ boxShadow: '0 -3px 0 0 var(--color-sombra)' }}
+      >
+        <div className="grid gap-1 px-1 py-1" style={{ gridTemplateColumns: abas.length ? `3rem repeat(${abas.length}, minmax(0, 1fr))` : '3rem' }}>
+          {itens.map((t) => {
+            const inicio = t.v === 'dashboard'
+            return (
+              <button
+                key={t.v}
+                type="button"
+                onPointerDown={() => {
+                  if (!inicio) return
+                  segurou.current = false
+                  timer.current = setTimeout(() => {
+                    segurou.current = true
+                    setMenu(true)
+                  }, 450)
+                }}
+                onPointerUp={() => timer.current && clearTimeout(timer.current)}
+                onPointerLeave={() => timer.current && clearTimeout(timer.current)}
+                onContextMenu={(e) => inicio && e.preventDefault()}
+                onClick={() => {
+                  if (inicio && segurou.current) return // foi um "segurar": o menu já abriu
+                  if (inicio && app.view === 'dashboard') return setMenu((m) => !m)
+                  vai(t.v)
+                }}
+                aria-current={t.on ? 'page' : undefined}
+                aria-haspopup={inicio ? 'menu' : undefined}
+                title={inicio ? 'início (segure pra ver todas as telas)' : undefined}
+                className={`flex min-h-[48px] min-w-0 items-center justify-center whitespace-nowrap text-[11px] font-bold tracking-[-0.02em] ${t.on ? 'cantos bg-forte text-white' : 'active:bg-destaque'}`}
+              >
+                {t.label}
+              </button>
+            )
+          })}
+        </div>
+      </nav>
+    </>
   )
 }
 
@@ -274,7 +334,7 @@ function useCloudLog(log: (msg: string) => void) {
   const st = useCloudStatus()
   const logRef = useRef(log)
   logRef.current = log
-  // comeÃ§a em 'ok': um erro que jÃ¡ aconteceu ao abrir (antes da tela montar) tambÃ©m aparece
+  // começa em 'ok': um erro que já aconteceu ao abrir (antes da tela montar) também aparece
   const prev = useRef<string>('ok')
   useEffect(() => {
     if (st.state === prev.current) return
@@ -282,7 +342,7 @@ function useCloudLog(log: (msg: string) => void) {
     else if (st.state === 'choose') logRef.current('[ !! ] nuvem: escolha os dados em ~/perfil')
     prev.current = st.state
   }, [st.state, st.message])
-  // chegou alteraÃ§Ã£o feita noutro aparelho
+  // chegou alteração feita noutro aparelho
   useEffect(() => {
     const onRemote = () => logRef.current('[ ok ] nuvem: dados atualizados')
     window.addEventListener('jos-remote-apply', onRemote)
@@ -290,7 +350,7 @@ function useCloudLog(log: (msg: string) => void) {
   }, [])
 }
 
-/** abrindo com a nuvem ligada: tela rosa enquanto baixa (mÃ¡x. 3s); o texto sÃ³ aparece se demorar */
+/** abrindo com a nuvem ligada: tela rosa enquanto baixa (máx. 3s); o texto só aparece se demorar */
 function CloudLoading() {
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -312,66 +372,45 @@ function CloudLoading() {
 }
 
 /**
- * gestos do celular:
- * - arrastar da borda esquerda pra direita = voltar uma tela (igual o voltar do iphone/android)
- * - puxar pra baixo com a tela no topo = atualizar (recarrega o app; os dados ficam, estÃ£o salvos no aparelho)
- * devolve quanto estÃ¡ puxando (0 a 1+) pro aviso de "solte pra atualizar"
+ * puxar pra baixo com a tela no topo = atualizar (recarrega o app; os dados ficam, estão salvos no aparelho). sem aviso na tela.
+ * (voltar com o gesto da borda é o do próprio android, que chama o voltar do app: um gesto nosso igual voltava duas telas)
  */
 const PUXAR = 90 // px puxando pra baixo pra atualizar
-const BORDA = 28 // px da borda esquerda onde o arrastar de voltar comeÃ§a
-function useGestos(main: RefObject<HTMLElement | null>, voltar: () => boolean) {
-  const [puxado, setPuxado] = useState(0)
+function usePuxarAtualiza(main: RefObject<HTMLElement | null>) {
   useEffect(() => {
     const el = main.current
     if (!el) return
-    let x0 = 0, y0 = 0, modo: 'voltar' | 'puxar' | null = null, dy = 0
+    let x0 = 0, y0 = 0, noTopo = false
     const inicio = (e: TouchEvent) => {
-      const t = e.touches[0]
-      x0 = t.clientX
-      y0 = t.clientY
-      dy = 0
-      const caixa = el.getBoundingClientRect()
-      modo = x0 - caixa.left < BORDA ? 'voltar' : el.scrollTop <= 0 ? 'puxar' : null
-    }
-    const move = (e: TouchEvent) => {
-      if (modo !== 'puxar') return
-      dy = e.touches[0].clientY - y0
-      // sÃ³ conta se for pra baixo e mais vertical que horizontal
-      if (dy > 0 && Math.abs(e.touches[0].clientX - x0) < dy && el.scrollTop <= 0) setPuxado(Math.min(dy / PUXAR, 1.4))
-      else setPuxado(0)
+      x0 = e.touches[0].clientX
+      y0 = e.touches[0].clientY
+      noTopo = el.scrollTop <= 0
     }
     const fim = (e: TouchEvent) => {
       const t = e.changedTouches[0]
-      if (modo === 'voltar' && t.clientX - x0 > 80 && Math.abs(t.clientY - y0) < 60) voltar()
-      if (modo === 'puxar' && dy >= PUXAR && el.scrollTop <= 0) location.reload()
-      modo = null
-      setPuxado(0)
+      const dy = t.clientY - y0
+      // só conta puxão pra baixo, mais vertical que horizontal, começando e terminando no topo
+      if (noTopo && el.scrollTop <= 0 && dy >= PUXAR && Math.abs(t.clientX - x0) < dy / 2) location.reload()
     }
     el.addEventListener('touchstart', inicio, { passive: true })
-    el.addEventListener('touchmove', move, { passive: true })
     el.addEventListener('touchend', fim)
-    el.addEventListener('touchcancel', fim)
     return () => {
       el.removeEventListener('touchstart', inicio)
-      el.removeEventListener('touchmove', move)
       el.removeEventListener('touchend', fim)
-      el.removeEventListener('touchcancel', fim)
     }
-  }, [main, voltar])
-  return puxado
+  }, [main])
 }
-
 function Shell() {
   const app = useApp()
   useCloudLog(app.log)
   const keyboard = useKeyboardOpen()
   useAppHeight()
-  // APK: o "voltar" do Android volta pra tela de onde veio; no ~/ (sem nada pra trÃ¡s) fecha o app
+  // APK: o "voltar" do Android volta pra tela de onde veio; no ~/ (sem nada pra trás) fecha o app
   const { voltar } = app
   useEffect(() => onBackButton(() => voltar() || exitApp()), [voltar])
-  // tema de cor: troca as variÃ¡veis do css (index.css) e a cor da barra do navegador / do Android
+  // tema de cor: troca as variáveis do css (index.css) e a cor da barra do navegador / do Android
   const tema = app.settings.tema
-  // ~/erva tem o verde dela de propÃ³sito, seja qual for o tema (o tema volta ao sair)
+  // ~/erva tem o verde dela de propósito, seja qual for o tema (o tema volta ao sair)
   const naErva = app.view === 'erva'
   useEffect(() => {
     const t = temaDe(tema)
@@ -386,10 +425,15 @@ function Shell() {
     document.documentElement.dataset.fonte = fonte
   }, [fonte])
   const mainRef = useRef<HTMLElement>(null)
-  useEffect(() => {
-    mainRef.current?.scrollTo({ top: 0 })
-  }, [app.view])
-  const puxado = useGestos(mainRef, voltar)
+  // onde cada tela estava rolada: voltando pra ela, abre no mesmo ponto; indo pra uma tela, abre no topo
+  const alturas = useRef<Partial<Record<View, number>>>({})
+  useLayoutEffect(() => {
+    const el = mainRef.current
+    if (!el) return
+    const salva = alturas.current[app.view]
+    el.scrollTo({ top: app.veioVoltando.current && salva ? salva : 0 })
+  }, [app.view, app.veioVoltando])
+  usePuxarAtualiza(mainRef)
 
   const activeNote = app.notes.find((n) => n.id === app.activeNoteId) ?? null
 
@@ -440,17 +484,9 @@ function Shell() {
       <div className="relative flex h-full w-full max-w-md flex-col">
         <StatusBar />
         {app.settings.crt && <div aria-hidden className="tela-tubo pointer-events-none absolute inset-0 z-[100]" />}
-        {/* puxando pra atualizar: o aviso desce junto com o dedo */}
-        {puxado > 0.15 && (
-          <div aria-live="polite" className="pointer-events-none absolute inset-x-0 z-50 flex justify-center" style={{ top: `${Math.min(puxado, 1) * 56}px` }}>
-            <span className={`moldura px-2 py-1 text-[11px] font-bold ${puxado >= 1 ? 'bg-forte text-white' : 'bg-janela'}`}>
-              {puxado >= 1 ? '[ â†» ] solte pra atualizar' : '[ â†“ ] puxe pra atualizar'}
-            </span>
-          </div>
-        )}
-        <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2">
-          {/* key = view: cada troca de tela reinicia a animaÃ§Ã£o de entrada.
-              min-h-full (e nÃ£o h-full): com altura fixa o conteÃºdo "vaza" e o espaÃ§o reservado p/ a barra de abas some */}
+        <main ref={mainRef} onScroll={(e) => (alturas.current[app.view] = e.currentTarget.scrollTop)} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2">
+          {/* key = view: cada troca de tela reinicia a animação de entrada.
+              min-h-full (e não h-full): com altura fixa o conteúdo "vaza" e o espaço reservado p/ a barra de abas some */}
           <div key={app.view} className="screen-in min-h-full">
             {screen}
           </div>
@@ -474,7 +510,7 @@ function StoreRoot() {
 
 export default function App() {
   // com a nuvem ligada, baixa o que mudou noutro aparelho ANTES de montar a store
-  // (espera no mÃ¡x. 3s; sem internet abre direto com os dados do aparelho)
+  // (espera no máx. 3s; sem internet abre direto com os dados do aparelho)
   const [ready, setReady] = useState(() => !cloudSignedIn())
   useEffect(() => {
     startCloud()

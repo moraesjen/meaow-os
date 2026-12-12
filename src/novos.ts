@@ -37,7 +37,7 @@ export const EMBLEMAS_SUAVES = new Set<PecaId>(['sacola'])
 export const HUMORES_NOVOS: Partial<Record<MoodId, string>> = {}
 
 /** bonequinho de quando não tem foto */
-export const SEM_FOTO_NOVO = novo('semfoto.png')
+// (saiu: o sem foto voltou a ser o bonequinho desenhado em código, PixelPerson em src/ui.tsx)
 
 /**
  * molduras novas da foto (desenhos em volta, estilo as decorações de avatar do discord).

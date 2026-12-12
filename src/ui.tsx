@@ -3,7 +3,7 @@ import type { CSSProperties, InputHTMLAttributes, ReactNode } from 'react'
 import type { MoodId, Profile } from './types'
 import { BARRA, DAY_PRESETS, DIAS, DIAS_LETRA, moodLabel, SEMANA } from './data'
 import { formatMoneyInput } from './lib'
-import { HUMORES_NOVOS, ICONES_ESCALA, ICONES_NOVOS, ICONES_SUAVES, SEM_FOTO_NOVO } from './novos'
+import { HUMORES_NOVOS, ICONES_ESCALA, ICONES_NOVOS, ICONES_SUAVES } from './novos'
 
 /* ============================================================
    Design system 8-bit: pixel cards, botões de texto, campos
@@ -448,14 +448,57 @@ export function ImgNova({ src, className = '', nitida = true, veu = 0.12, style,
   )
 }
 
-/** enquanto não há foto: o avatar padrão "pessoa sem foto" (cabeça + ombros, sem rosto), em pixel-art 16x16 */
+/** um bonequinho de "vidro" (cabeça redonda + corpo arredondado, degradê, reflexo e contorno) numa cor base */
+function Boneco({ id, base }: { id: string; base: string }) {
+  const escuro = `color-mix(in oklab, ${base} 50%, var(--color-tinta))`
+  const claro = `color-mix(in oklab, ${base} 60%, white)`
+  return (
+    <g>
+      <defs>
+        <radialGradient id={`${id}-cabeca`} cx="40%" cy="30%" r="75%">
+          <stop offset="0%" style={{ stopColor: 'white' }} />
+          <stop offset="45%" style={{ stopColor: claro }} />
+          <stop offset="100%" style={{ stopColor: base }} />
+        </radialGradient>
+        <linearGradient id={`${id}-corpo`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" style={{ stopColor: base }} />
+          <stop offset="55%" style={{ stopColor: claro }} />
+          <stop offset="100%" style={{ stopColor: 'white' }} />
+        </linearGradient>
+      </defs>
+      {/* corpo: ombros arredondados, bracinhos encostados, base reta */}
+      <path
+        d="M50 50c-17 0-29 8-32 22-1.6 7-2 13-2 18 0 3 2 5 5 5h58c3 0 5-2 5-5 0-5-.4-11-2-18-3-14-15-22-32-22z"
+        style={{ fill: `url(#${id}-corpo)`, stroke: escuro, strokeWidth: 2.4 }}
+      />
+      <path d="M27 66c-2 6-2.5 14-2 22M73 66c2 6 2.5 14 2 22" style={{ fill: 'none', stroke: escuro, strokeWidth: 1.4, opacity: 0.45, strokeLinecap: 'round' }} />
+      <ellipse cx="50" cy="53" rx="13" ry="5" style={{ fill: escuro, opacity: 0.25 }} />
+      <circle cx="50" cy="29" r="20" style={{ fill: `url(#${id}-cabeca)`, stroke: escuro, strokeWidth: 2.4 }} />
+      {/* reflexos de vidro */}
+      <ellipse cx="47" cy="18.5" rx="10" ry="5.5" style={{ fill: 'white', opacity: 0.85 }} />
+      <ellipse cx="42" cy="68" rx="12" ry="4" style={{ fill: 'white', opacity: 0.5 }} />
+    </g>
+  )
+}
+
+/**
+ * sem foto: dois bonequinhos de "vidro" juntos (no estilo dos avatares dos messengers antigos), desenho próprio.
+ * o de trás é menor e fica à esquerda num tom mais escuro do tema; o da frente é a cor de destaque, mais viva
+ */
 const PixelPerson = () => (
-  <svg viewBox="0 0 16 16" className="h-full w-full" shapeRendering="crispEdges" role="img" aria-label="sem foto de perfil">
-    <rect width="16" height="16" className="fill-claro" />
-    <path d="M6 2h4v1h1v5h-1v1H6V8H5V3h1zM4 10h8v1h2v1h1v4H1v-4h1v-1h2z" className="fill-destaque" />
+  <svg viewBox="0 0 100 100" className="h-full w-full" role="img" aria-label="sem foto de perfil">
+    <rect width="100" height="100" className="fill-claro" />
+    {/* o de trás */}
+    {/* posições contadas pra dupla ficar centralizada no quadrado (de x 11 a 89, de y 14 a 86) */}
+    <g transform="translate(0 12) scale(0.72)">
+      <Boneco id="pessoa-tras" base="color-mix(in oklab, var(--color-forte) 75%, var(--color-destaque))" />
+    </g>
+    {/* o da frente */}
+    <g transform="translate(18 6) scale(0.84)">
+      <Boneco id="pessoa-frente" base="color-mix(in oklab, var(--color-destaque) 70%, var(--color-forte))" />
+    </g>
   </svg>
 )
-
 /** Foto de perfil (normal ou versão 8-bit) */
 export function ProfilePhoto({ profile, className = 'h-24 w-24' }: { profile: Profile; className?: string }) {
   const src = profile.pixel ? (profile.photoPixel ?? profile.photo) : profile.photo
@@ -464,12 +507,8 @@ export function ProfilePhoto({ profile, className = 'h-24 w-24' }: { profile: Pr
       {src ? (
         <img src={src} alt="foto de perfil" draggable={false} className={`h-full w-full object-cover ${profile.pixel ? 'pixelated' : ''}`} />
       ) : (
-        <>
-          <ImgNova src={SEM_FOTO_NOVO} className="so-novo" style={{ position: 'absolute', inset: '8%' }} />
-          <span className="so-classico block h-full w-full">
-            <PixelPerson />
-          </span>
-        </>
+        // (o desenho do pinterest pra sem foto saiu: voltou o bonequinho, redesenhado mais suave)
+        <PixelPerson />
       )}
     </div>
   )

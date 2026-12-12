@@ -187,14 +187,18 @@ export function useAppStore() {
   const telaAtual = useRef(view)
   telaAtual.current = view
   const historico = useRef<View[]>([])
+  /** a última troca de tela foi um "voltar"? (aí a tela abre na mesma altura em que estava, não no topo) */
+  const veioVoltando = useRef(false)
   const setView = useCallback((v: View) => {
     if (v === telaAtual.current) return
+    veioVoltando.current = false
     // ir pro ~/ começa um caminho novo (não precisa voltar pelas telas de antes)
     historico.current = v === 'dashboard' ? [] : [...historico.current, telaAtual.current].slice(-30)
     setViewCru(v)
   }, [])
   /** volta uma tela. false = já estava no começo (no ~/, sem nada pra trás) */
   const voltar = useCallback(() => {
+    veioVoltando.current = true
     const anterior = historico.current.pop()
     if (anterior && anterior !== telaAtual.current) {
       setViewCru(anterior)
@@ -799,6 +803,7 @@ export function useAppStore() {
     view,
     setView,
     voltar,
+    veioVoltando,
     listas,
     setListas,
     // dados
