@@ -1,8 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Note, NoteTheme, Sticker } from '../types'
 import { uid } from '../lib'
 import { NOTE_THEMES, STICKER_SHEETS } from '../data'
+import { PAPEIS_NOVOS } from '../novos'
+import { EditorContent, useEditor, useEditorState } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import Highlight from '@tiptap/extension-highlight'
+import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { Placeholder } from '@tiptap/extensions'
 import { processSticker } from '../device'
 import { BlockBtn, CARD, ConfirmDelete, ScreenHeader, Segmented, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
@@ -94,6 +100,18 @@ export function themeLook(t: NoteTheme): ThemeLook {
     paper: { className: 'bg-campo/55 backdrop-blur-[1.5px]' },
     swatch: { backgroundColor: bg, backgroundImage: `url('/${file}')`, backgroundSize: '32px 32px' },
   })
+  // papéis novos (dez/2026, public/novos/papeis): estampa repetindo no fundo, igual os de padrãozinho
+  const novoPapel = PAPEIS_NOVOS.find((p) => p.id === t)
+  if (novoPapel) {
+    // o "moranguinho" (p2) é pixel art pequena: dobra de tamanho nítido; os outros são fotos grandes de estampa: diminuem
+    const tam = novoPapel.id === 'novo-2' ? '118px auto' : '220px auto'
+    return {
+      patterned: true,
+      frame: { className: novoPapel.id === 'novo-2' ? 'pixelated' : '', style: { backgroundColor: novoPapel.cor, backgroundImage: `url('${novoPapel.src}')`, backgroundSize: tam } },
+      paper: { className: 'bg-campo/55 backdrop-blur-[1.5px]' },
+      swatch: { backgroundColor: novoPapel.cor, backgroundImage: `url('${novoPapel.src}')`, backgroundSize: '110px auto' },
+    }
+  }
   switch (t) {
     case 'encadernado':
       return {
@@ -305,38 +323,95 @@ export function themeLook(t: NoteTheme): ThemeLook {
 }
 
 /* ---- helpers de cursor: o Chrome joga o cursor pro início da linha ao criar listas ---- */
-function blockOf(node: Node | null, root: HTMLElement): HTMLElement {
-  let el: HTMLElement | null = node instanceof HTMLElement ? node : (node?.parentElement ?? null)
-  while (el && el !== root && !/^(DIV|LI|P)$/.test(el.tagName)) el = el.parentElement
-  return el ?? root
+/** botão da barra de formatação: quadradinho (largo = com palavra), aceso quando aquilo está ligado no texto; off = apagadinho (ex.: nada pra desfazer) */
+function BotaoFmt({ titulo, on, off, onClick, children, largo }: { titulo: string; on?: boolean; off?: boolean; onClick: () => void; children: ReactNode; largo?: boolean }) {
+  return (
+    <button
+      type="button"
+      title={titulo}
+      aria-label={titulo}
+      aria-pressed={on}
+      disabled={off}
+      onClick={onClick}
+      className={`flex h-9 shrink-0 items-center justify-center text-sm font-bold disabled:opacity-35 ${largo ? 'px-2 text-[11px]' : 'w-9'} ${on ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-claro'}`}
+    >
+      {children}
+    </button>
+  )
 }
-function caretOffsetIn(block: HTMLElement, range: Range) {
-  const pre = document.createRange()
-  pre.selectNodeContents(block)
-  pre.setEnd(range.endContainer, range.endOffset)
-  return pre.toString().length
-}
-function placeCaret(block: HTMLElement, offset: number) {
-  const sel = window.getSelection()
-  if (!sel) return
-  const r = document.createRange()
-  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
-  let left = offset
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const len = n.textContent?.length ?? 0
-    if (left <= len) {
-      r.setStart(n, left)
-      r.collapse(true)
-      sel.removeAllRanges()
-      sel.addRange(r)
-      return
+const Separa = () => <span aria-hidden className="mx-0.5 h-6 w-[2px] shrink-0 bg-linha" />
+
+/**
+ * nota salva antes do editor novo: os checks eram <div class="check" data-feito> (ou um <input type="checkbox"> solto na linha).
+ * aqui viram a checklist do tiptap (ul data-type="taskList"), mantendo o que estava marcado. o resto do HTML passa igual
+ */
+function htmlDaNota(html: string): string {
+  if (!html || (!html.includes('class="check"') && !html.includes('type="checkbox"')) || html.includes('data-type="taskList"')) return html
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html')
+  const raiz = doc.body.firstElementChild!
+  // check solto no meio do texto (sem linha própria): ele e o texto que vem depois viram uma linha
+  for (const caixa of [...raiz.querySelectorAll(':scope > input[type="checkbox"]')]) {
+    const linha = doc.createElement('div')
+    raiz.insertBefore(linha, caixa)
+    let n: ChildNode | null = caixa
+    while (n && !(n instanceof HTMLElement && /^(DIV|P|UL|OL|H2|H3|BR)$/.test(n.tagName))) {
+      const prox: ChildNode | null = n.nextSibling
+      linha.appendChild(n)
+      n = prox
     }
-    left -= len
   }
-  r.selectNodeContents(block)
-  r.collapse(false)
-  sel.removeAllRanges()
-  sel.addRange(r)
+  let lista: HTMLUListElement | null = null
+  for (const no of [...raiz.childNodes]) {
+    const el = no instanceof HTMLElement ? no : null
+    const caixa = el?.querySelector(':scope > input[type="checkbox"]') as HTMLInputElement | null
+    const ehCheck = !!el && (el.classList.contains('check') || !!caixa)
+    if (!ehCheck) {
+      lista = null
+      continue
+    }
+    const marcado = el!.hasAttribute('data-feito') || !!caixa?.hasAttribute('checked')
+    caixa?.remove()
+    if (!lista) {
+      lista = doc.createElement('ul')
+      lista.setAttribute('data-type', 'taskList')
+      raiz.insertBefore(lista, el)
+    }
+    const li = doc.createElement('li')
+    li.setAttribute('data-type', 'taskItem')
+    li.setAttribute('data-checked', String(marcado))
+    const p = doc.createElement('p')
+    p.innerHTML = el!.innerHTML.replace(/^(&nbsp;|\s)+/, '')
+    li.appendChild(p)
+    lista.appendChild(li)
+    el!.remove()
+  }
+  return raiz.innerHTML
+}
+
+/** estilo (objeto do react) → texto de style, pro editor (o papel caderno tem altura de linha e margem próprias) */
+function estiloCss(s?: CSSProperties): string {
+  if (!s) return ''
+  return Object.entries(s)
+    .map(([k, v]) => `${k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}:${typeof v === 'number' ? `${v}px` : v}`)
+    .join(';')
+}
+
+/** quanto do fundo da tela o teclado do celular está tapando (0 = sem teclado) */
+function useAlturaTeclado() {
+  const [alt, setAlt] = useState(0)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const mede = () => setAlt(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)))
+    mede()
+    vv.addEventListener('resize', mede)
+    vv.addEventListener('scroll', mede)
+    return () => {
+      vv.removeEventListener('resize', mede)
+      vv.removeEventListener('scroll', mede)
+    }
+  }, [])
+  return alt
 }
 
 const plainPreview = (html: string) =>
@@ -385,7 +460,7 @@ export function NotesArchive() {
     <div className="space-y-4">
       <ScreenHeader
         path="~/notas"
-        onBack={() => app.setView('dashboard')}
+        onBack={app.voltar}
         right={
           <TxtBtn active onClick={() => app.newNote()}>
             + nova
@@ -444,11 +519,8 @@ function fitSticker(s: Pick<Sticker, 'x' | 'y' | 'w' | 'rot'>, ratio: number, ar
 
 export function NoteEditor({ note }: { note: Note }) {
   const app = useApp()
-  const editorRef = useRef<HTMLDivElement | null>(null)
-  const initedFor = useRef<HTMLDivElement | null>(null)
   const paperRef = useRef<HTMLDivElement | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const savedRange = useRef<Range | null>(null)
   const [panel, setPanel] = useState(false)
   const [cartela, setCartela] = useState(STICKER_SHEETS[0].id)
   const folha = STICKER_SHEETS.find((c) => c.id === cartela) ?? STICKER_SHEETS[0]
@@ -475,39 +547,65 @@ export function NoteEditor({ note }: { note: Note }) {
     return () => ro.disconnect()
   }, [])
 
-  // o HTML entra quando o nó do editor nasce (a estrutura é a mesma em todos os temas, então ele não é recriado)
-  const setEditor = (el: HTMLDivElement | null) => {
-    editorRef.current = el
-    if (el && initedFor.current !== el) {
-      initedFor.current = el
-      el.innerHTML = note.html
-    }
-  }
+  /* ---- o texto: editor tiptap (o mesmo tipo de editor de apps de nota grandes) ---- */
+  // o texto é salvo como HTML (note.html), igual antes: notas antigas abrem direto (os checks velhos viram checklist)
+  const editor = useEditor(
+    {
+      extensions: [
+        StarterKit.configure({ heading: { levels: [2, 3] }, link: false }),
+        Highlight.configure({ HTMLAttributes: { class: 'marca' } }),
+        TaskList,
+        TaskItem.configure({ nested: true, a11y: { checkboxLabel: (_n, marcado) => (marcado ? 'feito' : 'marcar como feito') } }),
+        Placeholder.configure({ placeholder: '>_ comece a escrever...' }),
+      ],
+      content: htmlDaNota(note.html),
+      onUpdate: ({ editor: ed }) => app.updateNote(note.id, { html: ed.getHTML() }),
+      onFocus: () => setFocado(true),
+      onBlur: () => setFocado(false),
+    },
+    [note.id],
+  )
+  // o estilo do papel (linhas do caderno etc.) vai no próprio texto
+  useEffect(() => {
+    if (!editor) return
+    editor.setOptions({
+      editorProps: { attributes: { class: `rich relative z-[16] min-h-[45vh] p-4 text-[15px] outline-none ${look.patterned ? 'glass-text' : ''}`, style: estiloCss(look.editor) } },
+    })
+  }, [editor, note.theme]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // guarda a posição do cursor para os botões da barra agirem no lugar certo
-  const saveSelection = () => {
-    const s = window.getSelection()
-    if (s && s.rangeCount && editorRef.current?.contains(s.anchorNode)) savedRange.current = s.getRangeAt(0).cloneRange()
-  }
-  const sync = () => {
-    saveSelection()
-    if (editorRef.current) app.updateNote(note.id, { html: editorRef.current.innerHTML })
-  }
-  const cmd = (c: string, v?: string) => {
-    const el = editorRef.current
-    if (!el) return
-    el.focus()
-    const s = window.getSelection()
-    if (s && savedRange.current) {
-      s.removeAllRanges()
-      s.addRange(savedRange.current)
-    }
-    const isList = c === 'insertOrderedList' || c === 'insertUnorderedList'
-    const before = isList && s?.rangeCount ? caretOffsetIn(blockOf(s.getRangeAt(0).endContainer, el), s.getRangeAt(0)) : -1
-    document.execCommand(c, false, v)
-    if (isList && before >= 0 && s?.anchorNode) placeCaret(blockOf(s.anchorNode, el), before)
-    sync()
-  }
+  /** o que está ligado onde está o cursor (acende o botão, igual no word) */
+  const ativos = useEditorState({
+    editor,
+    selector: ({ editor: ed }) =>
+      ed
+        ? {
+            b: ed.isActive('bold'),
+            i: ed.isActive('italic'),
+            u: ed.isActive('underline'),
+            s: ed.isActive('strike'),
+            marca: ed.isActive('highlight'),
+            h2: ed.isActive('heading', { level: 2 }),
+            h3: ed.isActive('heading', { level: 3 }),
+            ul: ed.isActive('bulletList'),
+            ol: ed.isActive('orderedList'),
+            check: ed.isActive('taskList'),
+            desfaz: ed.can().undo(),
+            refaz: ed.can().redo(),
+          }
+        : null,
+  })
+  const faz = (f: (c: ReturnType<NonNullable<typeof editor>['chain']>) => ReturnType<NonNullable<typeof editor>['chain']>) => editor && f(editor.chain().focus()).run()
+
+  /* ---- barra acima do teclado: digitando no celular, a barra fica colada em cima do teclado (igual google docs) ---- */
+  const [focado, setFocado] = useState(false)
+  const teclado = useAlturaTeclado()
+  const barraNoTeclado = focado && teclado > 120
+  // quando a barra desce pro teclado, o lugar dela no topo fica guardado (do mesmo tamanho): o texto não dá pulo
+  const barraRef = useRef<HTMLDivElement>(null)
+  const [altBarra, setAltBarra] = useState(0)
+  useLayoutEffect(() => {
+    if (!barraNoTeclado && barraRef.current) setAltBarra(barraRef.current.offsetHeight)
+  })
 
   /* ---- adesivos ---- */
   // sempre a partir da lista mais nova (a imagem demora pra processar; nada que mudou nesse meio-tempo se perde)
@@ -599,7 +697,7 @@ export function NoteEditor({ note }: { note: Note }) {
     <div className="flex flex-col gap-4">
       <ScreenHeader
         path={`~/notas/${note.title || 'sem_titulo'}.txt`}
-        onBack={() => app.setView('notas')}
+        onBack={app.voltar}
         right={
           <span className="flex items-center">
             <TxtBtn
@@ -635,28 +733,71 @@ export function NoteEditor({ note }: { note: Note }) {
           })}
         </div>
 
-        {/* formatação (preventDefault no mousedown: os botões não roubam o foco do texto) */}
-        <div className="flex flex-wrap items-center gap-1 border-b-2 border-linha px-2 py-1.5" onMouseDown={(e) => e.preventDefault()}>
-          <TxtBtn onClick={() => cmd('bold')} title="negrito">
+        {/* barra de formatação tipo word: um botão quadradinho por coisa, aceso quando o texto onde está o cursor já tem aquilo.
+            sem teclado: gruda no topo da nota ao rolar. digitando no celular: fica colada em cima do teclado (igual google docs).
+            preventDefault no mousedown: os botões não roubam o foco do texto */}
+        {barraNoTeclado && <div aria-hidden style={{ height: altBarra }} className="border-b-2 border-linha" />}
+        <div
+          ref={barraRef}
+          className={`z-40 flex flex-wrap items-center gap-1 border-linha bg-janela px-2 py-1.5 ${barraNoTeclado ? 'fixed inset-x-0 border-t-2 shadow-[0_-3px_0_0_var(--color-sombra)]' : 'sticky top-0 border-b-2'}`}
+          style={barraNoTeclado ? { bottom: teclado } : undefined}
+          onMouseDown={(e) => e.preventDefault()}
+          role="toolbar"
+          aria-label="formatação"
+        >
+          <BotaoFmt titulo="desfazer" off={!ativos?.desfaz} onClick={() => faz((c) => c.undo())}>↶</BotaoFmt>
+          <BotaoFmt titulo="refazer" off={!ativos?.refaz} onClick={() => faz((c) => c.redo())}>↷</BotaoFmt>
+          <Separa />
+          <BotaoFmt titulo="título" on={ativos?.h2} onClick={() => faz((c) => c.toggleHeading({ level: 2 }))} largo>
+            <span className="text-[13px] font-bold">T</span>ítulo
+          </BotaoFmt>
+          <BotaoFmt titulo="subtítulo" on={ativos?.h3} onClick={() => faz((c) => c.toggleHeading({ level: 3 }))} largo>
+            subtít.
+          </BotaoFmt>
+          <Separa />
+          <BotaoFmt titulo="negrito" on={ativos?.b} onClick={() => faz((c) => c.toggleBold())}>
             <b>B</b>
-          </TxtBtn>
-          <TxtBtn onClick={() => cmd('italic')} title="itálico">
-            <i>I</i>
-          </TxtBtn>
-          <TxtBtn onClick={() => cmd('insertOrderedList')}>1. 2.</TxtBtn>
-          <TxtBtn onClick={() => cmd('insertUnorderedList')}>• tópicos</TxtBtn>
-          <TxtBtn onClick={() => cmd('insertHTML', '<div><input type="checkbox">&nbsp;item</div>')}>☐ check</TxtBtn>
-          <TxtBtn active={panel} onClick={() => setPanel((p) => !p)}>
-            + adesivo
-          </TxtBtn>
+          </BotaoFmt>
+          <BotaoFmt titulo="itálico" on={ativos?.i} onClick={() => faz((c) => c.toggleItalic())}>
+            <i className="font-serif">I</i>
+          </BotaoFmt>
+          <BotaoFmt titulo="sublinhado" on={ativos?.u} onClick={() => faz((c) => c.toggleUnderline())}>
+            <u>U</u>
+          </BotaoFmt>
+          <BotaoFmt titulo="riscado" on={ativos?.s} onClick={() => faz((c) => c.toggleStrike())}>
+            <s>S</s>
+          </BotaoFmt>
+          <BotaoFmt titulo="marca-texto" on={ativos?.marca} onClick={() => faz((c) => c.toggleHighlight())}>
+            <span className="px-0.5" style={{ background: '#FFE680', color: '#3a2a35' }}>
+              ab
+            </span>
+          </BotaoFmt>
+          <Separa />
+          <BotaoFmt titulo="lista com tópicos" on={ativos?.ul} onClick={() => faz((c) => c.toggleBulletList())}>
+            •≡
+          </BotaoFmt>
+          <BotaoFmt titulo="lista numerada" on={ativos?.ol} onClick={() => faz((c) => c.toggleOrderedList())}>
+            1≡
+          </BotaoFmt>
+          <BotaoFmt titulo="checklist" on={ativos?.check} onClick={() => faz((c) => c.toggleTaskList())}>
+            ☑
+          </BotaoFmt>
+          <Separa />
+          <BotaoFmt titulo="limpar formatação" onClick={() => faz((c) => c.unsetAllMarks().clearNodes())}>
+            <span className="text-[11px]">T̸</span>
+          </BotaoFmt>
+          {!barraNoTeclado && (
+            <BotaoFmt titulo="adesivos" on={panel} onClick={() => setPanel((p) => !p)} largo>
+              ✿ adesivo
+            </BotaoFmt>
+          )}
           {/* adesivo selecionado: tirar daqui também (o x do cantinho pode ficar escondido na borda do papel) */}
           {sel && stickers.some((s) => s.id === sel) && (
-            <TxtBtn danger onClick={() => removeSticker(sel)}>
-              x tirar adesivo
-            </TxtBtn>
+            <BotaoFmt titulo="tirar adesivo" onClick={() => removeSticker(sel)} largo>
+              x tirar
+            </BotaoFmt>
           )}
         </div>
-
         {panel && (
           <div className="border-b-2 border-linha bg-claro p-3">
             <WithHelp
@@ -726,26 +867,8 @@ export function NoteEditor({ note }: { note: Note }) {
             className={`papel relative flex-1 ${look.patterned ? 'moldura shadow-[3px_3px_0px_0px_var(--color-sombra)]' : ''} ${look.paper.className}`}
             style={look.paper.style}
           >
-            <div
-              ref={setEditor}
-              contentEditable
-              suppressContentEditableWarning
-              data-placeholder=">_ comece a escrever..."
-              onInput={sync}
-              onKeyUp={saveSelection}
-              onMouseUp={saveSelection}
-              onClick={(e) => {
-                const t = e.target as HTMLInputElement
-                if (t.tagName === 'INPUT' && t.type === 'checkbox') {
-                  // reflete o estado no atributo para persistir no innerHTML
-                  if (t.checked) t.setAttribute('checked', '')
-                  else t.removeAttribute('checked')
-                  sync()
-                }
-              }}
-              className={`rich relative z-[16] min-h-[45vh] p-4 text-[15px] ${look.patterned ? 'glass-text' : ''}`}
-              style={look.editor}
-            />
+            {/* o texto (tiptap). o estilo do papel e as classes entram pelo editorProps lá em cima */}
+            <EditorContent editor={editor} />
             {stickers.map((s) => {
               const on = sel === s.id
               // sempre desenhado dentro do papel (vale também pra adesivo salvo num aparelho de tela maior)

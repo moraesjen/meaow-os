@@ -313,7 +313,7 @@ export function DespensaScreen() {
   const faltando = d.itens.filter((i) => i.estado !== 'tem').length
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/despensa" onBack={() => app.setView('dashboard')} />
+      <ScreenHeader path="~/despensa" onBack={app.voltar} />
       <Segmented
         options={[
           { id: 'lista', label: d.lista.length ? `lista (${d.lista.length})` : 'lista' },

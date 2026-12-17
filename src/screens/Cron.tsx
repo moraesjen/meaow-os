@@ -20,7 +20,7 @@ export function CronScreen() {
   const [sel, setSel] = useState(app.today)
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/cron" onBack={() => app.setView('dashboard')} />
+      <ScreenHeader path="~/cron" onBack={app.voltar} />
       <Segmented
         options={[
           { id: 'dia', label: 'ver o dia' },

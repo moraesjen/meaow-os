@@ -142,7 +142,7 @@ export function HabitsScreen() {
   const app = useApp()
   const [newId, setNewId] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
-  const back = () => app.setView('dashboard')
+  const back = () => app.voltar()
   const blank = (over: Partial<Habit> = {}): Habit => ({
     id: uid(),
     name: '',

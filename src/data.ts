@@ -1,4 +1,5 @@
 import type { DiaryEntry, FinanceState, Habit, MoodId, Note, NoteTheme, Profile, RoutineItem, Task, TemaId, View } from './types'
+import { PAPEIS_NOVOS } from './novos'
 
 /* ============================================================
    Constantes, regras de gamificação e dados iniciais (mock)
@@ -101,6 +102,7 @@ export const ABAS: { v: View; label: string; match: View[] }[] = [
   { v: 'habitos', label: './habitos', match: ['habitos'] },
   { v: 'diario', label: './diario', match: ['diario'] },
   { v: 'notas', label: './notas', match: ['notas', 'nota_editor'] },
+  { v: 'listas', label: './listas', match: ['listas'] },
   { v: 'stats', label: './stats', match: ['stats'] },
   { v: 'financas', label: './financas', match: ['financas'] },
   { v: 'despensa', label: './despensa', match: ['despensa'] },
@@ -171,7 +173,9 @@ export const NOTE_THEMES: { id: NoteTheme; label: string }[] = [
   { id: 'ondinha', label: 'ondinha' },
   { id: 'mural', label: 'mural' },
   { id: 'pudim', label: 'pudim' },
-  { id: 'hamster', label: 'hamster' },
+  // (o hamster saiu da lista: a imagem era de baixa qualidade. nota antiga com ele continua abrindo)
+  // papéis novos (dez/2026)
+  ...PAPEIS_NOVOS.map((p) => ({ id: p.id as NoteTheme, label: p.label })),
 ]
 
 /* adesivos prontos, em cartelas (public/stickers/<pasta>/<nome>.png, recortados das cartelas de referência).

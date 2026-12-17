@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { ImgNova } from './ui'
+import { EFEITOS_NOVOS, EMBLEMAS_NOVOS, EMBLEMAS_SUAVES, MOLDURAS_CARD, MOLDURAS_NOVAS, MOLDURAS_REDESENHADAS, PADROES_CARD, type MolduraNova } from './novos'
 
 /* ============================================================
    molduras da foto do perfil (estilo as decorações de avatar do discord), em pixel art.
@@ -345,6 +347,16 @@ function Enfeite({ lugar: [peca, x0, y0, w, atras, espelho] }: { lugar: Lugar })
 
 /** uma peça sozinha (emblemas das missões) */
 export function PecaPixel({ id, className = 'h-5 w-5' }: { id: PecaId; className?: string }) {
+  const novo = EMBLEMAS_NOVOS[id]
+  return (
+    <>
+      {novo && <ImgNova src={novo} nitida={!EMBLEMAS_SUAVES.has(id)} className={`so-novo ${className}`} />}
+      <PecaCodigo id={id} className={`${novo ? 'so-classico ' : ''}${className}`} />
+    </>
+  )
+}
+
+function PecaCodigo({ id, className }: { id: PecaId; className: string }) {
   const d = desenho(id)
   return (
     <svg viewBox={`0 0 ${d.w} ${d.h}`} shapeRendering="crispEdges" aria-hidden className={className} preserveAspectRatio="xMidYMid meet">
@@ -363,6 +375,60 @@ function topoDe(lugares: Lugar[]) {
 /** envolve a foto (ou qualquer quadrado) com a moldura escolhida. o tamanho é o do filho + o espaço dos enfeites que saem pra cima */
 export function ComMoldura({ moldura, children, className = '' }: { moldura?: string; children: ReactNode; className?: string }) {
   const id = moldura ?? 'nenhuma'
+  const nova = MOLDURAS_NOVAS.find((m) => m.id === id)
+  if (nova) return <MolduraDesenho m={nova} className={className}>{children}</MolduraDesenho>
+  const redesenhada = MOLDURAS_REDESENHADAS[id]
+  if (redesenhada)
+    return (
+      <>
+        <MolduraDesenho m={redesenhada} className={`so-novo ${className}`}>{children}</MolduraDesenho>
+        <MolduraCodigo moldura={id} className={`so-classico ${className}`}>{children}</MolduraCodigo>
+      </>
+    )
+  return <MolduraCodigo moldura={id} className={className}>{children}</MolduraCodigo>
+}
+
+/** quanto a moldura desenhada passa do quadrado da foto (de cada lado, em % do lado) */
+const SOBRA = 7.5
+
+/**
+ * moldura desenhada (public/novos): o layout fica igual ao de sem moldura (a foto ocupa o mesmo quadrado).
+ * a moldura cabe nesse quadrado (passando só um pouquinho, SOBRA%) e a foto encolhe pra dentro do buraco dela
+ */
+function MolduraDesenho({ m, children, className }: { m: MolduraNova; children: ReactNode; className: string }) {
+  const [bx, by, bw, bh] = m.buraco
+  const k = 1 + (2 * SOBRA) / 100 // a moldura tem o lado da foto + a sobra
+  // o buraco, em % do quadrado da foto
+  const lado = Math.min(bw, bh) * k
+  const x = -SOBRA + (bx + (bw - Math.min(bw, bh)) / 2) * k
+  const y = -SOBRA + (by + (bh - Math.min(bw, bh)) / 2) * k
+  // a sobra da moldura ganha um respiro do mesmo tamanho em volta (mede a foto: 88px na home, 48px na lista...)
+  const ref = useRef<HTMLDivElement>(null)
+  const [respiro, setRespiro] = useState(0)
+  useLayoutEffect(() => {
+    if (ref.current) setRespiro(Math.round((ref.current.offsetWidth * SOBRA) / 100))
+  }, [])
+  return (
+    <div ref={ref} className={`relative isolate w-fit shrink-0 ${className}`} style={{ margin: respiro }}>
+      <div
+        className={`relative z-10 ${m.redonda ? 'overflow-hidden rounded-full' : ''}`}
+        style={{ transform: `translate(${x}%, ${y}%) scale(${lado / 100})`, transformOrigin: '0 0' }}
+      >
+        {children}
+      </div>
+      <ImgNova
+        src={m.src}
+        nitida={!!m.nitida}
+        encher
+        className="pointer-events-none z-20"
+        style={{ position: 'absolute', inset: `${-SOBRA}%` }}
+      />
+    </div>
+  )
+}
+
+function MolduraCodigo({ moldura, children, className = '' }: { moldura: string; children: ReactNode; className?: string }) {
+  const id = moldura
   const lugares = LUGARES[id] ?? []
   const faixa = FAIXAS[id] ? desenhoFaixa(id) : null
   const topo = topoDe(lugares)
@@ -390,14 +456,87 @@ export function ComMoldura({ moldura, children, className = '' }: { moldura?: st
   )
 }
 
+/* ---------------- moldura do card do perfil (novidade, desenhos de public/novos/cards) ---------------- */
+
+/** janela: o desenho vira a borda do card (border-image: os cantos ficam, o meio estica). a borda ocupa espaço, então não cobre o conteúdo */
+export function estiloMolduraCard(id?: string): CSSProperties | undefined {
+  const m = MOLDURAS_CARD.find((x) => x.id === id)
+  if (!m) return undefined
+  if (m.tipo === 'padrao') {
+    // a borda é um fundo só dela: a cor de destaque do tema + o padrãozinho repetindo por cima; o miolo continua a janela
+    return {
+      borderStyle: 'solid',
+      borderWidth: '8px',
+      borderColor: 'transparent',
+      background: `linear-gradient(var(--color-janela), var(--color-janela)) padding-box, ${PADROES_CARD[m.id]} border-box, linear-gradient(var(--color-destaque), var(--color-destaque)) border-box`,
+      boxShadow: 'inset 0 0 0 2px var(--color-linha), 0 0 0 2px var(--color-linha)',
+    }
+  }
+  if (m.tipo !== 'janela' || !m.corte) return undefined
+  const [c, d, b, e] = m.corte
+  // o desenho tem ~460px; a borda aparece com ~1/4 do tamanho dele (1,2px pra cada 1%): fina o bastante pra não comer o card
+  const px = (v: number) => `${Math.max(3, Math.round(v * 1.2))}px`
+  return {
+    borderStyle: 'solid',
+    borderWidth: `${px(c)} ${px(d)} ${px(b)} ${px(e)}`,
+    // round: as bordas repetem o desenho (esticar deixava feio)
+    borderImage: `url("${m.src}") ${c}% ${d}% ${b}% ${e}% round`,
+    imageRendering: m.nitida ? 'pixelated' : undefined,
+    boxShadow: 'none',
+  }
+}
+
+/** faixa: o enfeite sai pra fora do topo do card, por cima (sem pegar o toque) */
+export function FaixaCard({ id }: { id?: string }) {
+  const m = MOLDURAS_CARD.find((x) => x.id === id)
+  if (!m || m.tipo !== 'faixa') return null
+  // cada faixa tem a altura dela (o desenho fica na proporção certa, centralizado); metade sai pra cima do card
+  const alt = m.alt ?? 40
+  // desenho curto (um buquê): repete lado a lado pra cobrir o topo todo, na mesma altura das faixas compridas
+  if (m.repete)
+    return (
+      <span
+        aria-hidden
+        className="pointer-events-none absolute z-40"
+        style={{ left: '-2%', width: '104%', top: `${-Math.round(alt * 0.55)}px`, height: `${alt}px`, background: `url("${m.src}") center / auto 100% repeat-x` }}
+      />
+    )
+  return (
+    <ImgNova
+      src={m.src}
+      nitida={!!m.nitida}
+      veu={0.08}
+      className="pointer-events-none z-40"
+      style={{ position: 'absolute', left: '-2%', width: '104%', top: `${-Math.round(alt * 0.55)}px`, height: `${alt}px` }}
+    />
+  )
+}
+
 /* ---------------- efeitos do card do perfil (por cima, sem atrapalhar o toque) ---------------- */
 const PONTOS_BRILHO: [number, number, number][] = [
   [6, 12, 0], [88, 8, 0.6], [70, 70, 1.2], [94, 52, 0.3], [40, 6, 1.6], [16, 80, 0.9],
 ]
 export function EfeitoCard({ efeito }: { efeito?: string }) {
   if (!efeito || efeito === 'nenhum') return null
-  if (efeito === 'arcoiris') return <div aria-hidden className="efeito-arcoiris pointer-events-none absolute inset-x-0 top-0 z-30 h-[6px]" />
+  const novo = EFEITOS_NOVOS[efeito]
+  if (efeito === 'arcoiris')
+    return (
+      <>
+        <div aria-hidden className={`efeito-arcoiris pointer-events-none absolute inset-x-0 top-0 z-30 h-[6px] ${novo ? 'so-classico' : ''}`} />
+        {/* a faixa de brilhinhos tem 458x55: na largura do card fica com ~1/8 da largura de altura, e sai um pouco pra cima */}
+        {novo && (
+          <ImgNova
+            src={novo}
+            nitida={false}
+            veu={0.08}
+            className="so-novo pointer-events-none z-30"
+            style={{ position: 'absolute', left: 0, right: 0, top: '-14px', width: '100%', aspectRatio: '458 / 55' }}
+          />
+        )}
+      </>
+    )
   const peca: PecaId = efeito === 'coracoes' ? 'coracao' : 'brilhinho'
+  const tam = efeito === 'coracoes' ? 'h-3 w-3' : 'h-3.5 w-3.5'
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
       {PONTOS_BRILHO.map(([x, y, atraso], i) => (
@@ -406,7 +545,8 @@ export function EfeitoCard({ efeito }: { efeito?: string }) {
           className={efeito === 'coracoes' ? 'efeito-sobe absolute' : 'efeito-pisca absolute'}
           style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${atraso / 2}s` }}
         >
-          <PecaPixel id={peca} className={efeito === 'coracoes' ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+          {novo && <ImgNova src={novo} className={`so-novo ${tam}`} />}
+          <PecaCodigo id={peca} className={`${novo ? 'so-classico ' : ''}${tam}`} />
         </span>
       ))}
     </div>

@@ -35,23 +35,100 @@ export async function processPhoto(file: File): Promise<{ photo: string; pixel: 
     bctx.drawImage(img, sx, sy, side, side, 0, 0, 320, 320)
     const photo = big.toDataURL('image/jpeg', 0.85)
 
-    const small = document.createElement('canvas')
-    small.width = small.height = 48
-    const sctx = small.getContext('2d')
-    if (!sctx) throw new Error('canvas indisponível')
-    sctx.imageSmoothingQuality = 'high'
-    sctx.drawImage(big, 0, 0, 48, 48)
-    const px = sctx.getImageData(0, 0, 48, 48)
-    const step = 255 / 7 // 8 níveis por canal
-    for (let i = 0; i < px.data.length; i += 4) {
-      for (let c = 0; c < 3; c++) px.data[i + c] = Math.round(Math.round(px.data[i + c] / step) * step)
-    }
-    sctx.putImageData(px, 0, 0)
-    const pixel = small.toDataURL('image/png')
+    const pixel = pixelarCanvas(big)
     return { photo, pixel }
   } finally {
     URL.revokeObjectURL(url)
   }
+}
+
+/* ---------------- efeito "8-bit" da foto (na verdade 16-bit, como ela escolheu) ----------------
+   pixel art estilo super nintendo: grade de 88x88 (o tamanho da foto na home, 1 pixel = 1 pixel),
+   48 cores tiradas da própria foto (corte pela mediana), sem pontilhado e sem contorno.
+   dá pra testar outros jeitos com pixelarFoto(foto, estilo). a versão é guardada no perfil (pixelVersao) */
+export const PIXEL_VERSAO = 3
+/** o jeito do efeito: tamanho da grade, quantas cores, força do pontilhado (0 = sem), contorno e saturação */
+export type EstiloPixel = { grade: number; cores: number; pontilhado: number; contorno: boolean; satura: number }
+// estilo 16-bit (escolhido por ela): 88px = o tamanho da foto na home, então cada pixel aparece 1:1, sem distorcer
+export const ESTILO_PIXEL: EstiloPixel = { grade: 88, cores: 48, pontilhado: 0, contorno: false, satura: 1.05 }
+
+/** refaz o 8-bit a partir da foto já guardada (pra quem tinha a versão antiga, borrada) */
+export async function pixelarFoto(src: string, e: EstiloPixel = ESTILO_PIXEL): Promise<string> {
+  const img = await loadImage(src)
+  const c = document.createElement('canvas')
+  c.width = c.height = 320
+  const g = c.getContext('2d')
+  if (!g) throw new Error('canvas indisponível')
+  g.imageSmoothingQuality = 'high'
+  g.drawImage(img, 0, 0, 320, 320)
+  return pixelarCanvas(c, e)
+}
+
+function pixelarCanvas(big: HTMLCanvasElement, e: EstiloPixel = ESTILO_PIXEL): string {
+  const GRADE = e.grade
+  const CORES = e.cores
+  const small = document.createElement('canvas')
+  small.width = small.height = GRADE
+  const g = small.getContext('2d')
+  if (!g) throw new Error('canvas indisponível')
+  g.imageSmoothingQuality = 'high'
+  // um tiquinho mais de cor e contraste (mais que isso a pele puxa pro laranja)
+  g.filter = `saturate(${e.satura}) contrast(1.06)`
+  g.drawImage(big, 0, 0, GRADE, GRADE)
+  g.filter = 'none'
+  const im = g.getImageData(0, 0, GRADE, GRADE)
+  const d = im.data
+  const n = GRADE * GRADE
+
+  // paleta: corta a caixa de cores pela mediana até ter 16
+  type Caixa = number[]
+  const canal = (p: number, c: number) => d[p * 4 + c]
+  let caixas: Caixa[] = [Array.from({ length: n }, (_, i) => i)]
+  while (caixas.length < CORES) {
+    let melhor = -1, faixa = -1, qual = 0
+    caixas.forEach((cx, i) => {
+      if (cx.length < 2) return
+      for (let c = 0; c < 3; c++) {
+        let lo = 255, hi = 0
+        for (const p of cx) { const v = canal(p, c); if (v < lo) lo = v; if (v > hi) hi = v }
+        if (hi - lo > faixa) { faixa = hi - lo; melhor = i; qual = c }
+      }
+    })
+    if (melhor < 0) break
+    const cx = caixas[melhor].sort((a, b) => canal(a, qual) - canal(b, qual))
+    const meio = cx.length >> 1
+    caixas = [...caixas.slice(0, melhor), cx.slice(0, meio), cx.slice(meio), ...caixas.slice(melhor + 1)]
+  }
+  const paleta = caixas.map((cx) => [0, 1, 2].map((c) => Math.round(cx.reduce((s, p) => s + canal(p, c), 0) / cx.length)))
+  const maisPerto = (r: number, gg: number, b: number) => {
+    let m = 0, md = Infinity
+    paleta.forEach((p, i) => {
+      const dd = (p[0] - r) ** 2 * 0.3 + (p[1] - gg) ** 2 * 0.59 + (p[2] - b) ** 2 * 0.11
+      if (dd < md) { md = dd; m = i }
+    })
+    return paleta[m]
+  }
+  // pontilhado de xadrez (bayer 4x4) leve: as passagens de cor viram pontinhos, igual jogo antigo
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
+  const out = new Uint8ClampedArray(d.length)
+  for (let y = 0; y < GRADE; y++)
+    for (let x = 0; x < GRADE; x++) {
+      const i = (y * GRADE + x) * 4
+      const t = (BAYER[(y % 4) * 4 + (x % 4)] / 16 - 0.5) * e.pontilhado
+      const [r, gg, b] = maisPerto(d[i] + t, d[i + 1] + t, d[i + 2] + t)
+      out[i] = r; out[i + 1] = gg; out[i + 2] = b; out[i + 3] = 255
+    }
+  // contorno: onde a claridade muda muito, o pixel mais escuro escurece um pouco mais
+  const luz = (i: number) => out[i] * 0.3 + out[i + 1] * 0.59 + out[i + 2] * 0.11
+  const final = new Uint8ClampedArray(out)
+  for (let y = 0; y < GRADE; y++)
+    for (let x = 0; x < GRADE; x++) {
+      const i = (y * GRADE + x) * 4
+      const vizinhos = [x + 1 < GRADE ? i + 4 : -1, y + 1 < GRADE ? i + GRADE * 4 : -1, x > 0 ? i - 4 : -1, y > 0 ? i - GRADE * 4 : -1]
+      if (e.contorno && vizinhos.some((j) => j >= 0 && luz(j) - luz(i) > 95)) for (let c = 0; c < 3; c++) final[i + c] = out[i + c] * 0.8
+    }
+  g.putImageData(new ImageData(final, GRADE, GRADE), 0, 0)
+  return small.toDataURL('image/png')
 }
 
 /** adesivo: mantém a transparência (PNG) e reduz para no máximo 240px */

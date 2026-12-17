@@ -3,3 +3,10 @@ dist
 .env
 # projeto android: é gerado na hora pelo GitHub Actions (.github/workflows/android.yml)
 /android/
+
+# página de escolhas (npm run dev → /opcoes.html): cache das imagens baixadas do pinterest e config local do preview
+/opcoes-icones/
+/.claude/launch.json
+# adesivos recortados que ainda não entraram no app
+/public/novos/adesivos/
+/public/novos/efeitos/

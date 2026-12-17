@@ -1,4 +1,5 @@
 import type { PecaId } from './molduras'
+import { MOLDURAS_NOVAS } from './novos'
 import type { ErvaData } from './erva'
 import type { IconeId } from './ui'
 import type { DiaryEntry, DoneTask, FinanceState, Habit, Note, PantryData, PetsData, Profile, RoutineItem, Settings, View } from './types'
@@ -71,23 +72,29 @@ export const TITULO_INICIAL = 'gatinho novo'
 
 export const MOLDURAS: { id: string; nome: string }[] = [
   { id: 'nenhuma', nome: 'sem moldura' },
-  { id: 'orelhas', nome: 'orelhinhas' },
+  { id: 'gatinho', nome: 'gatinho' },
   { id: 'estrelas', nome: 'brilhinhos' },
   { id: 'coracoes', nome: 'coraçõezinhos' },
   { id: 'flores', nome: 'jardim' },
   { id: 'nuvem', nome: 'nas nuvens' },
-  { id: 'patinhas', nome: 'patinhas' },
   { id: 'moedas', nome: 'moedinhas' },
   { id: 'laco', nome: 'lacinho' },
   { id: 'coroa', nome: 'coroinha' },
-  { id: 'gatinho', nome: 'gatinho' },
-  { id: 'renda', nome: 'renda' },
   { id: 'coracao', nome: 'coração' },
-  { id: 'estrela', nome: 'xadrez azul' },
   { id: 'retro', nome: 'retícula' },
-  { id: 'anjinho', nome: 'anjinho' },
-  { id: 'bruxinha', nome: 'bruxinha' },
+  // as desenhadas (dez/2026)
+  ...MOLDURAS_NOVAS.map((m) => ({ id: m.id, nome: m.nome })),
 ]
+/** molduras que saíram (dez/2026) e a que fica no lugar: quem usava ou já tinha ganho não fica sem */
+export const MOLDURAS_TROCADAS: Record<string, string> = {
+  orelhas: 'gatinho',
+  renda: 'laco',
+  estrela: 'nenhuma',
+  bruxinha: 'nenhuma',
+  anjinho: 'nenhuma',
+  patinhas: 'nenhuma',
+  'n-nuvem': 'nenhuma',
+}
 /** efeitos do card do perfil na home */
 export const EFEITOS: { id: string; nome: string }[] = [
   { id: 'nenhum', nome: 'sem efeito' },
@@ -98,7 +105,7 @@ export const EFEITOS: { id: string; nome: string }[] = [
 export const EFEITOS_INICIAIS = ['nenhum']
 
 /** já vêm liberadas */
-export const MOLDURAS_INICIAIS = ['nenhuma', 'orelhas', 'gatinho']
+export const MOLDURAS_INICIAIS = ['nenhuma', 'gatinho']
 
 export interface Contagem {
   perfil: number
@@ -146,7 +153,7 @@ function trilha(
 const BASE: Missao[] = [
   /* ---------- meaow (o app em geral) ---------- */
   ...trilha('geral', 'perfil', 'pataBranca', (c) => c.perfil, [
-    { meta: 2, nome: 'esse sou eu', desc: 'coloque seu nome e uma foto no perfil', premios: [titulo('carinha nova'), moldura('renda')] },
+    { meta: 2, nome: 'esse sou eu', desc: 'coloque seu nome e uma foto no perfil', premios: [titulo('carinha nova')] },
   ]),
   ...trilha('geral', 'jeito', 'paleta', (c) => c.jeito, [
     { meta: 1, nome: 'do meu jeito', desc: 'mude o tema, a fonte ou ligue a tela de tubo no perfil', premios: [titulo('do meu jeito'), moldura('retro')] },
@@ -155,7 +162,7 @@ const BASE: Missao[] = [
     { meta: 3, nome: 'visita', desc: 'use o meaow em 3 dias diferentes', premios: [titulo('visita')] },
     { meta: 15, nome: 'gatinho da casa', desc: 'use o meaow em 15 dias diferentes', premios: [titulo('gatinho da casa')] },
     { meta: 45, nome: 'de casa', desc: 'use o meaow em 45 dias diferentes', premios: [titulo('de casa'), moldura('laco')] },
-    { meta: 120, nome: 'amizade antiga', desc: 'use o meaow em 120 dias diferentes', premios: [titulo('amizade antiga')] },
+    { meta: 120, nome: 'amizade antiga', desc: 'use o meaow em 120 dias diferentes', premios: [titulo('amizade antiga'), moldura('n-lacinho')] },
   ]),
   ...trilha('geral', 'telas', 'mapa', (c) => c.telas, [
     { meta: 3, nome: 'turistando', desc: 'registre algo em 3 telas diferentes', premios: [titulo('turista do meaow')] },
@@ -169,7 +176,7 @@ const BASE: Missao[] = [
     { meta: 1, nome: 'primeiro passinho', desc: 'conclua 1 tarefa ou item da rotina', premios: [titulo('primeiro passinho')] },
     { meta: 25, nome: 'listinha riscada', desc: 'conclua 25 tarefas ou itens da rotina', premios: [titulo('listinha riscada'), moldura('estrelas')] },
     { meta: 100, nome: 'agenda em dia', desc: 'conclua 100 tarefas ou itens da rotina', premios: [titulo('agenda em dia')] },
-    { meta: 300, nome: 'mestre das listinhas', desc: 'conclua 300 tarefas ou itens da rotina', premios: [titulo('mestre das listinhas')] },
+    { meta: 300, nome: 'mestre das listinhas', desc: 'conclua 300 tarefas ou itens da rotina', premios: [titulo('mestre das listinhas'), moldura('n-coelho')] },
   ]),
   ...trilha('cron', 'dias-tarefa', 'estrelinha', (c) => c.diasTarefa, [
     { meta: 7, nome: 'semana feita', desc: 'conclua alguma coisa em 7 dias diferentes', premios: [titulo('semana feita')] },
@@ -182,13 +189,13 @@ const BASE: Missao[] = [
     { meta: 10, nome: 'sementinha', desc: 'marque seus hábitos 10 vezes', premios: [titulo('sementinha')] },
     { meta: 50, nome: 'plantinha regada', desc: 'marque seus hábitos 50 vezes', premios: [titulo('plantinha regada'), moldura('flores')] },
     { meta: 200, nome: 'jardim florido', desc: 'marque seus hábitos 200 vezes', premios: [titulo('jardim florido')] },
-    { meta: 500, nome: 'floresta inteira', desc: 'marque seus hábitos 500 vezes', premios: [titulo('floresta inteira')] },
+    { meta: 500, nome: 'floresta inteira', desc: 'marque seus hábitos 500 vezes', premios: [titulo('floresta inteira'), moldura('n-guirlanda')] },
   ]),
   ...trilha('habitos', 'seguidos', 'fogo', (c) => c.seguidos, [
     { meta: 3, nome: 'pegando o ritmo', desc: 'marque algum hábito 3 dias seguidos', premios: [titulo('pegando o ritmo')] },
-    { meta: 7, nome: 'sete vidas', desc: 'marque algum hábito 7 dias seguidos', premios: [titulo('sete vidas'), moldura('estrela')] },
+    { meta: 7, nome: 'sete vidas', desc: 'marque algum hábito 7 dias seguidos', premios: [titulo('sete vidas')] },
     { meta: 21, nome: 'hábito formado', desc: 'marque algum hábito 21 dias seguidos', premios: [titulo('hábito formado'), efeito('brilhos')] },
-    { meta: 60, nome: 'sem parar', desc: 'marque algum hábito 60 dias seguidos', premios: [titulo('sem parar')] },
+    { meta: 60, nome: 'sem parar', desc: 'marque algum hábito 60 dias seguidos', premios: [titulo('sem parar'), moldura('n-xadrez')] },
   ]),
 
   /* ---------- diário ---------- */
@@ -196,7 +203,7 @@ const BASE: Missao[] = [
     { meta: 1, nome: 'querido diário', desc: 'escreva no diário', premios: [titulo('querido diário')] },
     { meta: 20, nome: 'caderninho', desc: 'escreva 20 vezes no diário', premios: [titulo('caderninho')] },
     { meta: 75, nome: 'cabeça nas nuvens', desc: 'escreva 75 vezes no diário', premios: [titulo('cabeça nas nuvens'), moldura('nuvem')] },
-    { meta: 200, nome: 'livro aberto', desc: 'escreva 200 vezes no diário', premios: [titulo('livro aberto')] },
+    { meta: 200, nome: 'livro aberto', desc: 'escreva 200 vezes no diário', premios: [titulo('livro aberto'), moldura('n-gatinhos')] },
   ]),
   ...trilha('diario', 'diario-seguidos', 'lapis', (c) => c.diarioSeguidos, [
     { meta: 3, nome: 'desabafo em dia', desc: 'escreva no diário 3 dias seguidos', premios: [titulo('desabafo em dia')] },
@@ -245,18 +252,18 @@ const BASE: Missao[] = [
   ]),
   ...trilha('despensa', 'compras', 'carrinho', (c) => c.compras, [
     { meta: 5, nome: 'listinha de mercado', desc: 'marque 5 compras na despensa', premios: [titulo('listinha de mercado')] },
-    { meta: 25, nome: 'despensa cheia', desc: 'marque 25 compras na despensa', premios: [titulo('despensa cheia'), moldura('bruxinha')] },
+    { meta: 25, nome: 'despensa cheia', desc: 'marque 25 compras na despensa', premios: [titulo('despensa cheia')] },
     { meta: 100, nome: 'chef da casa', desc: 'marque 100 compras na despensa', premios: [titulo('chef da casa')] },
   ]),
 
   /* ---------- pets ---------- */
   ...trilha('pets', 'pets', 'pata', (c) => c.pets, [
-    { meta: 1, nome: 'patinha amiga', desc: 'cadastre seu pet', premios: [titulo('patinha amiga'), moldura('patinhas')] },
+    { meta: 1, nome: 'patinha amiga', desc: 'cadastre seu pet', premios: [titulo('patinha amiga')] },
     { meta: 3, nome: 'casa cheia de bichos', desc: 'cadastre 3 pets', premios: [titulo('casa cheia de bichos')] },
   ]),
   ...trilha('pets', 'cuidados', 'osso', (c) => c.cuidados, [
     { meta: 1, nome: 'cuidando', desc: 'registre um cuidado (vacina, banho, vermífugo...)', premios: [titulo('cuidando')] },
-    { meta: 10, nome: 'cuidado de ouro', desc: 'registre 10 cuidados dos pets', premios: [titulo('cuidado de ouro'), moldura('anjinho')] },
+    { meta: 10, nome: 'cuidado de ouro', desc: 'registre 10 cuidados dos pets', premios: [titulo('cuidado de ouro')] },
     { meta: 40, nome: 'vet de casa', desc: 'registre 40 cuidados dos pets', premios: [titulo('vet de casa')] },
   ]),
 

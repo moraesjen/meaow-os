@@ -2761,14 +2761,14 @@ export function FinanceScreen() {
   if (!c) {
     return (
       <div className="space-y-4">
-        <ScreenHeader path="~/financas" onBack={() => app.setView('dashboard')} />
+        <ScreenHeader path="~/financas" onBack={app.voltar} />
         <Setup />
       </div>
     )
   }
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/financas" onBack={() => app.setView('dashboard')} />
+      <ScreenHeader path="~/financas" onBack={app.voltar} />
       <Segmented
         options={[
           { id: 'saldo', label: 'saldo' },

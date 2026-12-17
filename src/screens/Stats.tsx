@@ -394,7 +394,7 @@ export function StatsScreen() {
   }, [])
   return (
     <div className="space-y-4">
-      <ScreenHeader path="~/stats" onBack={() => app.setView('dashboard')} />
+      <ScreenHeader path="~/stats" onBack={app.voltar} />
       <Segmented
         options={[
           { id: 'semana', label: 'semana' },

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { View } from './types'
-import { abasDe, temaDe } from './data'
+import { ABAS, abasDe, temaDe } from './data'
 import { CARD, Coracoes, Cursor } from './ui'
 import { AppContext, useApp, useAppStore } from './store'
 import { cloudSignedIn, initialSync, startCloud, useCloudStatus } from './cloud'
@@ -17,6 +17,7 @@ import { FinanceScreen } from './screens/Finance'
 import { DespensaScreen } from './screens/Despensa'
 import { PetsScreen } from './screens/Pets'
 import { ErvaScreen } from './screens/Erva'
+import { ListasScreen } from './screens/Listas'
 
 /** o fundo do verde da ~/erva ([data-tema="erva"] no index.css) */
 const ERVA_FUNDO = '#CFE6C4'
@@ -242,29 +243,89 @@ function useAppHeight() {
  */
 function TabBar({ hidden }: { hidden: boolean }) {
   const app = useApp()
+  // menu rápido com todas as telas: segurar o ~/ (em qualquer tela) ou tocar no ~/ já estando no início
+  const [menu, setMenu] = useState(false)
+  const segurou = useRef(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   if (hidden) return null
   const abas = abasDe(app.settings.abas, app.telaLigada)
   const acesa = abas.find((a) => a.match.includes(app.view))
   const itens = [{ v: 'dashboard' as View, label: '~/', on: !acesa }, ...abas.map((a) => ({ v: a.v, label: a.label, on: a === acesa }))]
+  const todas = [{ v: 'dashboard' as View, label: '~/ início', match: ['dashboard' as View] }, ...ABAS.filter((a) => app.telaLigada(a.v))]
+  const vai = (v: View) => {
+    setMenu(false)
+    app.setView(v)
+  }
   return (
-    <nav
-      className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-2 border-linha bg-janela pb-[env(safe-area-inset-bottom)]"
-      style={{ boxShadow: '0 -3px 0 0 var(--color-sombra)' }}
-    >
-      <div className="grid gap-1 px-1 py-1" style={{ gridTemplateColumns: abas.length ? `3rem repeat(${abas.length}, minmax(0, 1fr))` : '3rem' }}>
-        {itens.map((t) => (
-          <button
-            key={t.v}
-            type="button"
-            onClick={() => app.setView(t.v)}
-            aria-current={t.on ? 'page' : undefined}
-            className={`flex min-h-[48px] min-w-0 items-center justify-center whitespace-nowrap text-[11px] font-bold tracking-[-0.02em] ${t.on ? 'cantos bg-forte text-white' : 'active:bg-destaque'}`}
+    <>
+      {menu && (
+        <>
+          {/* fundo: tocar fora fecha */}
+          <button type="button" aria-label="fechar menu" className="fixed inset-0 z-50 bg-black/20" onClick={() => setMenu(false)} />
+          <div
+            role="menu"
+            aria-label="todas as telas"
+            className={`${CARD} fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom))] left-1/2 z-50 w-[calc(100%-1rem)] max-w-[27rem] -translate-x-1/2 p-2`}
           >
-            {t.label}
-          </button>
-        ))}
-      </div>
-    </nav>
+            <p className="px-1 pb-1.5 text-[11px] font-bold text-tinta-suave">ir pra...</p>
+            <div className="grid grid-cols-3 gap-1">
+              {todas.map((a) => {
+                const on = a.match.includes(app.view)
+                return (
+                  <button
+                    key={a.v}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => vai(a.v)}
+                    className={`min-h-[44px] px-1 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-destaque'}`}
+                  >
+                    {a.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </>
+      )}
+      <nav
+        className="fixed bottom-0 left-1/2 z-50 w-full max-w-md -translate-x-1/2 border-t-2 border-linha bg-janela pb-[env(safe-area-inset-bottom)]"
+        style={{ boxShadow: '0 -3px 0 0 var(--color-sombra)' }}
+      >
+        <div className="grid gap-1 px-1 py-1" style={{ gridTemplateColumns: abas.length ? `3rem repeat(${abas.length}, minmax(0, 1fr))` : '3rem' }}>
+          {itens.map((t) => {
+            const inicio = t.v === 'dashboard'
+            return (
+              <button
+                key={t.v}
+                type="button"
+                onPointerDown={() => {
+                  if (!inicio) return
+                  segurou.current = false
+                  timer.current = setTimeout(() => {
+                    segurou.current = true
+                    setMenu(true)
+                  }, 450)
+                }}
+                onPointerUp={() => timer.current && clearTimeout(timer.current)}
+                onPointerLeave={() => timer.current && clearTimeout(timer.current)}
+                onContextMenu={(e) => inicio && e.preventDefault()}
+                onClick={() => {
+                  if (inicio && segurou.current) return // foi um "segurar": o menu já abriu
+                  if (inicio && app.view === 'dashboard') return setMenu((m) => !m)
+                  vai(t.v)
+                }}
+                aria-current={t.on ? 'page' : undefined}
+                aria-haspopup={inicio ? 'menu' : undefined}
+                title={inicio ? 'início (segure pra ver todas as telas)' : undefined}
+                className={`flex min-h-[48px] min-w-0 items-center justify-center whitespace-nowrap text-[11px] font-bold tracking-[-0.02em] ${t.on ? 'cantos bg-forte text-white' : 'active:bg-destaque'}`}
+              >
+                {t.label}
+              </button>
+            )
+          })}
+        </div>
+      </nav>
+    </>
   )
 }
 
@@ -310,25 +371,43 @@ function CloudLoading() {
   )
 }
 
+/**
+ * puxar pra baixo com a tela no topo = atualizar (recarrega o app; os dados ficam, estão salvos no aparelho). sem aviso na tela.
+ * (voltar com o gesto da borda é o do próprio android, que chama o voltar do app: um gesto nosso igual voltava duas telas)
+ */
+const PUXAR = 90 // px puxando pra baixo pra atualizar
+function usePuxarAtualiza(main: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = main.current
+    if (!el) return
+    let x0 = 0, y0 = 0, noTopo = false
+    const inicio = (e: TouchEvent) => {
+      x0 = e.touches[0].clientX
+      y0 = e.touches[0].clientY
+      noTopo = el.scrollTop <= 0
+    }
+    const fim = (e: TouchEvent) => {
+      const t = e.changedTouches[0]
+      const dy = t.clientY - y0
+      // só conta puxão pra baixo, mais vertical que horizontal, começando e terminando no topo
+      if (noTopo && el.scrollTop <= 0 && dy >= PUXAR && Math.abs(t.clientX - x0) < dy / 2) location.reload()
+    }
+    el.addEventListener('touchstart', inicio, { passive: true })
+    el.addEventListener('touchend', fim)
+    return () => {
+      el.removeEventListener('touchstart', inicio)
+      el.removeEventListener('touchend', fim)
+    }
+  }, [main])
+}
 function Shell() {
   const app = useApp()
   useCloudLog(app.log)
   const keyboard = useKeyboardOpen()
   useAppHeight()
-  // APK: o "voltar" do Android volta uma tela (nota -> lista de notas, resto -> ~/); no ~/ fecha o app
-  const viewRef = useRef(app.view)
-  viewRef.current = app.view
-  const { setView } = app
-  useEffect(
-    () =>
-      onBackButton(() => {
-        const v = viewRef.current
-        if (v === 'nota_editor') setView('notas')
-        else if (v !== 'dashboard') setView('dashboard')
-        else exitApp()
-      }),
-    [setView],
-  )
+  // APK: o "voltar" do Android volta pra tela de onde veio; no ~/ (sem nada pra trás) fecha o app
+  const { voltar } = app
+  useEffect(() => onBackButton(() => voltar() || exitApp()), [voltar])
   // tema de cor: troca as variáveis do css (index.css) e a cor da barra do navegador / do Android
   const tema = app.settings.tema
   // ~/erva tem o verde dela de propósito, seja qual for o tema (o tema volta ao sair)
@@ -346,9 +425,15 @@ function Shell() {
     document.documentElement.dataset.fonte = fonte
   }, [fonte])
   const mainRef = useRef<HTMLElement>(null)
-  useEffect(() => {
-    mainRef.current?.scrollTo({ top: 0 })
-  }, [app.view])
+  // onde cada tela estava rolada: voltando pra ela, abre no mesmo ponto; indo pra uma tela, abre no topo
+  const alturas = useRef<Partial<Record<View, number>>>({})
+  useLayoutEffect(() => {
+    const el = mainRef.current
+    if (!el) return
+    const salva = alturas.current[app.view]
+    el.scrollTo({ top: app.veioVoltando.current && salva ? salva : 0 })
+  }, [app.view, app.veioVoltando])
+  usePuxarAtualiza(mainRef)
 
   const activeNote = app.notes.find((n) => n.id === app.activeNoteId) ?? null
 
@@ -387,6 +472,9 @@ function Shell() {
     case 'erva':
       screen = <ErvaScreen />
       break
+    case 'listas':
+      screen = <ListasScreen />
+      break
     default:
       screen = <Dashboard />
   }
@@ -396,7 +484,7 @@ function Shell() {
       <div className="relative flex h-full w-full max-w-md flex-col">
         <StatusBar />
         {app.settings.crt && <div aria-hidden className="tela-tubo pointer-events-none absolute inset-0 z-[100]" />}
-        <main ref={mainRef} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2">
+        <main ref={mainRef} onScroll={(e) => (alturas.current[app.view] = e.currentTarget.scrollTop)} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-2">
           {/* key = view: cada troca de tela reinicia a animação de entrada.
               min-h-full (e não h-full): com altura fixa o conteúdo "vaza" e o espaço reservado p/ a barra de abas some */}
           <div key={app.view} className="screen-in min-h-full">

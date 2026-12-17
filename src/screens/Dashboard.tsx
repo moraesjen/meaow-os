@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Habit, View } from '../types'
 import { addDays, dateKey, dayStat, fmtIn, hm, parseKey, remainingDays, toMin, weekStart } from '../lib'
 import { DIAS_LETRA, HUMOR_SECRETO, MOODS } from '../data'
-import { ComMoldura, EfeitoCard } from '../molduras'
+import { ComMoldura, EfeitoCard, estiloMolduraCard, FaixaCard } from '../molduras'
 import { categoriaDe, MISSOES, nomeNivel } from '../missoes'
 import { Emblema } from '../emblemas'
 import { BlockBtn, CARD, Emoticon, HpBar, Icone, PixelCard, ProfilePhoto, Tag, TxtBtn, WithHelp } from '../ui'
@@ -24,6 +24,7 @@ const ATALHOS: { v: View; label: string; icone: IconeId }[] = [
   // o que você escreve e acompanha
   { v: 'diario', label: 'diário', icone: 'envelope' },
   { v: 'notas', label: 'notas', icone: 'notas' },
+  { v: 'listas', label: 'listas', icone: 'listas' },
   { v: 'stats', label: 'progresso', icone: 'grafico' },
   // a casa
   { v: 'financas', label: 'finanças', icone: 'porquinho' },
@@ -130,7 +131,8 @@ export function Dashboard() {
   return (
     <div className="space-y-4">
       {/* HEADER: foto + saudação + humores */}
-      <section className={`${CARD} relative p-4`}>
+      <section className={`${CARD} relative p-4 ${app.profile.molduraCard ? 'mt-5' : ''}`} style={estiloMolduraCard(app.profile.molduraCard)}>
+        <FaixaCard id={app.profile.molduraCard} />
         <EfeitoCard efeito={app.efeitoAtual} />
         <div className="flex items-start gap-3">
           <ComMoldura moldura={app.molduraAtual}>
@@ -224,8 +226,10 @@ export function Dashboard() {
               onClick={() => app.setView(a.v)}
               className="group flex min-h-[60px] flex-col items-center justify-center gap-1.5 active:translate-y-px"
             >
-              {/* todos os ícones têm a mesma caixa de 30px (grade 15x15, 2px por pixel), então os nomes ficam alinhados */}
-              <Icone id={a.icone} />
+              {/* todos os ícones na mesma caixa de 34px, centralizados: os desenhos ficam do mesmo tamanho e os nomes alinhados */}
+              <span className="flex h-[34px] w-[34px] items-center justify-center">
+                <Icone id={a.icone} className="h-[34px] w-[34px]" />
+              </span>
               {/* tocar seleciona o nome, como no windows */}
               <span className="px-1 text-[11px] font-bold leading-4 group-active:bg-forte group-active:text-white">{a.label}</span>
             </button>
