@@ -653,6 +653,8 @@ export interface Previsao {
   contasTotal: number
   limites: number
   compras: number
+  /** salário − contas */
+  sobraContas: number
   /** salário − contas − limites − compras */
   sobra: number
 }
@@ -674,7 +676,7 @@ export function previsaoProximo(f: FinanceState, c: FinanceCalc): Previsao {
   const limites = round2(sum(f.limits.map((l) => l.valor)))
   const compras = round2(sum(f.purchases.map((p) => p.valor)))
   const salario = round2(f.renda)
-  return { de, ate, salario, contas, contasTotal, limites, compras, sobra: round2(salario - contasTotal - limites - compras) }
+  return { de, ate, salario, contas, contasTotal, limites, compras, sobraContas: round2(salario - contasTotal), sobra: round2(salario - contasTotal - limites - compras) }
 }
 
 /**

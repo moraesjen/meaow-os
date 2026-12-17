@@ -1819,14 +1819,28 @@ function PrevisaoBox({ c }: { c: FinanceCalc }) {
         // pra ver quanto sobra do próximo salário, coloque o valor dele no mês financeiro (lá embaixo).
       </p>
     )
+  const temReserva = p.limites > 0 || p.compras > 0
+  const valor = (v: number) => <b className={`tabular-nums ${v < 0 ? 'text-forte' : ''}`}>{brl(v)}</b>
   return (
     <div className="moldura mt-3 bg-claro p-3 text-xs">
-      <button type="button" onClick={() => setAberto((a) => !a)} className="flex min-h-[36px] w-full items-center justify-between gap-2 text-left">
-        <span className="font-bold">previsão · salário de {quando}</span>
-        <span className={`font-bold tabular-nums ${p.sobra < 0 ? 'text-forte' : ''}`}>sobra {brl(p.sobra)}</span>
+      <button type="button" onClick={() => setAberto((a) => !a)} className="block w-full text-left">
+        <span className="flex min-h-[28px] items-center justify-between gap-2">
+          <span className="font-bold">previsão · salário de {quando}</span>
+          <span className="text-[11px] text-tinta-suave">{aberto ? '[ - ]' : '[ + ]'}</span>
+        </span>
+        <span className="flex justify-between gap-2">
+          <span>sobra depois das contas</span>
+          {valor(p.sobraContas)}
+        </span>
+        {temReserva && (
+          <span className="flex justify-between gap-2">
+            <span>sobra depois dos limites{p.compras > 0 ? ' e compras' : ''}</span>
+            {valor(p.sobra)}
+          </span>
+        )}
       </button>
       {aberto && (
-        <div className="mt-1 space-y-1">
+        <div className="mt-2 space-y-1 border-t-2 border-dashed border-linha/60 pt-2">
           <div className="flex justify-between">
             <span>+ salário</span>
             <b className="tabular-nums">{brl(p.salario)}</b>
@@ -1843,6 +1857,10 @@ function PrevisaoBox({ c }: { c: FinanceCalc }) {
               <span className="tabular-nums">{brl(x.valor)}</span>
             </div>
           ))}
+          <div className="flex justify-between border-t border-linha/60 pt-1">
+            <span className="font-bold">= sobra depois das contas</span>
+            {valor(p.sobraContas)}
+          </div>
           {p.limites > 0 && (
             <div className="flex justify-between">
               <span>- limites</span>
@@ -1855,10 +1873,12 @@ function PrevisaoBox({ c }: { c: FinanceCalc }) {
               <b className="tabular-nums">{brl(p.compras)}</b>
             </div>
           )}
-          <div className="flex justify-between border-t-2 border-linha pt-1">
-            <span className="font-bold">= sobra prevista</span>
-            <b className={`tabular-nums ${p.sobra < 0 ? 'text-forte' : ''}`}>{brl(p.sobra)}</b>
-          </div>
+          {temReserva && (
+            <div className="flex justify-between border-t-2 border-linha pt-1">
+              <span className="font-bold">= sobra depois dos limites{p.compras > 0 ? ' e compras' : ''}</span>
+              {valor(p.sobra)}
+            </div>
+          )}
           <p className="text-[11px] text-tinta-suave">
             {p.sobra < 0 ? 'as contas passam do salário: vale rever os limites ou guardar a sobra deste mês. ' : ''}
             o que sobrar deste mês ({brl(Math.max(0, c.livre))} livre hoje) fica guardado à parte.

@@ -217,7 +217,10 @@ function useAppHeight() {
             // texto longo (notas): leva só a linha do cursor pra cima do teclado, sem pular pro fim da nota
             const sel = window.getSelection()
             const r = sel && sel.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null
-            if (r && r.height && r.bottom - vv.offsetTop > vv.height - 16) document.querySelector('main')?.scrollBy({ top: r.bottom - vv.offsetTop - vv.height + 48 })
+            // o fim da área visível do texto: o fim da tela ou o do <main> (a barra das notas fica entre ele e o teclado)
+            const main = document.querySelector('main')
+            const fim = Math.min(vv.offsetTop + vv.height, main?.getBoundingClientRect().bottom ?? Infinity)
+            if (r && r.height && r.bottom > fim - 16) main?.scrollBy({ top: r.bottom - fim + 48 })
           } else if (el.getBoundingClientRect().bottom - vv.offsetTop > vv.height - 16) {
             el.scrollIntoView({ block: 'nearest' })
           }
@@ -521,6 +524,8 @@ function Shell() {
             {screen}
           </div>
         </main>
+        {/* digitando uma nota no celular, a barra de formatação vem pra cá: fica sempre inteira em cima do teclado */}
+        <div id="barra-do-teclado" className="shrink-0 empty:hidden" />
         <ToastBar low={keyboard} />
         <TabBar hidden={keyboard} />
       </div>

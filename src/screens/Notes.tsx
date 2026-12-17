@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Note, NoteTheme, Sticker } from '../types'
 import { uid } from '../lib'
@@ -587,7 +588,8 @@ export function NoteEditor({ note }: { note: Note }) {
   useEffect(() => {
     if (!editor) return
     editor.setOptions({
-      editorProps: { attributes: { class: `rich relative z-[16] min-h-[45vh] p-4 text-[15px] outline-none ${look.patterned ? 'glass-text' : ''}`, style: estiloCss(look.editor) } },
+      // folga entre a linha do cursor e a borda da área do texto (a barra em cima do teclado)
+      editorProps: { scrollMargin: 40, scrollThreshold: 40, attributes: { class: `rich relative z-[16] min-h-[45vh] p-4 text-[15px] outline-none ${look.patterned ? 'glass-text' : ''}`, style: estiloCss(look.editor) } },
     })
   }, [editor, note.theme]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -618,6 +620,12 @@ export function NoteEditor({ note }: { note: Note }) {
   const [focado, setFocado] = useState(false)
   const teclado = useTeclado()
   const barraNoTeclado = focado && teclado.aberto
+  // a barra foi pra cima do teclado (a área do texto ficou menor): traz a linha do cursor pra vista
+  useEffect(() => {
+    if (!barraNoTeclado || !editor) return
+    const r = requestAnimationFrame(() => editor.commands.scrollIntoView())
+    return () => cancelAnimationFrame(r)
+  }, [barraNoTeclado, editor])
   // quando a barra desce pro teclado, o lugar dela no topo fica guardado (do mesmo tamanho): o texto não dá pulo
   const barraRef = useRef<HTMLDivElement>(null)
   const [altBarra, setAltBarra] = useState(0)
@@ -711,6 +719,71 @@ export function NoteEditor({ note }: { note: Note }) {
     window.addEventListener('pointercancel', up)
   }
 
+  /* a barra de formatação: em cima do texto, ou (digitando no celular) dentro do app, logo acima do teclado, numa linha só que desliza */
+  const destinoBarra = typeof document !== 'undefined' ? document.getElementById('barra-do-teclado') : null
+  const barra = (
+    <div
+      ref={barraRef}
+      className={`z-40 flex items-center gap-1 border-linha bg-janela px-2 py-1.5 ${barraNoTeclado ? 'no-scrollbar flex-nowrap overflow-x-auto border-t-2 shadow-[0_-3px_0_0_var(--color-sombra)]' : 'sticky top-0 flex-wrap border-b-2'}`}
+      onMouseDown={(e) => e.preventDefault()}
+      role="toolbar"
+      aria-label="formatação"
+    >
+      <BotaoFmt titulo="desfazer" off={!ativos?.desfaz} onClick={() => faz((c) => c.undo())}>↶</BotaoFmt>
+      <BotaoFmt titulo="refazer" off={!ativos?.refaz} onClick={() => faz((c) => c.redo())}>↷</BotaoFmt>
+      <Separa />
+      <BotaoFmt titulo="título" on={ativos?.h2} onClick={() => faz((c) => c.toggleHeading({ level: 2 }))} largo>
+        <span className="text-[13px] font-bold">T</span>ítulo
+      </BotaoFmt>
+      <BotaoFmt titulo="subtítulo" on={ativos?.h3} onClick={() => faz((c) => c.toggleHeading({ level: 3 }))} largo>
+        subtít.
+      </BotaoFmt>
+      <Separa />
+      <BotaoFmt titulo="negrito" on={ativos?.b} onClick={() => faz((c) => c.toggleBold())}>
+        <b>B</b>
+      </BotaoFmt>
+      <BotaoFmt titulo="itálico" on={ativos?.i} onClick={() => faz((c) => c.toggleItalic())}>
+        <i className="font-serif">I</i>
+      </BotaoFmt>
+      <BotaoFmt titulo="sublinhado" on={ativos?.u} onClick={() => faz((c) => c.toggleUnderline())}>
+        <u>U</u>
+      </BotaoFmt>
+      <BotaoFmt titulo="riscado" on={ativos?.s} onClick={() => faz((c) => c.toggleStrike())}>
+        <s>S</s>
+      </BotaoFmt>
+      <BotaoFmt titulo="marca-texto" on={ativos?.marca} onClick={() => faz((c) => c.toggleHighlight())}>
+        <span className="px-0.5" style={{ background: '#FFE680', color: '#3a2a35' }}>
+          ab
+        </span>
+      </BotaoFmt>
+      <Separa />
+      <BotaoFmt titulo="lista com tópicos" on={ativos?.ul} onClick={() => faz((c) => c.toggleBulletList())}>
+        •≡
+      </BotaoFmt>
+      <BotaoFmt titulo="lista numerada" on={ativos?.ol} onClick={() => faz((c) => c.toggleOrderedList())}>
+        1≡
+      </BotaoFmt>
+      <BotaoFmt titulo="checklist" on={ativos?.check} onClick={() => faz((c) => c.toggleTaskList())}>
+        ☑
+      </BotaoFmt>
+      <Separa />
+      <BotaoFmt titulo="limpar formatação" onClick={() => faz((c) => c.unsetAllMarks().clearNodes())}>
+        <span className="text-[11px]">T̸</span>
+      </BotaoFmt>
+      {!barraNoTeclado && (
+        <BotaoFmt titulo="adesivos" on={panel} onClick={() => setPanel((p) => !p)} largo>
+          ✿ adesivo
+        </BotaoFmt>
+      )}
+      {/* adesivo selecionado: tirar daqui também (o x do cantinho pode ficar escondido na borda do papel) */}
+      {sel && stickers.some((s) => s.id === sel) && (
+        <BotaoFmt titulo="tirar adesivo" onClick={() => removeSticker(sel)} largo>
+          x tirar
+        </BotaoFmt>
+      )}
+    </div>
+  )
+
   return (
     <div className="flex flex-col gap-4">
       <ScreenHeader
@@ -755,67 +828,7 @@ export function NoteEditor({ note }: { note: Note }) {
             sem teclado: gruda no topo da nota ao rolar. digitando no celular: fica colada em cima do teclado (igual google docs).
             preventDefault no mousedown: os botões não roubam o foco do texto */}
         {barraNoTeclado && <div aria-hidden style={{ height: altBarra }} className="border-b-2 border-linha" />}
-        <div
-          ref={barraRef}
-          className={`z-40 flex flex-wrap items-center gap-1 border-linha bg-janela px-2 py-1.5 ${barraNoTeclado ? 'fixed inset-x-0 border-t-2 shadow-[0_-3px_0_0_var(--color-sombra)]' : 'sticky top-0 border-b-2'}`}
-          style={barraNoTeclado ? { bottom: teclado.baixo } : undefined}
-          onMouseDown={(e) => e.preventDefault()}
-          role="toolbar"
-          aria-label="formatação"
-        >
-          <BotaoFmt titulo="desfazer" off={!ativos?.desfaz} onClick={() => faz((c) => c.undo())}>↶</BotaoFmt>
-          <BotaoFmt titulo="refazer" off={!ativos?.refaz} onClick={() => faz((c) => c.redo())}>↷</BotaoFmt>
-          <Separa />
-          <BotaoFmt titulo="título" on={ativos?.h2} onClick={() => faz((c) => c.toggleHeading({ level: 2 }))} largo>
-            <span className="text-[13px] font-bold">T</span>ítulo
-          </BotaoFmt>
-          <BotaoFmt titulo="subtítulo" on={ativos?.h3} onClick={() => faz((c) => c.toggleHeading({ level: 3 }))} largo>
-            subtít.
-          </BotaoFmt>
-          <Separa />
-          <BotaoFmt titulo="negrito" on={ativos?.b} onClick={() => faz((c) => c.toggleBold())}>
-            <b>B</b>
-          </BotaoFmt>
-          <BotaoFmt titulo="itálico" on={ativos?.i} onClick={() => faz((c) => c.toggleItalic())}>
-            <i className="font-serif">I</i>
-          </BotaoFmt>
-          <BotaoFmt titulo="sublinhado" on={ativos?.u} onClick={() => faz((c) => c.toggleUnderline())}>
-            <u>U</u>
-          </BotaoFmt>
-          <BotaoFmt titulo="riscado" on={ativos?.s} onClick={() => faz((c) => c.toggleStrike())}>
-            <s>S</s>
-          </BotaoFmt>
-          <BotaoFmt titulo="marca-texto" on={ativos?.marca} onClick={() => faz((c) => c.toggleHighlight())}>
-            <span className="px-0.5" style={{ background: '#FFE680', color: '#3a2a35' }}>
-              ab
-            </span>
-          </BotaoFmt>
-          <Separa />
-          <BotaoFmt titulo="lista com tópicos" on={ativos?.ul} onClick={() => faz((c) => c.toggleBulletList())}>
-            •≡
-          </BotaoFmt>
-          <BotaoFmt titulo="lista numerada" on={ativos?.ol} onClick={() => faz((c) => c.toggleOrderedList())}>
-            1≡
-          </BotaoFmt>
-          <BotaoFmt titulo="checklist" on={ativos?.check} onClick={() => faz((c) => c.toggleTaskList())}>
-            ☑
-          </BotaoFmt>
-          <Separa />
-          <BotaoFmt titulo="limpar formatação" onClick={() => faz((c) => c.unsetAllMarks().clearNodes())}>
-            <span className="text-[11px]">T̸</span>
-          </BotaoFmt>
-          {!barraNoTeclado && (
-            <BotaoFmt titulo="adesivos" on={panel} onClick={() => setPanel((p) => !p)} largo>
-              ✿ adesivo
-            </BotaoFmt>
-          )}
-          {/* adesivo selecionado: tirar daqui também (o x do cantinho pode ficar escondido na borda do papel) */}
-          {sel && stickers.some((s) => s.id === sel) && (
-            <BotaoFmt titulo="tirar adesivo" onClick={() => removeSticker(sel)} largo>
-              x tirar
-            </BotaoFmt>
-          )}
-        </div>
+        {barraNoTeclado && destinoBarra ? createPortal(barra, destinoBarra) : barra}
         {panel && (
           <div className="border-b-2 border-linha bg-claro p-3">
             <WithHelp
