@@ -7,7 +7,7 @@ react + typescript + tailwind v4 + vite; vira apk android com capacitor 7.
 
 - responder sempre em **português**, simples e direto (a dona não é programadora).
 - textos do app: tudo minúsculo, fofinho e simples, sem frufru. **sem palavras de gênero** (nada de "cansada/cansado": usar formas neutras).
-- branch de trabalho: `claude/cool-lamport-5ou2gx`. commit e push só nele; nada de pull request sem pedir.
+- quando terminar uma alteração, subir também pra `main` (a dona autorizou), pra ela baixar o apk novo. nada de pull request sem pedir.
 - cada push nesse branch roda o github actions (`.github/workflows/android.yml`) e publica o apk em
   https://github.com/moraesjen/meaow-os/releases/download/apk/meaow.apk (release `apk`).
 - antes de commitar: `npm run typecheck` e `npm run build`.
