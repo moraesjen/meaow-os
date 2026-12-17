@@ -4,6 +4,7 @@
    ============================================================ */
 import { App as CapApp } from '@capacitor/app'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
+import { LocalNotifications } from '@capacitor/local-notifications'
 import { Share } from '@capacitor/share'
 import { StatusBar as BarraDoSistema, Style as EstiloDaBarra } from '@capacitor/status-bar'
 
@@ -64,4 +65,96 @@ export function onAppPause(handler: () => void): () => void {
 export function abrirSite(url: string) {
   if (isNativeApp()) window.location.href = url
   else window.open(url, '_blank', 'noopener,noreferrer')
+}
+
+/* ---------------- avisos (notificações do celular) ---------------- */
+
+/** canal das notificações (android 8+): com som e aparecendo em cima */
+const CANAL = 'avisos'
+let canalPronto = false
+async function garantirCanal() {
+  if (canalPronto) return
+  await LocalNotifications.createChannel({ id: CANAL, name: 'avisos do meaow', description: 'tarefas, contas e lembretes', importance: 4, visibility: 1 }).catch(() => {})
+  canalPronto = true
+}
+
+/** pede pra mostrar notificações (android 13+ pergunta). devolve se pode */
+export async function pedirPermissaoAvisos(): Promise<boolean> {
+  if (!isNativeApp()) return false
+  try {
+    const atual = await LocalNotifications.checkPermissions()
+    if (atual.display === 'granted') return true
+    const r = await LocalNotifications.requestPermissions()
+    return r.display === 'granted'
+  } catch {
+    return false
+  }
+}
+
+/** troca todos os avisos agendados por estes (o app recalcula tudo a cada mudança) */
+export async function agendarAvisos(lista: { em: Date; titulo: string; texto: string; tela: string }[]) {
+  if (!isNativeApp()) return
+  try {
+    if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
+    await garantirCanal()
+    const pend = await LocalNotifications.getPending()
+    if (pend.notifications.length) await LocalNotifications.cancel({ notifications: pend.notifications.map((n) => ({ id: n.id })) })
+    if (!lista.length) return
+    await LocalNotifications.schedule({
+      notifications: lista.map((a, i) => ({
+        id: i + 1,
+        title: a.titulo,
+        body: a.texto,
+        largeBody: a.texto,
+        channelId: CANAL,
+        smallIcon: 'ic_stat_meaow',
+        iconColor: '#CA217C',
+        schedule: { at: a.em, allowWhileIdle: true },
+        extra: { tela: a.tela },
+      })),
+    })
+  } catch {
+    // sem notificação não quebra nada: o app continua igual
+  }
+}
+
+/** apaga todos os avisos agendados (desligou os avisos) */
+export async function cancelarAvisos() {
+  if (!isNativeApp()) return
+  try {
+    const pend = await LocalNotifications.getPending()
+    if (pend.notifications.length) await LocalNotifications.cancel({ notifications: pend.notifications.map((n) => ({ id: n.id })) })
+  } catch {
+    /* nada */
+  }
+}
+
+/** tocou num aviso: abre a tela dele */
+export function onAvisoTocado(handler: (tela: string) => void): () => void {
+  if (!isNativeApp()) return () => {}
+  const sub = LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
+    const tela = (e.notification.extra as { tela?: string } | undefined)?.tela
+    if (tela) handler(tela)
+  })
+  return () => {
+    void sub.then((h) => h.remove())
+  }
+}
+
+/** o app voltou pra frente (o tempo passou: dá pra refazer os avisos) */
+export function onAppResume(handler: () => void): () => void {
+  if (!isNativeApp()) return () => {}
+  const sub = CapApp.addListener('resume', handler)
+  return () => {
+    void sub.then((h) => h.remove())
+  }
+}
+
+/** aviso de teste daqui a 5 segundos */
+export async function testarAviso() {
+  if (!isNativeApp()) return
+  await garantirCanal()
+  await LocalNotifications.schedule({
+    notifications: [{ id: 999, title: 'meaow · teste', body: 'os avisos estão funcionando ♥', channelId: CANAL, smallIcon: 'ic_stat_meaow', iconColor: '#CA217C', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }],
+  })
 }

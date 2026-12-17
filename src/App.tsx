@@ -5,7 +5,8 @@ import { ABAS, abasDe, temaDe } from './data'
 import { CARD, Coracoes, Cursor } from './ui'
 import { AppContext, useApp, useAppStore } from './store'
 import { cloudSignedIn, initialSync, startCloud, useCloudStatus } from './cloud'
-import { exitApp, onBackButton, setStatusBarColor } from './native'
+import { agendarAvisos, cancelarAvisos, exitApp, onAppResume, onAvisoTocado, onBackButton, setStatusBarColor } from './native'
+import { AVISOS_PADRAO, planejarAvisos } from './avisos'
 import { Dashboard } from './screens/Dashboard'
 import { CronScreen } from './screens/Cron'
 import { ProfileScreen } from './screens/Profile'
@@ -18,6 +19,7 @@ import { DespensaScreen } from './screens/Despensa'
 import { PetsScreen } from './screens/Pets'
 import { ErvaScreen } from './screens/Erva'
 import { ListasScreen } from './screens/Listas'
+import { GanhouPopup } from './ganhou'
 
 /** o fundo do verde da ~/erva ([data-tema="erva"] no index.css) */
 const ERVA_FUNDO = '#CFE6C4'
@@ -400,11 +402,39 @@ function usePuxarAtualiza(main: RefObject<HTMLElement | null>) {
     }
   }, [main])
 }
+/**
+ * avisos do celular: sempre que muda uma tarefa, conta, ração... (ou o app volta pra frente) refaz os avisos agendados.
+ * tocar num aviso abre a tela dele.
+ */
+function useAvisos() {
+  const app = useApp()
+  const cfg = { ...AVISOS_PADRAO, ...app.settings.avisos }
+  const [volta, setVolta] = useState(0)
+  useEffect(() => onAppResume(() => setVolta((v) => v + 1)), [])
+  const irPara = useRef(app.setView)
+  irPara.current = app.setView
+  useEffect(() => onAvisoTocado((tela) => irPara.current(tela as View)), [])
+  const pets = app.petsLigado ? app.pets : null
+  useEffect(() => {
+    if (!cfg.ligado) {
+      void cancelarAvisos()
+      return
+    }
+    const t = setTimeout(() => {
+      const lista = planejarAvisos({ tasks: app.tasks, routine: app.routine, bills: app.fin.bills, pets, despensa: app.despensa }, cfg, new Date())
+      void agendarAvisos(lista)
+    }, 1500)
+    return () => clearTimeout(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.tasks, app.routine, app.fin.bills, pets, app.despensa, cfg.ligado, cfg.manha, cfg.antes, cfg.rotina, volta])
+}
+
 function Shell() {
   const app = useApp()
   useCloudLog(app.log)
   const keyboard = useKeyboardOpen()
   useAppHeight()
+  useAvisos()
   // APK: o "voltar" do Android volta pra tela de onde veio; no ~/ (sem nada pra trás) fecha o app
   const { voltar } = app
   useEffect(() => onBackButton(() => voltar() || exitApp()), [voltar])
@@ -494,6 +524,7 @@ function Shell() {
         <ToastBar low={keyboard} />
         <TabBar hidden={keyboard} />
       </div>
+      {!app.showBoot && <GanhouPopup />}
       {app.showBoot && <BootScreen onDone={app.finishBoot} />}
     </div>
   )

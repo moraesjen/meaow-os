@@ -19,6 +19,8 @@ react + typescript + tailwind v4 + vite; vira apk android com capacitor 7.
 - `src/finance.ts`: contas das finanças (entradas/saídas, ajustes, cofre, começar no meio do mês).
 - `src/missoes.ts`: missões por categoria e nível (bronze → diamante), títulos, molduras e efeitos ganhos.
 - `src/molduras.tsx`: peças pixel art (emblemas e enfeites), molduras quadradas, efeitos do card.
+- `src/avisos.ts`: notificações do celular (o que avisar e quando); o agendamento fica em `src/native.ts`, ligar em ~/perfil > avisos.
+- `src/ganhou.tsx`: janelinha de "desbloqueado!" quando completa missão.
 - `src/ui.tsx`: componentes base e os ícones pixel art das telas e dos humores.
 - `src/screens/*`: cada tela.
 

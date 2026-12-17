@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { exportBackup, importBackup, PIXEL_VERSAO, processPhoto, readAutoBackup, runAutoBackup } from '../device'
-import { abrirSite, isNativeApp } from '../native'
+import { abrirSite, isNativeApp, pedirPermissaoAvisos, testarAviso } from '../native'
+import { AVISOS_PADRAO, type ConfigAvisos } from '../avisos'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
@@ -8,6 +9,7 @@ import { BlockBtn, Coracao, Coracoes, Field, HpBar, Icone, Labeled, PixelCard, P
 import { useApp } from '../store'
 import type { AreaDados } from '../store'
 import { ComMoldura, EfeitoCard } from '../molduras'
+import { quandoGanhou } from '../ganhou'
 import { CATEGORIAS, categoriaDe, EFEITOS, MISSOES, MOLDURAS, NIVEIS, nomeNivel, nomePremio, origemTitulo, type CategoriaId, type Missao } from '../missoes'
 import { Emblema } from '../emblemas'
 import { ABAS, ABAS_PADRAO, abasDe, ARCANOS, cartaDoNivel, MAX_ABAS, TEMAS, temaDe, XP, XP_PER_LEVEL } from '../data'
@@ -146,6 +148,8 @@ export function ProfileScreen() {
         />
         <p className="mt-3 text-sm">o rato roeu a roupa do rei de roma. R$ 1.234,56</p>
       </PixelCard>
+
+      <AvisosCard />
 
       <PixelCard title="tela" help="tela de tubo: linhas de monitor antigo por cima do app inteiro, igual computador dos anos 90.">
         <Segmented
@@ -296,6 +300,86 @@ export function ProfileScreen() {
 }
 
 /** backup automático (só no APK) + versão do app */
+/** notificações do celular: tarefas, resumo da manhã (contas, ração, cuidados) e, se quiser, a rotina */
+function AvisosCard() {
+  const app = useApp()
+  const cfg: ConfigAvisos = { ...AVISOS_PADRAO, ...app.settings.avisos }
+  const muda = (patch: Partial<ConfigAvisos>) => app.setSettings((x) => ({ ...x, avisos: { ...AVISOS_PADRAO, ...x.avisos, ...patch } }))
+  const nativo = isNativeApp()
+  const liga = async () => {
+    if (cfg.ligado) {
+      muda({ ligado: false })
+      return app.log('[ ok ] avisos desligados')
+    }
+    if (nativo && !(await pedirPermissaoAvisos())) return app.log('[ !! ] o celular não deixou: libere as notificações do meaow nas configurações do android')
+    muda({ ligado: true })
+    app.log('[ ok ] avisos ligados')
+  }
+  return (
+    <PixelCard
+      title="avisos"
+      help={
+        <>
+          notificações no celular, mesmo com o app fechado:
+          <br />• <b>tarefa com horário</b>: uns minutos antes (você escolhe quantos).
+          <br />• <b>resumo da manhã</b>: as tarefas do dia, contas que vencem hoje ou amanhã, ração/areia acabando (a partir de 5 dias antes) e cuidados dos pets vencendo.
+          <br />• <b>rotina</b>: opcional, avisa cada item fixo com horário.
+          <br />o app refaz os avisos sempre que você muda alguma coisa. tocar num aviso abre a tela dele.
+        </>
+      }
+      bodyClass="p-4 space-y-3"
+    >
+      <div className="flex items-center gap-3">
+        <p className="min-w-0 flex-1 text-xs">{cfg.ligado ? 'avisos ligados' : 'avisos desligados'}</p>
+        <TxtBtn active={cfg.ligado} onClick={() => void liga()}>
+          {cfg.ligado ? 'ligado' : 'ligar'}
+        </TxtBtn>
+      </div>
+      {!nativo && <p className="text-[11px] text-tinta-suave">// os avisos só chegam no app do celular (apk)</p>}
+      {cfg.ligado && (
+        <>
+          <Labeled label="resumo da manhã às">
+            <Field type="time" value={cfg.manha} onChange={(e) => e.target.value && muda({ manha: e.target.value })} />
+          </Labeled>
+          <div>
+            <p className="mb-1 text-xs font-bold">tarefa com horário: avisar</p>
+            <Segmented
+              flat
+              options={[
+                { id: '0', label: 'na hora' },
+                { id: '15', label: '15 min' },
+                { id: '30', label: '30 min' },
+                { id: '60', label: '1 hora' },
+              ]}
+              value={String(cfg.antes) as '0' | '15' | '30' | '60'}
+              onChange={(v) => muda({ antes: Number(v) })}
+            />
+          </div>
+          <div className="flex items-center gap-3">
+            <p className="min-w-0 flex-1 text-xs">
+              <b>rotina</b>
+              <span className="block text-tinta-suave">avisa cada item fixo do cronograma na hora dele</span>
+            </p>
+            <TxtBtn active={cfg.rotina} onClick={() => muda({ rotina: !cfg.rotina })}>
+              {cfg.rotina ? 'ligado' : 'ligar'}
+            </TxtBtn>
+          </div>
+          {nativo && (
+            <TxtBtn
+              onClick={() => {
+                void testarAviso()
+                app.log('[ ok ] um aviso de teste chega em 5 segundos')
+              }}
+            >
+              testar
+            </TxtBtn>
+          )}
+        </>
+      )}
+    </PixelCard>
+  )
+}
+
 function AutoBackupLine() {
   const app = useApp()
   const [info, setInfo] = useState(readAutoBackup)
@@ -812,6 +896,7 @@ function EnfeitesCard() {
         })}
       </div>
       {painel('moldura')}
+      <OrigemEnfeite tipo="moldura" id={molduraAtual} />
       <SubTitle>efeito do card</SubTitle>
       <div className="grid grid-cols-2 gap-2">
         {EFEITOS.map((x) => {
@@ -835,13 +920,16 @@ function EnfeitesCard() {
         })}
       </div>
       {painel('efeito')}
+      <OrigemEnfeite tipo="efeito" id={efeitoAtual} />
     </PixelCard>
   )
 }
 
 /** o que o título quer dizer: de qual missão ele veio (categoria, nível e o que foi feito) */
 function SignificadoTitulo({ t }: { t: string }) {
+  const app = useApp()
   const m = origemTitulo(t)
+  const quando = m ? quandoGanhou(app.profile.missoesQuando?.[m.id], app.today) : null
   return (
     <div className="mt-2 flex items-start gap-2.5 moldura afundado bg-claro p-2 text-xs">
       {m && <Emblema m={m} />}
@@ -855,12 +943,28 @@ function SignificadoTitulo({ t }: { t: string }) {
             </span>
             <span className="text-tinta-suave">
               {' '}
-              · veio da missão <b>{m.nome}</b>: {m.desc}.
+              · veio da missão <b>{m.nome}</b>: {m.desc}.{quando ? ` ganhou ${quando}.` : ''}
             </span>
           </>
         ) : (
           <span className="text-tinta-suave">o título de quem acabou de chegar no meaow. complete missões pra ganhar outros.</span>
         )}
+      </p>
+    </div>
+  )
+}
+
+/** de onde veio a moldura / o efeito em uso: a missão, o que foi feito e quando ganhou */
+function OrigemEnfeite({ tipo, id }: { tipo: 'moldura' | 'efeito'; id: string }) {
+  const app = useApp()
+  const m = MISSOES.find((x) => x.premios.some((p) => p.tipo === tipo && p.id === id))
+  if (!m) return null
+  const quando = quandoGanhou(app.profile.missoesQuando?.[m.id], app.today)
+  return (
+    <div className="mt-2 flex items-start gap-2.5 moldura afundado bg-claro p-2 text-xs">
+      <Emblema m={m} />
+      <p className="min-w-0 flex-1 leading-snug text-tinta-suave">
+        {tipo === 'moldura' ? 'essa moldura' : 'esse efeito'} veio da missão <b className="text-tinta">{m.nome}</b>: {m.desc}.{quando ? ` ganhou ${quando}.` : ''}
       </p>
     </div>
   )
@@ -942,6 +1046,9 @@ function EmblemaInfo({ id, onClose }: { id: string; onClose: () => void }) {
         </b>
         {app.missoes.completas.has(m.id) && <Tag tone="neon">completa</Tag>}
       </div>
+      {app.missoes.completas.has(m.id) && quandoGanhou(app.profile.missoesQuando?.[m.id], app.today) && (
+        <p className="mt-1 text-[11px] text-tinta-suave">ganhou {quandoGanhou(app.profile.missoesQuando?.[m.id], app.today)}</p>
+      )}
       <p className="mt-1.5 text-[11px]">
         dá:{' '}
         {m.premios.map((x, i) => (
@@ -982,6 +1089,7 @@ function LinhaMissao({ m, onAbrir }: { m: Missao; onAbrir: () => void }) {
         </span>
         <span className="block text-xs text-tinta-suave">
           <b style={{ color: `color-mix(in oklab, ${NIVEIS[m.nivel].cor} 55%, var(--color-tinta))` }}>{nomeNivel(m)}</b> · {m.desc}
+          {feito && quandoGanhou(app.profile.missoesQuando?.[m.id], app.today) && <> · ganhou {quandoGanhou(app.profile.missoesQuando?.[m.id], app.today)}</>}
         </span>
         <span className="mt-1 block">
           <HpBar value={v} max={m.meta} />

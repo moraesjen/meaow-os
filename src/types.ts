@@ -150,6 +150,8 @@ export interface Profile {
   molduraCard?: string // (saiu: as molduras do card ficavam bugadas; o valor salvo é ignorado)
   /** missões que já foram avisadas (pra avisar só as novas) */
   missoesVistas?: string[]
+  /** quando cada missão foi completada (id → YYYY-MM-DD). as completadas antes dessa versão não têm data */
+  missoesQuando?: Record<string, string>
   /** emblemas escolhidos pra aparecer na home (ids das missões, até 6). sem nada: os últimos ganhos */
   emblemas?: string[]
 }
@@ -311,6 +313,8 @@ export interface Settings {
   erva?: boolean
   /** ~/pets também é opcional (tem gente que não tem pet). sem nada: ligado só se já tiver pet cadastrado */
   pets?: boolean
+  /** notificações do celular (src/avisos.ts). sem nada = desligadas */
+  avisos?: import('./avisos').ConfigAvisos
 }
 
 /* ---------------- casa: despensa ---------------- */

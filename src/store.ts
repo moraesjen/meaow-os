@@ -734,17 +734,29 @@ export function useAppStore() {
   const molduraAtual = molduraSalva && missoes.molduras.includes(molduraSalva) ? molduraSalva : 'nenhuma'
   const efeitoAtual = profile.efeito && missoes.efeitos.includes(profile.efeito) ? profile.efeito : 'nenhum'
   // avisa missão completa (só as novas; na primeira vez avisa quantas já estavam completas)
+  // as novas abrem a janelinha de "desbloqueado!" (o que ganhou, por quê e quando) e ficam com a data guardada
+  const [ganhosNovos, setGanhosNovos] = useState<string[]>([])
   useEffect(() => {
     if (booting) return
     const vistas = profile.missoesVistas
     const novas = missoes.lista.filter((m) => missoes.completas.has(m.id) && !vistas?.includes(m.id))
-    if (novas.length === 0) return
-    setProfile((p) => ({ ...p, missoesVistas: [...new Set([...(p.missoesVistas ?? []), ...novas.map((m) => m.id)])] }))
-    if (novas.length === 1) {
-      const m = novas[0]
-      const premio = m.premios.map(nomePremio).join(' + ')
-      log(`[ ★ ] missão completa: ${m.nome}! ganhou ${premio} (veja no ./perfil)`)
-    } else log(`[ ★ ] ${novas.length} missões completas! títulos e molduras novos no ./perfil`)
+    if (novas.length === 0) {
+      // começou sem nenhuma missão completa: daqui pra frente toda missão é nova (abre a janelinha)
+      if (!vistas) setProfile((p) => (p.missoesVistas ? p : { ...p, missoesVistas: [] }))
+      return
+    }
+    const primeira = !vistas
+    setProfile((p) => ({
+      ...p,
+      missoesVistas: [...new Set([...(p.missoesVistas ?? []), ...novas.map((m) => m.id)])],
+      missoesQuando: primeira ? p.missoesQuando : { ...(p.missoesQuando ?? {}), ...Object.fromEntries(novas.map((m) => [m.id, today])) },
+    }))
+    if (primeira) {
+      if (novas.length === 1) log(`[ ★ ] missão completa: ${novas[0].nome}! ganhou ${novas[0].premios.map(nomePremio).join(' + ')} (veja no ./perfil)`)
+      else log(`[ ★ ] ${novas.length} missões completas! títulos e molduras novos no ./perfil`)
+      return
+    }
+    setGanhosNovos((g) => [...new Set([...g, ...novas.map((m) => m.id)])])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missoes, booting])
 
@@ -822,6 +834,8 @@ export function useAppStore() {
     xpLog,
     since,
     missoes,
+    ganhosNovos,
+    fecharGanhos: () => setGanhosNovos([]),
     tituloAtual,
     emblemasLiberados,
     emblemasHome,
