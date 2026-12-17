@@ -396,22 +396,40 @@ function estiloCss(s?: CSSProperties): string {
     .join(';')
 }
 
-/** quanto do fundo da tela o teclado do celular está tapando (0 = sem teclado) */
-function useAlturaTeclado() {
-  const [alt, setAlt] = useState(0)
+/**
+ * teclado do celular: se está aberto e quanto do fundo da tela ele tapa.
+ * aberto = a área visível encolheu mais de 120px (vale pros dois jeitos do android: a janela encolhe ou o teclado fica por cima).
+ * `baixo`: quanto subir a barra a partir do fundo da tela (0 quando a janela já encolheu sozinha).
+ * antes só olhava `baixo`, que fica 0 quando a janela encolhe: no meio da animação do teclado a barra descia e voltava pro topo.
+ */
+function useTeclado() {
+  const [t, setT] = useState({ aberto: false, baixo: 0 })
   useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
-    const mede = () => setAlt(Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)))
+    let cheia = Math.max(vv.height, window.innerHeight)
+    const mede = () => {
+      if (vv.height > cheia) cheia = vv.height
+      const aberto = vv.height < cheia - 120
+      const baixo = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+      setT((o) => (o.aberto === aberto && o.baixo === baixo ? o : { aberto, baixo }))
+    }
+    const gira = () =>
+      setTimeout(() => {
+        cheia = Math.max(vv.height, window.innerHeight)
+        mede()
+      }, 400)
     mede()
     vv.addEventListener('resize', mede)
     vv.addEventListener('scroll', mede)
+    window.addEventListener('orientationchange', gira)
     return () => {
       vv.removeEventListener('resize', mede)
       vv.removeEventListener('scroll', mede)
+      window.removeEventListener('orientationchange', gira)
     }
   }, [])
-  return alt
+  return t
 }
 
 const plainPreview = (html: string) =>
@@ -598,8 +616,8 @@ export function NoteEditor({ note }: { note: Note }) {
 
   /* ---- barra acima do teclado: digitando no celular, a barra fica colada em cima do teclado (igual google docs) ---- */
   const [focado, setFocado] = useState(false)
-  const teclado = useAlturaTeclado()
-  const barraNoTeclado = focado && teclado > 120
+  const teclado = useTeclado()
+  const barraNoTeclado = focado && teclado.aberto
   // quando a barra desce pro teclado, o lugar dela no topo fica guardado (do mesmo tamanho): o texto não dá pulo
   const barraRef = useRef<HTMLDivElement>(null)
   const [altBarra, setAltBarra] = useState(0)
@@ -740,7 +758,7 @@ export function NoteEditor({ note }: { note: Note }) {
         <div
           ref={barraRef}
           className={`z-40 flex flex-wrap items-center gap-1 border-linha bg-janela px-2 py-1.5 ${barraNoTeclado ? 'fixed inset-x-0 border-t-2 shadow-[0_-3px_0_0_var(--color-sombra)]' : 'sticky top-0 border-b-2'}`}
-          style={barraNoTeclado ? { bottom: teclado } : undefined}
+          style={barraNoTeclado ? { bottom: teclado.baixo } : undefined}
           onMouseDown={(e) => e.preventDefault()}
           role="toolbar"
           aria-label="formatação"

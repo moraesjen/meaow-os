@@ -147,7 +147,7 @@ export interface Profile {
   /** efeito do card do perfil na home (ganho nas missões) */
   efeito?: string
   /** moldura do card do perfil na home (MOLDURAS_CARD em src/novos.ts; sem nada = nenhuma) */
-  molduraCard?: string
+  molduraCard?: string // (saiu: as molduras do card ficavam bugadas; o valor salvo é ignorado)
   /** missões que já foram avisadas (pra avisar só as novas) */
   missoesVistas?: string[]
   /** emblemas escolhidos pra aparecer na home (ids das missões, até 6). sem nada: os últimos ganhos */
@@ -201,7 +201,8 @@ export interface Purchase {
 export type EntryOrigin =
   | { tipo: 'conta'; bill: Bill } // pagamento de conta: guarda a conta como estava, p/ desfazer
   | { tipo: 'compra'; id: string } // compra do mês
-  | { tipo: 'ajuste' } // ajuste de saldo / saldo inicial
+  /** ajuste de saldo / saldo inicial. correcao: erro de digitação no saldo (não é entrada nem saída: fica fora do entrou/saiu) */
+  | { tipo: 'ajuste'; correcao?: boolean }
   /** dinheiro que você emprestou: sai da conta mas não é gasto (item: o "a receber" criado junto; apagar tira ele da lista) */
   | { tipo: 'emprestimo'; item: Receivable }
   | { tipo: 'receber'; item?: Receivable; devolucao?: boolean } // veio de "a receber" (item: pra voltar pra lista se apagar). devolucao: alguém devolvendo um empréstimo que não estava anotado

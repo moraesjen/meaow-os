@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Habit, View } from '../types'
 import { addDays, dateKey, dayStat, fmtIn, hm, parseKey, remainingDays, toMin, weekStart } from '../lib'
 import { DIAS_LETRA, HUMOR_SECRETO, MOODS } from '../data'
-import { ComMoldura, EfeitoCard, estiloMolduraCard, FaixaCard } from '../molduras'
+import { ComMoldura, EfeitoCard } from '../molduras'
 import { categoriaDe, MISSOES, nomeNivel } from '../missoes'
 import { Emblema } from '../emblemas'
 import { BlockBtn, CARD, Emoticon, HpBar, Icone, PixelCard, ProfilePhoto, Tag, TxtBtn, WithHelp } from '../ui'
@@ -131,8 +131,7 @@ export function Dashboard() {
   return (
     <div className="space-y-4">
       {/* HEADER: foto + saudação + humores */}
-      <section className={`${CARD} relative p-4 ${app.profile.molduraCard ? 'mt-5' : ''}`} style={estiloMolduraCard(app.profile.molduraCard)}>
-        <FaixaCard id={app.profile.molduraCard} />
+      <section className={`${CARD} relative p-4`}>
         <EfeitoCard efeito={app.efeitoAtual} />
         <div className="flex items-start gap-3">
           <ComMoldura moldura={app.molduraAtual}>

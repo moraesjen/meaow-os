@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ImgNova } from './ui'
-import { EFEITOS_NOVOS, EMBLEMAS_NOVOS, EMBLEMAS_SUAVES, MOLDURAS_CARD, MOLDURAS_NOVAS, MOLDURAS_REDESENHADAS, PADROES_CARD, type MolduraNova } from './novos'
+import { EFEITOS_NOVOS, EMBLEMAS_NOVOS, EMBLEMAS_SUAVES, MOLDURAS_NOVAS, MOLDURAS_REDESENHADAS, type MolduraNova } from './novos'
 
 /* ============================================================
    molduras da foto do perfil (estilo as decorações de avatar do discord), em pixel art.
@@ -453,62 +453,6 @@ function MolduraCodigo({ moldura, children, className = '' }: { moldura: string;
         ))}
       </div>
     </div>
-  )
-}
-
-/* ---------------- moldura do card do perfil (novidade, desenhos de public/novos/cards) ---------------- */
-
-/** janela: o desenho vira a borda do card (border-image: os cantos ficam, o meio estica). a borda ocupa espaço, então não cobre o conteúdo */
-export function estiloMolduraCard(id?: string): CSSProperties | undefined {
-  const m = MOLDURAS_CARD.find((x) => x.id === id)
-  if (!m) return undefined
-  if (m.tipo === 'padrao') {
-    // a borda é um fundo só dela: a cor de destaque do tema + o padrãozinho repetindo por cima; o miolo continua a janela
-    return {
-      borderStyle: 'solid',
-      borderWidth: '8px',
-      borderColor: 'transparent',
-      background: `linear-gradient(var(--color-janela), var(--color-janela)) padding-box, ${PADROES_CARD[m.id]} border-box, linear-gradient(var(--color-destaque), var(--color-destaque)) border-box`,
-      boxShadow: 'inset 0 0 0 2px var(--color-linha), 0 0 0 2px var(--color-linha)',
-    }
-  }
-  if (m.tipo !== 'janela' || !m.corte) return undefined
-  const [c, d, b, e] = m.corte
-  // o desenho tem ~460px; a borda aparece com ~1/4 do tamanho dele (1,2px pra cada 1%): fina o bastante pra não comer o card
-  const px = (v: number) => `${Math.max(3, Math.round(v * 1.2))}px`
-  return {
-    borderStyle: 'solid',
-    borderWidth: `${px(c)} ${px(d)} ${px(b)} ${px(e)}`,
-    // round: as bordas repetem o desenho (esticar deixava feio)
-    borderImage: `url("${m.src}") ${c}% ${d}% ${b}% ${e}% round`,
-    imageRendering: m.nitida ? 'pixelated' : undefined,
-    boxShadow: 'none',
-  }
-}
-
-/** faixa: o enfeite sai pra fora do topo do card, por cima (sem pegar o toque) */
-export function FaixaCard({ id }: { id?: string }) {
-  const m = MOLDURAS_CARD.find((x) => x.id === id)
-  if (!m || m.tipo !== 'faixa') return null
-  // cada faixa tem a altura dela (o desenho fica na proporção certa, centralizado); metade sai pra cima do card
-  const alt = m.alt ?? 40
-  // desenho curto (um buquê): repete lado a lado pra cobrir o topo todo, na mesma altura das faixas compridas
-  if (m.repete)
-    return (
-      <span
-        aria-hidden
-        className="pointer-events-none absolute z-40"
-        style={{ left: '-2%', width: '104%', top: `${-Math.round(alt * 0.55)}px`, height: `${alt}px`, background: `url("${m.src}") center / auto 100% repeat-x` }}
-      />
-    )
-  return (
-    <ImgNova
-      src={m.src}
-      nitida={!!m.nitida}
-      veu={0.08}
-      className="pointer-events-none z-40"
-      style={{ position: 'absolute', left: '-2%', width: '104%', top: `${-Math.round(alt * 0.55)}px`, height: `${alt}px` }}
-    />
   )
 }
 

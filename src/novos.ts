@@ -46,47 +46,12 @@ export const HUMORES_NOVOS: Partial<Record<MoodId, string>> = {}
 export type MolduraNova = { id: string; nome: string; src: string; buraco: [number, number, number, number]; redonda?: boolean; nitida?: boolean }
 export const MOLDURAS_NOVAS: MolduraNova[] = [
   { id: 'n-lacinho', nome: 'lacinho pastel', src: novo('molduras/m1.png'), buraco: [14, 14, 72, 72], redonda: true },
-  // a guirlanda é grossa: a foto fica menor no meio pra flor não tapar o rosto
-  { id: 'n-guirlanda', nome: 'guirlanda', src: novo('molduras/m2.png'), buraco: [19, 16, 56, 56], redonda: true, nitida: true },
+  // (guirlanda e xadrez com laço saíram: ficavam tortas)
   { id: 'n-gatinhos', nome: 'gatinhos', src: novo('molduras/m4.png'), buraco: [17, 17, 66, 66], redonda: true },
   { id: 'n-coelho', nome: 'jardim do coelho', src: novo('molduras/m5.png'), buraco: [10.8, 14.9, 79.5, 77.4] },
-  { id: 'n-xadrez', nome: 'xadrez com laço', src: novo('molduras/m6.png'), buraco: [12, 23.4, 76.6, 68.2] },
 ]
 /** molduras antigas que ganharam desenho novo (no visual clássico volta o de código) */
 export const MOLDURAS_REDESENHADAS: Record<string, MolduraNova> = {}
-
-/**
- * molduras do card do perfil (novidade). janela: o desenho vira a borda do card inteiro (estica pelo meio, os cantos ficam).
- * faixa: enfeite que sai pra fora do topo do card (tipo as flores do perfil do discord). corte = grossura da borda em % (cima, direita, baixo, esquerda)
- */
-export type MolduraCard = { id: string; nome: string; src: string; tipo: 'janela' | 'faixa' | 'padrao'; corte?: [number, number, number, number]; nitida?: boolean; alt?: number; repete?: boolean }
-/** padrãozinho em pixel art que se repete na borda do card (desenhado aqui: cada linha da grade = 1 pixel, '#' = branco, '+' = cor do tema, '.' = vazio) */
-const padrao = (grade: string[]) => {
-  const t = 2 // cada pixel do desenho vira 2px na tela
-  const rects = grade.flatMap((linha, y) =>
-    [...linha].map((c, x) => (c === '#' ? `<rect x='${x * t}' y='${y * t}' width='${t}' height='${t}' fill='white'/>` : c === '+' ? `<rect x='${x * t}' y='${y * t}' width='${t}' height='${t}' fill='black' fill-opacity='.18'/>` : '')),
-  )
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${grade[0].length * t}' height='${grade.length * t}' shape-rendering='crispEdges'>${rects.join('')}</svg>`
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
-}
-/** os padrões das bordas (o fundo deles é a cor de destaque do tema, então combinam com qualquer tema) */
-export const PADROES_CARD: Record<string, string> = {
-  'p-coracoes': padrao(['.......', '.##.##.', '#######', '#######', '.#####.', '..###..', '...#...']),
-  'p-xadrez': padrao(['###...', '###...', '###...', '...###', '...###', '...###']),
-  'p-bolinhas': padrao(['......', '.##...', '.##...', '......', '....##', '....##']),
-  'p-listras': padrao(['##..++', '#..++#', '..++##', '.++##.', '++##..', '+##..+']),
-}
-export const MOLDURAS_CARD: MolduraCard[] = [
-  { id: 'p-coracoes', nome: 'coraçõezinhos', src: '', tipo: 'padrao' },
-  { id: 'p-xadrez', nome: 'xadrez', src: '', tipo: 'padrao' },
-  { id: 'p-bolinhas', nome: 'bolinhas', src: '', tipo: 'padrao' },
-  { id: 'p-listras', nome: 'listrinhas', src: '', tipo: 'padrao' },
-  // a rendinha repete (não estica): fica nítida em qualquer tamanho
-  { id: 'c-renda', nome: 'rendinha', src: novo('cards/c6.png'), tipo: 'janela', corte: [14, 8, 14, 8], nitida: true },
-  { id: 'c-ramo', nome: 'raminho', src: novo('cards/c7.png'), tipo: 'faixa', nitida: true, alt: 44 },
-  { id: 'c-joaninha', nome: 'joaninha', src: novo('cards/c8.png'), tipo: 'faixa', alt: 36 },
-  { id: 'c-flores', nome: 'florzinhas', src: novo('cards/c11.png'), tipo: 'faixa', alt: 40 },
-]
 
 /** papéis novos das notas (repetem no fundo) */
 export const PAPEIS_NOVOS: { id: string; label: string; src: string; cor: string }[] = [

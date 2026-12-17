@@ -389,7 +389,9 @@ html:not([data-visual="classico"]) .so-classico { display: none !important; }
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-.screen-in { animation: screen-in 180ms steps(3, end) both; }
+/* backwards (e não both): depois da animação não sobra nenhum transform na tela. com transform, tudo que é
+   position: fixed lá dentro (ex.: a barra das notas em cima do teclado) ficava preso à tela rolando, não à janela */
+.screen-in { animation: screen-in 180ms steps(3, end) backwards; }
 /* aviso em cima da barra de abas: sobe em 2 "quadros" (só movimento: mesmo se a animação travar, ele aparece) */
 @keyframes toast-in {
   from { transform: translateY(10px); }

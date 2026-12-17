@@ -194,46 +194,31 @@ export function adjustBalance(f: FinanceState, real: number, date: string, desc 
   return addEntry(out, { kind: diff > 0 ? 'entrada' : 'gasto', date, desc, categoria: 'ajuste', valor: resto, origem: { tipo: 'ajuste' } })
 }
 
-/* ---------------- erro de digitação: corrige o lançamento errado em vez de criar ajuste ---------------- */
+/* ---------------- erro de digitação: o saldo do app estava errado, não entrou nem saiu dinheiro ---------------- */
 
-/** o valor que o lançamento passa a ter pra o saldo mudar `diff` (entrada sobe, gasto desce). null = não dá (ficaria zero ou negativo) */
-export function valorCorrigido(e: Entry, diff: number): number | null {
-  const v = round2(e.kind === 'entrada' ? e.valor + diff : e.valor - diff)
-  return v >= 0.01 ? v : null
+/** correção de digitação: mexe no "em conta", mas não é entrada nem saída (fica fora do entrou/saiu do mês) */
+export const isCorrecao = (e: Entry) => e.origem?.tipo === 'ajuste' && !!e.origem.correcao
+
+/** errei um valor: o saldo passa a ser `real` com uma correção (sem contar como entrada nem saída) */
+export function corrigirSaldo(f: FinanceState, real: number, date: string): FinanceState {
+  const diff = round2(real - balanceOf(f))
+  if (Math.abs(diff) < 0.01) return f
+  return addEntry(f, { kind: diff > 0 ? 'entrada' : 'gasto', date, desc: 'correção de digitação', categoria: 'ajuste', valor: Math.abs(diff), origem: { tipo: 'ajuste', correcao: true } })
 }
 
-/** lançamentos que podem ter sido digitados errado (não ajustes nem saldo inicial), do mais novo pro mais antigo */
-export function candidatosCorrecao(f: FinanceState, diff: number, desde: string): Entry[] {
-  return f.entries
-    .filter((e) => e.origem?.tipo !== 'ajuste' && e.date >= desde && valorCorrigido(e, diff) != null)
-    .sort((a, b) => b.date.localeCompare(a.date))
-}
-
-/** errei um valor: o lançamento fica com o valor certo e o saldo muda `diff` (sem criar ajuste) */
-export function corrigirLancamento(f: FinanceState, entryId: string, diff: number): FinanceState {
+/** um ajuste antigo era, na verdade, erro de digitação: ele vira correção (sai do entrou/saiu, o saldo não muda) */
+export function ajusteViraCorrecao(f: FinanceState, ajusteId: string): FinanceState {
   return {
     ...f,
-    entries: f.entries.map((e) => {
-      if (e.id !== entryId) return e
-      const v = valorCorrigido(e, diff)
-      return v == null ? e : { ...e, valor: v }
-    }),
+    entries: f.entries.map((e) => (e.id === ajusteId && e.origem?.tipo === 'ajuste' ? { ...e, desc: 'correção de digitação', origem: { tipo: 'ajuste', correcao: true } } : e)),
   }
 }
 
-/** um ajuste antigo era, na verdade, erro de digitação: some o ajuste e o lançamento errado é corrigido (o saldo não muda) */
-export function ajusteViraCorrecao(f: FinanceState, ajusteId: string, entryId: string): FinanceState {
-  const a = f.entries.find((e) => e.id === ajusteId)
-  if (!a || a.origem?.tipo !== 'ajuste') return f
-  const diff = a.kind === 'entrada' ? a.valor : -a.valor
-  return corrigirLancamento({ ...f, entries: f.entries.filter((e) => e.id !== ajusteId) }, entryId, diff)
-}
-
 /** ajuste que tirou dinheiro sem dizer com o quê (o "saldo inicial" não conta: são gastos de antes do app) */
-export const isOpenAdjust = (e: Entry) => e.kind === 'gasto' && e.origem?.tipo === 'ajuste' && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-') && !e.id.startsWith(PRE_ID)
+export const isOpenAdjust = (e: Entry) => e.kind === 'gasto' && e.origem?.tipo === 'ajuste' && !e.origem.correcao && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-') && !e.id.startsWith(PRE_ID)
 
 /** ajuste que pôs dinheiro sem dizer de onde (o "saldo inicial" não conta) */
-export const isOpenIncomeAdjust = (e: Entry) => e.kind === 'entrada' && e.origem?.tipo === 'ajuste' && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-') && !e.id.startsWith(PRE_ID)
+export const isOpenIncomeAdjust = (e: Entry) => e.kind === 'entrada' && e.origem?.tipo === 'ajuste' && !e.origem.correcao && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-') && !e.id.startsWith(PRE_ID)
 
 /* ---------------- começando no meio do mês: o que é de antes de voltar pro app já está no saldo ---------------- */
 
@@ -412,11 +397,14 @@ export interface MonthSummary {
   ajMenos: number
   /** gastos por categoria (com "sem categoria" se tiver) */
   porCategoria: [string, number][]
+  /** entradas por categoria (com "sem origem" se tiver) */
+  entradasPorCategoria: [string, number][]
 }
 
 export function monthSummary(entries: Entry[]): MonthSummary {
   let renda = 0, ajMais = 0, ajMenos = 0, gastos = 0, emprestou = 0, devolveram = 0, antesApp = 0
   const byCat = new Map<string, number>()
+  const inCat = new Map<string, number>()
   for (const e of entries) {
     if (isInitial(e)) {
       // saldo inicial pra mais é o que você já tinha (não é renda). pra menos não existe: ninguém começa o mês devendo pra conta.
@@ -424,14 +412,19 @@ export function monthSummary(entries: Entry[]): MonthSummary {
       if (e.kind === 'gasto') antesApp += e.valor
       continue
     }
+    // erro de digitação consertado: não entrou nem saiu dinheiro
+    if (isCorrecao(e)) continue
     const o = e.origem
     if (o?.tipo === 'emprestimo') emprestou += e.valor
     else if (o?.tipo === 'receber' && (o.item?.emprestimo || o.devolucao)) devolveram += e.valor
     else if (o?.tipo === 'ajuste') {
       if (e.kind === 'entrada') ajMais += e.valor
       else ajMenos += e.valor
-    } else if (e.kind === 'entrada') renda += e.valor
-    else {
+    } else if (e.kind === 'entrada') {
+      renda += e.valor
+      const k = norm(e.categoria) || 'extra'
+      inCat.set(k, (inCat.get(k) ?? 0) + e.valor)
+    } else {
       gastos += e.valor
       byCat.set(norm(e.categoria), (byCat.get(norm(e.categoria)) ?? 0) + e.valor)
     }
@@ -443,6 +436,7 @@ export function monthSummary(entries: Entry[]): MonthSummary {
   const semCategoria = Math.max(0, ajMenos - ajMais)
   if (semCategoria > 0.005) byCat.set('sem categoria (ajuste)', semCategoria)
   if (antesApp > 0.005) byCat.set('antes de voltar pro app', round2(antesApp))
+  if (semOrigem > 0.005) inCat.set('sem origem (ajuste)', semOrigem)
   const entrou = round2(renda + semOrigem)
   const saiu = round2(gastos + semCategoria + antesApp)
   return {
@@ -459,6 +453,7 @@ export function monthSummary(entries: Entry[]): MonthSummary {
     ajMais: round2(ajMais),
     ajMenos: round2(ajMenos),
     porCategoria: [...byCat.entries()].map(([k, v]) => [k, round2(v)] as [string, number]).sort((a, b) => b[1] - a[1]),
+    entradasPorCategoria: [...inCat.entries()].map(([k, v]) => [k, round2(v)] as [string, number]).sort((a, b) => b[1] - a[1]),
   }
 }
 
@@ -644,6 +639,42 @@ export function calcFinance(f: FinanceState, today: string): FinanceCalc {
     aReceber: round2(sum(f.receivables.map((r) => r.valor))),
     semCategoria: round2(sum(openAdjusts(f, start, end).map((e) => e.valor))),
   }
+}
+
+/* ---------------- previsão do próximo mês ---------------- */
+
+export interface Previsao {
+  /** quando cai o próximo salário (início do próximo mês) e quando ele acaba */
+  de: string
+  ate: string
+  salario: number
+  /** contas que vão vencer no próximo mês (as que repetem já contam com a parcela seguinte) */
+  contas: { nome: string; vence: string; valor: number }[]
+  contasTotal: number
+  limites: number
+  compras: number
+  /** salário − contas − limites − compras */
+  sobra: number
+}
+
+/** quanto deve sobrar do próximo salário depois das contas, limites e compras do mês que vem */
+export function previsaoProximo(f: FinanceState, c: FinanceCalc): Previsao {
+  const de = c.end
+  const ate = cycleEnd(de, f.diaPagamento)
+  const contas: Previsao['contas'] = []
+  for (const b of f.bills) {
+    let occ: Bill | null = b
+    for (let i = 0; occ && occ.vence < ate && i < 24; i++) {
+      if (occ.vence >= de) contas.push({ nome: billLabel(occ), vence: occ.vence, valor: occ.valor })
+      occ = advanceBill(occ)
+    }
+  }
+  contas.sort((a, b) => a.vence.localeCompare(b.vence))
+  const contasTotal = round2(sum(contas.map((x) => x.valor)))
+  const limites = round2(sum(f.limits.map((l) => l.valor)))
+  const compras = round2(sum(f.purchases.map((p) => p.valor)))
+  const salario = round2(f.renda)
+  return { de, ate, salario, contas, contasTotal, limites, compras, sobra: round2(salario - contasTotal - limites - compras) }
 }
 
 /**

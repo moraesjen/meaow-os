@@ -4,7 +4,7 @@ import { brl } from '../lib'
 import { currentEnd, cycleEnd, cycleLabel, monthSummary, prevCycleStart } from '../finance'
 import type { MonthSummary } from '../finance'
 import { casaData, casaDias, consumoDia, duracaoItem, restoSuprimento, tipoCuidado } from '../casa'
-import { PixelCard, SubTitle, TxtBtn } from '../ui'
+import { PixelCard, Segmented, SubTitle, TxtBtn } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
@@ -20,7 +20,7 @@ export const statsAba = { inicial: '' }
 const CORES_FATIA = ['#E0457B', '#F29B30', '#3F9BD8', '#5DB83C', '#9A62D0', '#E3C21F', '#2BB3A3']
 const COR_OUTRAS = '#9A8F94'
 
-export function GraficoCategorias({ cats, total }: { cats: [string, number][]; total: number }) {
+export function GraficoCategorias({ cats, total, rotulo = 'saiu' }: { cats: [string, number][]; total: number; rotulo?: string }) {
   if (cats.length === 0 || total <= 0) return null
   const top = cats.slice(0, 6)
   const resto = cats.slice(6).reduce((t, [, v]) => t + v, 0)
@@ -44,7 +44,7 @@ export function GraficoCategorias({ cats, total }: { cats: [string, number][]; t
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center leading-tight">
           {/* sem centavos e com o R$ em cima: cabe no buraco do donut até R$ 99.999 */}
-          <span className="text-[10px] leading-none text-tinta-suave">saiu R$</span>
+          <span className="text-[10px] leading-none text-tinta-suave">{rotulo} R$</span>
           <b className="mt-0.5 text-[13px] leading-none tabular-nums">
             {total >= 100000 ? `${Math.round(total / 1000).toLocaleString('pt-BR')} mil` : Math.round(total).toLocaleString('pt-BR')}
           </b>
@@ -89,6 +89,8 @@ export function GastosView() {
   const f = app.fin
   const meses = useMemo(() => mesesFinanceiros(f, 6), [f])
   const [sel, setSel] = useState<number | null>(null)
+  /** as barras mostram o que saiu ou o que entrou */
+  const [lado, setLado] = useState<'saiu' | 'entrou'>('saiu')
   if (!f.cycleStart) {
     return (
       <PixelCard title="gastos">
@@ -101,10 +103,11 @@ export function GastosView() {
   }
   const i = sel ?? meses.length - 1
   const m = meses[i]
-  const max = Math.max(1, ...meses.map((x) => x.r.saiu))
+  const val = (x: (typeof meses)[number]) => (lado === 'saiu' ? x.r.saiu : x.r.entrou)
+  const max = Math.max(1, ...meses.map(val))
   // a média é dos meses fechados (o atual ainda está no meio)
-  const comGasto = meses.slice(0, -1).filter((x) => x.r.saiu > 0)
-  const media = comGasto.length ? comGasto.reduce((t, x) => t + x.r.saiu, 0) / comGasto.length : 0
+  const comGasto = meses.slice(0, -1).filter((x) => val(x) > 0)
+  const media = comGasto.length ? comGasto.reduce((t, x) => t + val(x), 0) / comGasto.length : 0
   const cats = m.r.porCategoria.slice(0, 7)
   const resto = m.r.porCategoria.slice(7).reduce((t, [, v]) => t + v, 0)
   const catMax = Math.max(1, ...cats.map(([, v]) => v), resto)
@@ -112,14 +115,25 @@ export function GastosView() {
   return (
     <>
       <PixelCard
-        title="quanto saiu por mês"
-        help="cada barra é um mês financeiro (do dia do pagamento ao próximo): gastos, contas, compras e ajustes pra menos. empréstimos não contam. toque numa barra pra ver o mês."
+        title={lado === 'saiu' ? 'quanto saiu por mês' : 'quanto entrou por mês'}
+        help="cada barra é um mês financeiro (do dia do pagamento ao próximo). saiu: gastos, contas, compras e ajustes pra menos. entrou: salário, extras, pix e ajustes pra mais. empréstimos não contam. toque numa barra pra ver o mês."
       >
+        <div className="mb-3">
+          <Segmented
+            flat
+            options={[
+              { id: 'saiu', label: 'saiu' },
+              { id: 'entrou', label: 'entrou' },
+            ]}
+            value={lado}
+            onChange={setLado}
+          />
+        </div>
         {/* barras: uma cor só (a barra do tema), base reta, a do mês escolhido em destaque */}
         <div className="flex h-36 items-end gap-2 border-b-2 border-linha" role="list" aria-label="gastos por mês">
           {meses.map((x, k) => {
             const on = k === i
-            const h = x.r.saiu > 0 ? Math.max(4, (x.r.saiu / max) * 100) : 0
+            const h = val(x) > 0 ? Math.max(4, (val(x) / max) * 100) : 0
             return (
               <button
                 key={x.start}
@@ -127,10 +141,10 @@ export function GastosView() {
                 role="listitem"
                 onClick={() => setSel(k)}
                 aria-pressed={on}
-                aria-label={`${cycleLabel(x.start)}: saiu ${brl(x.r.saiu)}`}
+                aria-label={`${cycleLabel(x.start)}: ${lado} ${brl(val(x))}`}
                 className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
               >
-                {on && <span className="text-[10px] font-bold tabular-nums leading-none">{Math.round(x.r.saiu)}</span>}
+                {on && <span className="text-[10px] font-bold tabular-nums leading-none">{Math.round(val(x))}</span>}
                 <span className={`block w-full max-w-[34px] ${on ? 'bg-forte' : 'bg-barra'}`} style={{ height: `${h}%` }} />
               </button>
             )
@@ -161,7 +175,7 @@ export function GastosView() {
         {comGasto.length > 0 && (
           <p className="mt-2 text-xs text-tinta-suave">
             média: <b className="text-tinta">{brl(media)}</b> nos meses fechados
-            {i < meses.length - 1 && m.r.saiu > 0 && media > 0 && ` · ${cycleLabel(m.start)} ficou ${m.r.saiu > media ? `${Math.round((m.r.saiu / media - 1) * 100)}% acima` : `${Math.round((1 - m.r.saiu / media) * 100)}% abaixo`}`}
+            {i < meses.length - 1 && val(m) > 0 && media > 0 && ` · ${cycleLabel(m.start)} ficou ${val(m) > media ? `${Math.round((val(m) / media - 1) * 100)}% acima` : `${Math.round((1 - val(m) / media) * 100)}% abaixo`}`}
           </p>
         )}
       </PixelCard>
@@ -184,6 +198,31 @@ export function GastosView() {
                 </div>
                 <div className="mt-0.5 h-2.5 moldura bg-campo">
                   <div className="h-full bg-barra" style={{ width: `${Math.max(2, (v / catMax) * 100)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </PixelCard>
+
+      <PixelCard title={`de onde veio · ${cycleLabel(m.start)}`} help="as entradas do mês por categoria. 'sem origem (ajuste)' é o que entrou num ajuste de saldo sem dizer de onde.">
+        {m.r.entradasPorCategoria.length === 0 ? (
+          <p className="text-sm text-tinta-suave">// nenhuma entrada nesse mês</p>
+        ) : (
+          <div className="space-y-2">
+            <div className="mb-3 border-b-2 border-dashed border-linha/60 pb-3">
+              <GraficoCategorias cats={m.r.entradasPorCategoria} total={m.r.entrou} rotulo="entrou" />
+            </div>
+            {m.r.entradasPorCategoria.map(([nome, v]) => (
+              <div key={nome}>
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="min-w-0 truncate font-bold">{nome}</span>
+                  <span className="shrink-0 tabular-nums">
+                    {brl(v)} <span className="text-tinta-suave">· {Math.round((v / Math.max(1, m.r.entrou)) * 100)}%</span>
+                  </span>
+                </div>
+                <div className="mt-0.5 h-2.5 moldura bg-campo">
+                  <div className="h-full bg-barra" style={{ width: `${Math.max(2, (v / Math.max(1, m.r.entradasPorCategoria[0][1])) * 100)}%` }} />
                 </div>
               </div>
             ))}

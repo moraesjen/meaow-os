@@ -7,8 +7,7 @@ import { dateKey, pad, todayKey } from '../lib'
 import { BlockBtn, Coracao, Coracoes, Field, HpBar, Icone, Labeled, PixelCard, ProfilePhoto, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
 import type { AreaDados } from '../store'
-import { ComMoldura, EfeitoCard, estiloMolduraCard, FaixaCard } from '../molduras'
-import { MOLDURAS_CARD } from '../novos'
+import { ComMoldura, EfeitoCard } from '../molduras'
 import { CATEGORIAS, categoriaDe, EFEITOS, MISSOES, MOLDURAS, NIVEIS, nomeNivel, nomePremio, origemTitulo, type CategoriaId, type Missao } from '../missoes'
 import { Emblema } from '../emblemas'
 import { ABAS, ABAS_PADRAO, abasDe, ARCANOS, cartaDoNivel, MAX_ABAS, TEMAS, temaDe, XP, XP_PER_LEVEL } from '../data'
@@ -836,27 +835,6 @@ function EnfeitesCard() {
         })}
       </div>
       {painel('efeito')}
-      <SubTitle>moldura do card</SubTitle>
-      <div className="grid grid-cols-2 gap-x-2 gap-y-4 pt-3">
-        {[{ id: 'nenhuma', nome: 'sem moldura' }, ...MOLDURAS_CARD].map((x) => {
-          const on = (p.molduraCard ?? 'nenhuma') === x.id
-          return (
-            <button
-              key={x.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => app.setProfile((q) => ({ ...q, molduraCard: x.id === 'nenhuma' ? undefined : x.id }))}
-              className={`flex flex-col items-stretch gap-1.5 p-1.5 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'active:bg-claro'}`}
-            >
-              {/* prévia: um cardzinho com a moldura */}
-              <span className="relative mt-3 block h-16 bg-janela moldura" style={estiloMolduraCard(x.id)}>
-                <FaixaCard id={x.id} />
-              </span>
-              <span className="leading-tight">{x.nome}</span>
-            </button>
-          )
-        })}
-      </div>
     </PixelCard>
   )
 }

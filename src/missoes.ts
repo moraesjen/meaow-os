@@ -94,6 +94,8 @@ export const MOLDURAS_TROCADAS: Record<string, string> = {
   anjinho: 'nenhuma',
   patinhas: 'nenhuma',
   'n-nuvem': 'nenhuma',
+  'n-guirlanda': 'nenhuma',
+  'n-xadrez': 'nenhuma',
 }
 /** efeitos do card do perfil na home */
 export const EFEITOS: { id: string; nome: string }[] = [
@@ -189,13 +191,13 @@ const BASE: Missao[] = [
     { meta: 10, nome: 'sementinha', desc: 'marque seus hábitos 10 vezes', premios: [titulo('sementinha')] },
     { meta: 50, nome: 'plantinha regada', desc: 'marque seus hábitos 50 vezes', premios: [titulo('plantinha regada'), moldura('flores')] },
     { meta: 200, nome: 'jardim florido', desc: 'marque seus hábitos 200 vezes', premios: [titulo('jardim florido')] },
-    { meta: 500, nome: 'floresta inteira', desc: 'marque seus hábitos 500 vezes', premios: [titulo('floresta inteira'), moldura('n-guirlanda')] },
+    { meta: 500, nome: 'floresta inteira', desc: 'marque seus hábitos 500 vezes', premios: [titulo('floresta inteira')] },
   ]),
   ...trilha('habitos', 'seguidos', 'fogo', (c) => c.seguidos, [
     { meta: 3, nome: 'pegando o ritmo', desc: 'marque algum hábito 3 dias seguidos', premios: [titulo('pegando o ritmo')] },
     { meta: 7, nome: 'sete vidas', desc: 'marque algum hábito 7 dias seguidos', premios: [titulo('sete vidas')] },
     { meta: 21, nome: 'hábito formado', desc: 'marque algum hábito 21 dias seguidos', premios: [titulo('hábito formado'), efeito('brilhos')] },
-    { meta: 60, nome: 'sem parar', desc: 'marque algum hábito 60 dias seguidos', premios: [titulo('sem parar'), moldura('n-xadrez')] },
+    { meta: 60, nome: 'sem parar', desc: 'marque algum hábito 60 dias seguidos', premios: [titulo('sem parar')] },
   ]),
 
   /* ---------- diário ---------- */
