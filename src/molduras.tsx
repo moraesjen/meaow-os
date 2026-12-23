@@ -405,17 +405,18 @@ const SOBRA = 7.5
  */
 function MolduraDesenho({ m, children, className }: { m: MolduraNova; children: ReactNode; className: string }) {
   const [bx, by, bw, bh] = m.buraco
-  const k = 1 + (2 * SOBRA) / 100 // a moldura tem o lado da foto + a sobra
+  const sobra = m.sobra ?? SOBRA
+  const k = 1 + (2 * sobra) / 100 // a moldura tem o lado da foto + a sobra
   // o buraco, em % do quadrado da foto
   const lado = Math.min(bw, bh) * k
-  const x = -SOBRA + (bx + (bw - Math.min(bw, bh)) / 2) * k
-  const y = -SOBRA + (by + (bh - Math.min(bw, bh)) / 2) * k
+  const x = -sobra + (bx + (bw - Math.min(bw, bh)) / 2) * k
+  const y = -sobra + (by + (bh - Math.min(bw, bh)) / 2) * k
   // a sobra da moldura ganha um respiro do mesmo tamanho em volta (mede a foto: 88px na home, 48px na lista...)
   const ref = useRef<HTMLDivElement>(null)
   const [respiro, setRespiro] = useState(0)
   useLayoutEffect(() => {
-    if (ref.current) setRespiro(Math.round((ref.current.offsetWidth * SOBRA) / 100))
-  }, [])
+    if (ref.current) setRespiro(Math.round((ref.current.offsetWidth * sobra) / 100))
+  }, [sobra])
   return (
     <div ref={ref} className={`relative isolate w-fit shrink-0 ${className}`} style={{ margin: respiro }}>
       <div
@@ -427,9 +428,10 @@ function MolduraDesenho({ m, children, className }: { m: MolduraNova; children: 
       <ImgNova
         src={m.src}
         nitida={!!m.nitida}
+        veu={m.veu ?? 0.12}
         encher
         className="pointer-events-none z-20"
-        style={{ position: 'absolute', inset: `${-SOBRA}%` }}
+        style={{ position: 'absolute', inset: `${-sobra}%` }}
       />
     </div>
   )
