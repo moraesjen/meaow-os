@@ -45,9 +45,9 @@ export const HUMORES_NOVOS: Partial<Record<MoodId, string>> = {}
  */
 export type MolduraNova = { id: string; nome: string; src: string; buraco: [number, number, number, number]; redonda?: boolean; nitida?: boolean }
 export const MOLDURAS_NOVAS: MolduraNova[] = [
-  { id: 'n-lacinho', nome: 'lacinho pastel', src: novo('molduras/m1.png'), buraco: [14, 14, 72, 72], redonda: true },
+  { id: 'n-lacinho', nome: 'lacinho pastel', src: novo('molduras/m1.png'), buraco: [11.9, 15.1, 75.4, 75.4], redonda: true },
   // (guirlanda e xadrez com laço saíram: ficavam tortas)
-  { id: 'n-gatinhos', nome: 'gatinhos', src: novo('molduras/m4.png'), buraco: [17, 17, 66, 66], redonda: true },
+  { id: 'n-gatinhos', nome: 'gatinhos', src: novo('molduras/m4.png'), buraco: [12.3, 10.8, 75.7, 76.2], redonda: true },
   { id: 'n-coelho', nome: 'jardim do coelho', src: novo('molduras/m5.png'), buraco: [10.8, 14.9, 79.5, 77.4] },
 ]
 /** molduras antigas que ganharam desenho novo (no visual clássico volta o de código) */

@@ -73,9 +73,19 @@ const PECAS = {
     contorno: '#6A1F38',
   },
   coroa: {
-    grade: ['Y...Y...Y', 'YY.YYY.YY', 'YYYYYYYYY', 'YRYYBYYRY', 'YYYYYYYYY'],
-    cores: { Y: '#FFD24A', R: '#F04A6A', B: '#5EB6F2' },
+    grade: ['.L...L...L.', '.Y...Y...Y.', 'YY..YYY..YY', 'YYYYYYYYYYY', 'YRYYBYBYYRY', 'YYYYYYYYYYY', 'OOOOOOOOOOO'],
+    cores: { Y: '#FFD24A', O: '#E3A21A', R: '#F04A6A', B: '#5EB6F2', L: '#FFFFFF' },
     contorno: '#6E4A0E',
+  },
+  coracaoGrande: {
+    grade: ['.XX...XX.', 'XLXX.XXXX', 'XLXXXXXXX', 'XXXXXXXXX', '.XXXXXXX.', '..XXXXX..', '...XXX...', '....X....'],
+    cores: { X: '#F4628A', L: '#FFFFFF' },
+    contorno: '#5A1A2E',
+  },
+  coracaozinho: {
+    grade: ['XX.XX', 'XXXXX', '.XXX.', '..X..'],
+    cores: { X: '#F7A0C4' },
+    contorno: '#8A2E5A',
   },
   pataBranca: {
     grade: ['.X.X.', 'X...X', '..X..', '.XXX.', '.XXX.'],
@@ -176,72 +186,55 @@ const PECAS = {
 } satisfies Record<string, Peca>
 export type PecaId = keyof typeof PECAS
 
-type Lugar = [peca: PecaId, x: number, y: number, w: number, atras?: boolean, espelho?: boolean]
-
 /**
- * onde vai cada enfeite (o lado da foto = 100). y negativo = sai pra cima da foto (orelhas, coroa, laço...):
- * esse espaço é reservado em cima, então nada cobre texto. dos lados e embaixo nunca sai do quadrado.
+ * um enfeite: [peça, centro x, base, escala?, atrás?, espelhado?] — em % do lado da foto.
+ * base = onde o enfeite termina embaixo: 0 é a beirada de cima da foto. a borda (faixa) tem 3 pixels (8,3%),
+ * então com base até ~7 o enfeite só apoia na borda e nunca cobre a foto.
+ * o pixel do enfeite é do mesmo tamanho do pixel da borda (escala 1), pra tudo parecer o mesmo desenho.
  */
+type Lugar = [peca: PecaId, cx: number, base: number, escala?: number, atras?: boolean, espelho?: boolean]
+
+/** os enfeites ficam todos em cima: apoiados na borda, sem pegar na foto */
 const LUGARES: Record<string, Lugar[]> = {
   nenhuma: [],
-  orelhas: [
-    ['orelha', 4, -19, 28],
-    ['orelha', 68, -19, 28, false, true],
+  gatinho: [
+    ['orelha', 21, 7],
+    ['orelha', 79, 7, 1, false, true],
   ],
   estrelas: [
-    ['brilho', 0, -10, 18],
-    ['brilhinho', 84, 2, 10],
-    ['brilhinho', 86, 84, 10],
+    ['brilho', 14, 7],
+    ['brilhinho', 32, 3],
+    ['brilhinho', 86, 6],
   ],
   coracoes: [
-    ['coracao', 0, -9, 18],
-    ['coracao', 84, -6, 14],
-    ['coracao', 86, 86, 12],
+    ['coracaozinho', 22, 6],
+    ['coracao', 50, 7],
+    ['coracaozinho', 78, 6, 1, false, true],
   ],
   flores: [
-    ['flor', 0, -12, 22],
-    ['folha', 20, -6, 9],
-    ['florAzul', 82, -8, 16],
+    ['flor', 14, 8],
+    ['folha', 28, 6],
+    ['folha', 74, 6, 1, false, true],
+    ['florAzul', 87, 7],
   ],
   nuvem: [
-    ['nuvem', 28, -17, 44],
-    ['brilhinho', 86, 2, 9],
-  ],
-  patinhas: [
-    ['pata', 0, -10, 15],
-    ['pata', 16, -4, 12],
-    ['pata', 84, 84, 13],
+    ['nuvem', 50, 7],
+    ['brilhinho', 84, 4],
+    ['brilhinho', 16, 4],
   ],
   moedas: [
-    ['moeda', 82, -10, 18],
-    ['moeda', 68, -6, 14],
-    ['brilhinho', 2, 86, 9],
+    ['moeda', 72, 6],
+    ['moeda', 86, 7],
+    ['brilhinho', 14, 5],
   ],
-  laco: [['laco', 28, -22, 44]],
+  laco: [['laco', 50, 8]],
   coroa: [
-    ['coroa', 30, -26, 40],
-    ['brilhinho', 14, -10, 9],
-    ['brilhinho', 78, -10, 9],
+    ['brilhinho', 22, 4],
+    ['coroa', 50, 6],
+    ['brilhinho', 78, 4],
   ],
-  gatinho: [
-    ['orelha', 4, -19, 28],
-    ['orelha', 68, -19, 28, false, true],
-  ],
-  renda: [['laco', 34, -16, 32]],
-  coracao: [['coracao', 38, -14, 24]],
-  estrela: [
-    ['estrelinha', 0, -10, 18],
-    ['estrelinha', 84, -6, 14],
-  ],
-  retro: [['brilho', 80, -10, 18]],
-  anjinho: [
-    ['asa', 0, -16, 26],
-    ['asa', 74, -16, 26, false, true],
-  ],
-  bruxinha: [
-    ['chapeu', 2, -32, 40],
-    ['estrelinha', 84, -6, 14],
-  ],
+  coracao: [['coracaoGrande', 50, 7]],
+  retro: [['brilho', 86, 7]],
 }
 
 /* ---------------- moldura quadrada: uma faixa de pixels na borda da foto (a foto continua inteira, quadrada) ---------------- */
@@ -260,18 +253,24 @@ interface Faixa {
 const FAIXAS: Record<string, Faixa> = {
   // gatinho: preto e branco
   gatinho: { anel: 2, cor: (_x, _y, d) => (d === 1 ? '#2E2A33' : '#FFFFFF'), contorno: '#2E2A33' },
-  // nuvem rendada: rosa com bolinhas
-  renda: { anel: 2, cor: (x, y, d) => (d === 1 ? '#FFFFFF' : (x * 5 + y * 3) % 7 === 0 ? (x % 2 ? '#B8D8F5' : '#FFF3A6') : '#F7B6D2'), contorno: '#D27FA6' },
+  // brilhinhos: lilás com pontinhos amarelos
+  estrelas: { anel: 2, cor: (x, y, d) => (d === 1 ? '#B8A6F0' : (x + y) % 4 === 0 ? '#FFF3A6' : '#E4DBFF'), contorno: '#6A5AA6' },
+  // coraçõezinhos: rosa com rosinha clarinho
+  coracoes: { anel: 2, cor: (x, y, d) => (d === 1 ? '#F4628A' : (x + y) % 3 === 0 ? '#FFFFFF' : '#FFC2D6'), contorno: '#8A2E5A' },
+  // jardim: verdinho com florzinhas
+  flores: { anel: 2, cor: (x, y, d) => (d === 1 ? '#6CB85A' : (x * 3 + y) % 7 === 0 ? '#F9A8C9' : '#C8EBAA'), contorno: '#2E5A1F' },
+  // nas nuvens: azul claro e branco
+  nuvem: { anel: 2, cor: (_x, _y, d) => (d === 1 ? '#B8D8F5' : '#FFFFFF'), contorno: '#7FA3C9' },
+  // moedinhas: dourado com brilho
+  moedas: { anel: 2, cor: (x, y, d) => (d === 1 ? '#E3A21A' : (x + y) % 4 < 2 ? '#FFD24A' : '#FFE98A'), contorno: '#6E4A0E' },
+  // lacinho: rosa com bolinhas brancas
+  laco: { anel: 2, cor: (x, y, d) => (d === 1 ? '#E0607E' : (x + y) % 3 === 0 ? '#FFFFFF' : '#F7A9C0'), contorno: '#6A1F38' },
+  // coroinha: ouro com pedrinhas
+  coroa: { anel: 2, cor: (x, y, d) => (d === 1 ? '#E3A21A' : (x + y) % 6 === 0 ? ((x + y) % 12 === 0 ? '#F04A6A' : '#5EB6F2') : '#FFD24A'), contorno: '#6E4A0E' },
   // coração: listrado rosa e amarelo
   coracao: { anel: 2, cor: (x, y, d) => (d === 1 ? '#E47AA6' : (x + y) % 4 < 2 ? '#F7A9C8' : '#FFE7A1'), contorno: '#B4507E' },
-  // estrela: xadrez azul
-  estrela: { anel: 2, cor: (x, y, d) => (d === 1 ? '#4F86C6' : (Math.floor(x / 2) + Math.floor(y / 2)) % 2 ? '#8CC2F2' : '#D4E8FC'), contorno: '#3A6AA6' },
   // retícula: pontinhos de computador antigo, sumindo pra dentro
   retro: { anel: 3, cor: (x, y, d) => (d === 3 ? '#2E2A33' : d === 2 ? ((x + y) % 2 === 0 ? '#2E2A33' : null) : x % 2 === 0 && y % 2 === 0 ? '#2E2A33' : null), contorno: null },
-  // anjinho: azul tracejado
-  anjinho: { anel: 2, cor: (x, y, d) => (d === 2 ? ((x + y) % 4 < 2 ? '#9CC2E5' : '#FFFFFF') : '#9CC2E5'), contorno: '#5F86B4' },
-  // bruxinha: marrom
-  bruxinha: { anel: 2, cor: (_x, _y, d) => (d === 1 ? '#3A2418' : '#6E4A34'), contorno: '#2A1A12' },
 }
 
 const cacheFaixa = new Map<string, [string, string][]>()
@@ -324,12 +323,21 @@ function desenho(id: PecaId) {
   return out
 }
 
-function Enfeite({ lugar: [peca, x0, y0, w, atras, espelho] }: { lugar: Lugar }) {
+/** um pixel do enfeite = um pixel da borda */
+const PX = 100 / N
+
+/** tamanho e lugar de um enfeite, em % do lado da foto */
+function caixaEnfeite([peca, cx, base, escala = 1]: Lugar) {
   const d = desenho(peca)
-  // dos lados e embaixo nunca sai do quadrado da foto (antes vazava e cobria o texto do lado); pra cima pode (o espaço é reservado)
-  const h = (w * d.h) / d.w
-  const x = Math.min(Math.max(x0, 0), 100 - w)
-  const y = Math.min(y0, 100 - h)
+  const w = d.w * PX * escala
+  const h = d.h * PX * escala
+  // dos lados nunca sai do quadrado da foto (não cobre o texto do lado); pra cima pode (o espaço é reservado)
+  return { d, w, h, x: Math.min(Math.max(cx - w / 2, 0), 100 - w), y: base - h }
+}
+
+function Enfeite({ lugar }: { lugar: Lugar }) {
+  const { d, w, x, y } = caixaEnfeite(lugar)
+  const [, , , , atras, espelho] = lugar
   return (
     <svg
       viewBox={`0 0 ${d.w} ${d.h}`}
@@ -369,7 +377,7 @@ function PecaCodigo({ id, className }: { id: PecaId; className: string }) {
 
 /** quanto (em % do lado da foto) os enfeites saem pra cima */
 function topoDe(lugares: Lugar[]) {
-  return Math.max(0, ...lugares.map(([, , y]) => -y))
+  return Math.max(0, ...lugares.map((l) => -caixaEnfeite(l).y))
 }
 
 /** envolve a foto (ou qualquer quadrado) com a moldura escolhida. o tamanho é o do filho + o espaço dos enfeites que saem pra cima */
