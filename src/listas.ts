@@ -1,35 +1,31 @@
 /* ============================================================
-   ~/listas — listas livres no estilo do listography:
-   "quase um diário" (assistindo / jogando / lendo), coleções (filmes pra ver antes de morrer),
-   metas do mês e desafios (com prazo e contador) e favoritos (filmes, séries, músicas, bandas...).
-   cada item: aberto, feito (✓) ou largado (riscado). itens podem ter subitens (os grupos).
-   salvo em localStorage jos2:listas
+   ~/listas — listas no estilo do listography: um título, um subtítulo entre parênteses
+   e as coisas escritas embaixo, numeradas. cada lista mora num assunto (livros, lugares, música...).
+   sem prazo, sem contador: só lista. a caixinha de marcar é opcional (liga por lista).
+   salvo em localStorage jos2:listas (o formato antigo, com tipos, prazos, contadores e subitens, é convertido ao ler)
    ============================================================ */
 import { dateKey, uid } from './lib'
-
-export type EstadoItem = 'aberto' | 'feito' | 'largado'
 
 export interface ItemLista {
   id: string
   texto: string
-  estado: EstadoItem
-  /** subitens (ex.: "assistindo" tem as séries dentro) */
-  filhos?: ItemLista[]
-  /** contador opcional: "ver 10 filmes" → feito / meta, com +1 */
-  conta?: { feito: number; meta: number }
+  /** marcado (só aparece se a lista tiver caixinha) */
+  feito?: boolean
+  /** título de seção dentro da lista (ex.: "assistindo"): sem número, em negrito */
+  secao?: boolean
 }
 
-export type TipoLista = 'diario' | 'colecao' | 'metas' | 'favoritos' | 'livre'
+export type CategoriaLista = 'eu' | 'livros' | 'filmes' | 'musica' | 'lugares' | 'comida' | 'pessoas' | 'metas' | 'favoritos' | 'outras'
 
 export interface Lista {
   id: string
   titulo: string
   /** o subtítulo entre parênteses do listography: (para ver antes de morrer) */
   sub?: string
-  tipo: TipoLista
+  cat: CategoriaLista
   itens: ItemLista[]
-  /** prazo (yyyy-mm-dd), opcional */
-  prazo?: string
+  /** com caixinha pra marcar cada item */
+  check?: boolean
   /** criada e mexida por último (yyyy-mm-dd) */
   criada: string
   mexida: string
@@ -37,160 +33,86 @@ export interface Lista {
   fixa?: boolean
 }
 
-export const NOMES_TIPO: Record<TipoLista, string> = {
-  diario: 'acompanhando',
-  colecao: 'coleção',
-  metas: 'metas',
-  favoritos: 'favoritos',
-  livre: 'lista',
-}
+const ano = () => new Date().getFullYear()
 
-const item = (texto: string, filhos?: string[]): ItemLista => ({
-  id: uid(),
-  texto,
-  estado: 'aberto',
-  ...(filhos ? { filhos: filhos.map((t) => item(t)) } : {}),
-})
-
-/** modelos pra começar uma lista nova */
-export const MODELOS: { tipo: TipoLista; titulo: string; sub?: string; dica: string; itens: () => ItemLista[]; prazo?: 'mes' | 'ano' }[] = [
-  {
-    tipo: 'diario',
-    titulo: 'quase um diário',
-    sub: 'o que estou vendo, jogando e lendo',
-    dica: 'pra não se perder e terminar o que começou',
-    itens: () => [item('assistindo', []), item('jogando', []), item('lendo', [])],
-  },
-  {
-    tipo: 'colecao',
-    titulo: 'filmes',
-    sub: 'pra ver antes de morrer',
-    dica: 'uma coleção pra ir riscando',
-    itens: () => [],
-  },
-  {
-    tipo: 'metas',
-    titulo: 'metas do mês',
-    dica: 'com prazo até o fim do mês',
-    itens: () => [],
-    prazo: 'mes',
-  },
-  {
-    tipo: 'metas',
-    titulo: 'desafios do ano',
-    sub: 'resoluções',
-    dica: 'ver 70 filmes, ler 12 livros... com contador',
-    itens: () => [],
-    prazo: 'ano',
-  },
-  {
-    tipo: 'favoritos',
-    titulo: 'favoritos',
-    sub: 'coisas que eu amo',
-    dica: 'filmes, séries, desenhos, músicas, bandas',
-    itens: () => [item('filmes', []), item('séries', []), item('desenhos', []), item('músicas', []), item('bandas', [])],
-  },
-  { tipo: 'livre', titulo: 'lista nova', dica: 'em branco', itens: () => [] },
+/** os assuntos, cada um com ideias de título (tipo as perguntas do livro do listography) */
+export const CATEGORIAS: { id: CategoriaLista; nome: string; ideias: () => string[] }[] = [
+  { id: 'eu', nome: 'sobre mim', ideias: () => ['coisas que me fazem feliz', 'manias que eu tenho', 'apelidos que já tive', `coisas que aprendi em ${ano()}`, 'o que tem na minha bolsa'] },
+  { id: 'livros', nome: 'livros', ideias: () => [`livros que li em ${ano()}`, 'livros que quero ler', 'livros que mudaram minha vida', 'personagens favoritos'] },
+  { id: 'filmes', nome: 'filmes e séries', ideias: () => ['filmes pra ver antes de morrer', 'séries que estou vendo', 'filmes que me fazem chorar', 'filmes de conforto'] },
+  { id: 'musica', nome: 'música', ideias: () => ['músicas que me lembram alguém', 'álbuns favoritos', 'shows que já fui', 'shows que quero ir'] },
+  { id: 'lugares', nome: 'lugares', ideias: () => ['lugares que quero conhecer', 'lugares que já fui', 'cafés favoritos da cidade'] },
+  { id: 'comida', nome: 'comida', ideias: () => ['comidas que eu amo', 'receitas pra testar', 'restaurantes pra ir'] },
+  { id: 'pessoas', nome: 'pessoas', ideias: () => ['pessoas que me inspiram', 'amizades de longa data', 'pessoas que quero reencontrar'] },
+  { id: 'metas', nome: 'metas e sonhos', ideias: () => [`metas de ${ano()}`, 'metas do mês', 'sonhos grandes', 'hábitos que quero ter'] },
+  { id: 'favoritos', nome: 'favoritos', ideias: () => ['favoritos do mês', 'coisas que eu amo'] },
+  { id: 'outras', nome: 'outras', ideias: () => [] },
 ]
+export const nomeCategoria = (id: CategoriaLista) => CATEGORIAS.find((c) => c.id === id)?.nome ?? 'outras'
 
-const fimDoMes = (d: Date) => dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 0))
-const fimDoAno = (d: Date) => dateKey(new Date(d.getFullYear(), 11, 31))
-const emDias = (d: Date, n: number) => dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n))
-
-/** atalhos de prazo */
-export const PRAZOS: { id: string; label: string; data: (hoje: Date) => string | undefined }[] = [
-  { id: 'hoje', label: 'hoje', data: (h) => dateKey(h) },
-  { id: '3', label: 'em 3 dias', data: (h) => emDias(h, 3) },
-  { id: '7', label: 'em 7 dias', data: (h) => emDias(h, 7) },
-  { id: '14', label: 'em 14 dias', data: (h) => emDias(h, 14) },
-  { id: 'mes', label: 'fim do mês', data: fimDoMes },
-  { id: 'ano', label: 'fim do ano', data: fimDoAno },
-  { id: 'nenhum', label: 'sem prazo', data: () => undefined },
-]
-
-export function novaLista(modelo: (typeof MODELOS)[number], hoje: Date): Lista {
+export function novaLista(titulo: string, cat: CategoriaLista, hoje: Date): Lista {
   const dia = dateKey(hoje)
-  return {
-    id: uid(),
-    titulo: modelo.titulo,
-    sub: modelo.sub,
-    tipo: modelo.tipo,
-    itens: modelo.itens(),
-    prazo: modelo.prazo === 'mes' ? fimDoMes(hoje) : modelo.prazo === 'ano' ? fimDoAno(hoje) : undefined,
-    criada: dia,
-    mexida: dia,
-  }
+  // metas já vêm com caixinha (dá pra desligar)
+  return { id: uid(), titulo: titulo.trim() || 'lista nova', cat, itens: [], check: cat === 'metas' || undefined, criada: dia, mexida: dia }
 }
 
-/** quantos dias faltam pro prazo (negativo = passou) */
-export function diasPara(prazo: string, hoje: Date) {
-  const [a, m, d] = prazo.split('-').map(Number)
-  const alvo = new Date(a, m - 1, d)
-  const h = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate())
-  return Math.round((alvo.getTime() - h.getTime()) / 86_400_000)
+export const novoItem = (texto: string, secao = false): ItemLista => ({ id: uid(), texto, ...(secao ? { secao: true } : {}) })
+
+/** os itens de verdade (sem as seções) e quantos estão marcados */
+export function contagem(itens: ItemLista[]) {
+  const reais = itens.filter((x) => !x.secao)
+  return { total: reais.length, feitos: reais.filter((x) => x.feito).length }
 }
 
-export function textoPrazo(prazo: string, hoje: Date) {
-  const n = diasPara(prazo, hoje)
-  if (n < 0) return n === -1 ? 'o prazo era ontem' : `o prazo passou há ${-n} dias`
-  if (n === 0) return 'o prazo é hoje!'
-  if (n === 1) return 'falta 1 dia'
-  return `faltam ${n} dias`
-}
-
-/** contagem pra barrinha: folhas (itens sem filhos) feitas / todas menos as largadas */
-export function progresso(itens: ItemLista[]): { feitos: number; total: number } {
-  let feitos = 0, total = 0
-  const anda = (xs: ItemLista[]) => {
-    for (const x of xs) {
-      if (x.filhos?.length) anda(x.filhos)
-      else if (!x.filhos) {
-        if (x.estado === 'largado') continue
-        total++
-        if (x.estado === 'feito') feitos++
-      }
-    }
-  }
-  anda(itens)
-  return { feitos, total }
-}
-
-/** próximo estado ao tocar na caixinha: aberto → feito → largado → aberto */
-export const proximoEstado = (e: EstadoItem): EstadoItem => (e === 'aberto' ? 'feito' : e === 'feito' ? 'largado' : 'aberto')
-
-/** muda um item (em qualquer nível) */
-export function mudaItem(itens: ItemLista[], id: string, f: (x: ItemLista) => ItemLista | null): ItemLista[] {
-  const out: ItemLista[] = []
-  for (const x of itens) {
-    if (x.id === id) {
-      const novo = f(x)
-      if (novo) out.push(novo)
-    } else out.push(x.filhos ? { ...x, filhos: mudaItem(x.filhos, id, f) } : x)
-  }
+/** move um item uma posição pra cima (-1) ou pra baixo (+1) */
+export function moveItem(itens: ItemLista[], id: string, dir: -1 | 1): ItemLista[] {
+  const i = itens.findIndex((x) => x.id === id)
+  const j = i + dir
+  if (i < 0 || j < 0 || j >= itens.length) return itens
+  const out = [...itens]
+  ;[out[i], out[j]] = [out[j], out[i]]
   return out
 }
 
-/** lista guardada com defeito (versão antiga, dado de outro aparelho) → conserta sem perder nada */
+/* ---------------- formato antigo → novo ---------------- */
+
+type ItemAntigo = { id?: string; texto?: unknown; estado?: string; filhos?: ItemAntigo[]; conta?: { feito?: number; meta?: number }; feito?: boolean; secao?: boolean }
+type ListaGuardada = Partial<Lista> & { tipo?: string; itens?: ItemAntigo[] }
+
+const CAT_DO_TIPO: Record<string, CategoriaLista> = { diario: 'eu', colecao: 'filmes', metas: 'metas', favoritos: 'favoritos', livre: 'outras' }
+const CATS = new Set(CATEGORIAS.map((c) => c.id))
+
+/** item antigo (com subitens, contador e aberto/feito/largado) vira itens simples: o grupo vira seção e os de dentro vêm logo depois */
+function achata(x: ItemAntigo): ItemLista[] {
+  let texto = String(x.texto ?? '')
+  // contador antigo: só guarda no texto se já tinha contado alguma coisa (ex.: "ver 10 filmes (3/10)")
+  if (x.conta && typeof x.conta.meta === 'number' && x.conta.meta > 1 && Number(x.conta.feito) > 0) texto += ` (${Number(x.conta.feito)}/${x.conta.meta})`
+  if (Array.isArray(x.filhos)) return [{ id: x.id || uid(), texto, secao: true }, ...x.filhos.flatMap(achata)]
+  const feito = x.feito === true || x.estado === 'feito' || x.estado === 'largado'
+  return [{ id: x.id || uid(), texto, ...(feito ? { feito: true } : {}), ...(x.secao ? { secao: true } : {}) }]
+}
+
+/** lista guardada (formato antigo, com defeito ou de outro aparelho) → formato atual, sem perder o que foi escrito */
 export function fixListas(raw: unknown): Lista[] {
   if (!Array.isArray(raw)) return []
-  const fixItem = (x: Partial<ItemLista>): ItemLista => ({
-    id: x.id || uid(),
-    texto: String(x.texto ?? ''),
-    estado: x.estado === 'feito' || x.estado === 'largado' ? x.estado : 'aberto',
-    ...(Array.isArray(x.filhos) ? { filhos: x.filhos.map(fixItem) } : {}),
-    ...(x.conta && typeof x.conta.meta === 'number' ? { conta: { feito: Number(x.conta.feito) || 0, meta: x.conta.meta } } : {}),
-  })
   return raw
-    .filter((l) => l && typeof l === 'object')
-    .map((l: Partial<Lista>) => ({
-      id: l.id || uid(),
-      titulo: String(l.titulo ?? 'lista'),
-      sub: l.sub,
-      tipo: (['diario', 'colecao', 'metas', 'favoritos', 'livre'] as TipoLista[]).includes(l.tipo as TipoLista) ? (l.tipo as TipoLista) : 'livre',
-      itens: Array.isArray(l.itens) ? l.itens.map(fixItem) : [],
-      prazo: l.prazo,
-      criada: l.criada ?? dateKey(new Date()),
-      mexida: l.mexida ?? dateKey(new Date()),
-      fixa: l.fixa,
-    }))
+    .filter((l): l is ListaGuardada => !!l && typeof l === 'object')
+    .map((l) => {
+      const antiga = !l.cat && !!l.tipo
+      const itens = Array.isArray(l.itens) ? l.itens.flatMap(achata) : []
+      const cat: CategoriaLista = l.cat && CATS.has(l.cat) ? l.cat : CAT_DO_TIPO[l.tipo ?? ''] ?? 'outras'
+      // as antigas de metas/coleção/acompanhando (ou com algo marcado) continuam com caixinha
+      const check = antiga ? ['metas', 'colecao', 'diario'].includes(l.tipo ?? '') || itens.some((x) => x.feito) : l.check
+      return {
+        id: l.id || uid(),
+        titulo: String(l.titulo ?? 'lista'),
+        sub: l.sub || undefined,
+        cat,
+        itens,
+        check: check || undefined,
+        criada: l.criada ?? dateKey(new Date()),
+        mexida: l.mexida ?? dateKey(new Date()),
+        fixa: l.fixa || undefined,
+      }
+    })
 }

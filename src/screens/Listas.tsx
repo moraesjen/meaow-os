@@ -1,24 +1,12 @@
 import { useState } from 'react'
 import { useApp } from '../store'
-import { BlockBtn, Field, HpBar, PixelCard, ScreenHeader, SubTitle, TxtBtn } from '../ui'
-import {
-  type EstadoItem,
-  type ItemLista,
-  type Lista,
-  MODELOS,
-  mudaItem,
-  NOMES_TIPO,
-  novaLista,
-  PRAZOS,
-  progresso,
-  proximoEstado,
-  textoPrazo,
-  diasPara,
-} from '../listas'
-import { dateKey, uid } from '../lib'
+import { BlockBtn, CARD, Field, PixelCard, ScreenHeader, SubTitle, TxtBtn } from '../ui'
+import { CATEGORIAS, type CategoriaLista, contagem, type ItemLista, type Lista, moveItem, nomeCategoria, novaLista, novoItem } from '../listas'
+import { dateKey } from '../lib'
 
 /* ============================================================
-   ~/listas — listas livres estilo listography (ver src/listas.ts)
+   ~/listas — estilo listography (ver src/listas.ts):
+   o mural com os quadradinhos de cada lista, separados por assunto, e a lista aberta, numerada
    ============================================================ */
 
 export function ListasScreen() {
@@ -33,102 +21,142 @@ export function ListasScreen() {
   )
 }
 
-/** todas as listas, como os quadrinhos do listography */
+/* ---------------- mural ---------------- */
+
 function Mural({ onAbrir }: { onAbrir: (id: string) => void }) {
   const app = useApp()
   const [criando, setCriando] = useState(false)
+  const [filtro, setFiltro] = useState<CategoriaLista | 'todas'>('todas')
   const ordem = [...app.listas].sort((a, b) => Number(!!b.fixa) - Number(!!a.fixa) || b.mexida.localeCompare(a.mexida))
+  const usadas = CATEGORIAS.filter((c) => app.listas.some((l) => l.cat === c.id))
+  const mostra = filtro === 'todas' ? ordem : ordem.filter((l) => l.cat === filtro)
   return (
     <>
       <PixelCard
         title="listas"
-        help="listas livres pra se organizar: o que está assistindo, jogando e lendo, coleções (filmes pra ver), metas do mês com prazo, desafios com contador e os seus favoritos. toque na caixinha do item: [ ] aberto → ✓ concluído → riscado (largado) → aberto de novo."
+        help="listas do jeito do listography: um título e as coisas escritas embaixo, numeradas. livros que leu, lugares que quer conhecer, músicas que lembram alguém... cada lista fica num assunto. dentro dela dá pra separar em seções e, se quiser, ligar uma caixinha pra marcar cada item."
       >
-        {!criando ? (
-          <BlockBtn onClick={() => setCriando(true)}>[ + nova lista ]</BlockBtn>
-        ) : (
-          <div className="grid grid-cols-2 gap-2">
-            {MODELOS.map((m) => (
-              <button
-                key={m.titulo}
-                type="button"
-                onClick={() => {
-                  const nova = novaLista(m, app.now)
-                  app.setListas((ls) => [nova, ...ls])
-                  setCriando(false)
-                  onAbrir(nova.id)
-                }}
-                className="moldura bg-campo p-2 text-left active:bg-claro"
-              >
-                <span className="block text-xs font-bold">{m.titulo}</span>
-                <span className="block text-[10px] leading-tight text-tinta-suave">{m.dica}</span>
-              </button>
-            ))}
-            <TxtBtn className="col-span-2" onClick={() => setCriando(false)}>
-              cancelar
-            </TxtBtn>
-          </div>
-        )}
+        {criando ? <NovaLista onCriar={(id) => (setCriando(false), onAbrir(id))} onCancelar={() => setCriando(false)} /> : <BlockBtn onClick={() => setCriando(true)}>[ + nova lista ]</BlockBtn>}
       </PixelCard>
 
-      {ordem.length === 0 && <p className="px-1 text-xs text-tinta-suave">nenhuma lista ainda. comece por um modelo aí em cima.</p>}
+      {usadas.length > 1 && (
+        <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
+          {[{ id: 'todas' as const, nome: 'todas' }, ...usadas].map((c) => {
+            const on = filtro === c.id
+            const n = c.id === 'todas' ? app.listas.length : app.listas.filter((l) => l.cat === c.id).length
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setFiltro(c.id)}
+                className={`shrink-0 px-2 py-1 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-claro'}`}
+              >
+                {c.nome} · {n}
+              </button>
+            )
+          })}
+        </div>
+      )}
 
-      {ordem.map((l) => {
-        const p = progresso(l.itens)
-        return (
-          <button key={l.id} type="button" onClick={() => onAbrir(l.id)} className="block w-full text-left">
-            <PixelCard
-              title={
-                <span>
-                  {l.fixa ? '📌 ' : ''}
-                  {l.titulo}
-                </span>
-              }
-              bodyClass="px-4 py-3"
-            >
-              {l.sub && <p className="text-xs text-tinta-suave">({l.sub})</p>}
-              <Resumo l={l} />
-              {p.total > 0 && (
-                <div className="mt-2 flex items-center gap-2 text-[11px]">
-                  <HpBar value={p.feitos} max={p.total} />
-                  <span className="shrink-0 font-bold">
-                    {p.feitos}/{p.total}
-                  </span>
-                </div>
-              )}
-              <p className="mt-1 flex justify-between text-[10px] text-tinta-suave">
-                <span>{NOMES_TIPO[l.tipo]}</span>
-                {l.prazo && <PrazoTxt prazo={l.prazo} />}
-              </p>
-            </PixelCard>
-          </button>
-        )
-      })}
+      {app.listas.length === 0 && <p className="px-1 text-xs text-tinta-suave">// nenhuma lista ainda. toque em [ + nova lista ] e escolha um assunto.</p>}
+
+      <div className="grid grid-cols-2 gap-3">
+        {mostra.map((l) => (
+          <Quadrinho key={l.id} l={l} onAbrir={() => onAbrir(l.id)} />
+        ))}
+      </div>
     </>
   )
 }
 
-/** as primeiras linhas da lista, pra reconhecer no mural */
-function Resumo({ l }: { l: Lista }) {
-  const linhas = l.itens.flatMap((x) => (x.filhos ? [x, ...x.filhos.slice(0, 2)] : [x])).slice(0, 4)
-  if (!linhas.length) return null
+/** um quadradinho do mural: título, (subtítulo) e as primeiras linhas */
+function Quadrinho({ l, onAbrir }: { l: Lista; onAbrir: () => void }) {
+  const linhas = l.itens.slice(0, 5)
+  const resto = l.itens.length - linhas.length
+  let n = 0
   return (
-    <ul className="mt-1.5 space-y-0.5 text-xs">
-      {linhas.map((x) => (
-        <li key={x.id} className={`truncate ${x.filhos ? 'font-bold' : 'pl-3'} ${x.estado === 'largado' ? 'line-through opacity-60' : ''}`}>
-          {!x.filhos && (x.estado === 'feito' ? '✓ ' : '· ')}
-          {x.texto}
-        </li>
-      ))}
-    </ul>
+    <button type="button" onClick={onAbrir} className={`${CARD} flex min-h-[120px] flex-col p-2.5 text-left active:bg-claro`}>
+      <span className="block text-sm font-bold leading-tight">
+        {l.fixa ? '📌 ' : ''}
+        {l.titulo}
+      </span>
+      {l.sub && <span className="mt-0.5 block text-[10px] leading-tight text-tinta-suave">({l.sub})</span>}
+      <span className="mt-1.5 block flex-1 space-y-0.5 text-[11px] leading-snug">
+        {linhas.map((x) => {
+          if (x.secao) n = 0
+          else n++
+          return (
+            <span key={x.id} className={`block truncate ${x.secao ? 'font-bold' : ''} ${l.check && x.feito ? 'line-through opacity-60' : ''}`}>
+              {x.secao ? x.texto : `${n}. ${x.texto}`}
+            </span>
+          )
+        })}
+        {l.itens.length === 0 && <span className="block text-tinta-clara">// vazia</span>}
+        {resto > 0 && <span className="block text-tinta-suave">+ {resto}</span>}
+      </span>
+      <span className="mt-1.5 block border-t border-dashed border-linha/60 pt-1 text-[10px] text-tinta-suave">{nomeCategoria(l.cat)}</span>
+    </button>
   )
 }
 
-function PrazoTxt({ prazo }: { prazo: string }) {
+/** lista nova: escolhe o assunto, depois uma ideia de título ou escreve o seu */
+function NovaLista({ onCriar, onCancelar }: { onCriar: (id: string) => void; onCancelar: () => void }) {
   const app = useApp()
-  const n = diasPara(prazo, app.now)
-  return <span className={n <= 2 ? 'font-bold text-forte' : ''}>{textoPrazo(prazo, app.now)}</span>
+  const [cat, setCat] = useState<CategoriaLista | null>(null)
+  const [titulo, setTitulo] = useState('')
+  const cria = (t: string) => {
+    if (!cat) return
+    if (!t.trim()) return app.log('[ !! ] escreva o título da lista')
+    const nova = novaLista(t, cat, app.now)
+    app.setListas((ls) => [nova, ...ls])
+    onCriar(nova.id)
+  }
+  const c = CATEGORIAS.find((x) => x.id === cat)
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className="mb-1.5 text-xs font-bold">sobre o quê?</p>
+        <div className="flex flex-wrap gap-1.5">
+          {CATEGORIAS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              aria-pressed={cat === x.id}
+              onClick={() => setCat(x.id)}
+              className={`px-2 py-1 text-xs font-bold ${cat === x.id ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-claro'}`}
+            >
+              {x.nome}
+            </button>
+          ))}
+        </div>
+      </div>
+      {c && (
+        <>
+          {c.ideias().length > 0 && (
+            <div>
+              <p className="mb-1.5 text-xs font-bold">ideias (toque pra criar)</p>
+              <div className="space-y-1">
+                {c.ideias().map((t) => (
+                  <button key={t} type="button" onClick={() => cria(t)} className="block w-full moldura bg-claro px-2 py-1.5 text-left text-xs active:bg-campo">
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="flex items-center gap-1.5">
+            <Field value={titulo} onChange={(e) => setTitulo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && cria(titulo)} placeholder="ou escreva o título" className="min-w-0 flex-1" />
+            <TxtBtn onClick={() => cria(titulo)}>criar</TxtBtn>
+          </div>
+        </>
+      )}
+      <TxtBtn onClick={onCancelar}>cancelar</TxtBtn>
+    </div>
+  )
 }
+
+/* ---------------- lista aberta ---------------- */
 
 function ListaAberta({ lista, onFechar }: { lista: Lista; onFechar: () => void }) {
   const app = useApp()
@@ -136,223 +164,182 @@ function ListaAberta({ lista, onFechar }: { lista: Lista; onFechar: () => void }
   const [apagar, setApagar] = useState(false)
   const muda = (f: (l: Lista) => Lista) => app.setListas((ls) => ls.map((l) => (l.id === lista.id ? { ...f(l), mexida: dateKey(app.now) } : l)))
   const mudaItens = (f: (xs: ItemLista[]) => ItemLista[]) => muda((l) => ({ ...l, itens: f(l.itens) }))
-  const p = progresso(lista.itens)
-  const favoritos = lista.tipo === 'favoritos'
+  const mudaItem = (id: string, f: (x: ItemLista) => ItemLista | null) => mudaItens((xs) => xs.flatMap((x) => (x.id === id ? (f(x) ?? []) : [x])))
+  const ct = contagem(lista.itens)
+  let n = 0
   return (
     <>
-      <PixelCard
-        title={lista.titulo}
-        action={<TxtBtn onClick={() => setEditando((e) => !e)}>{editando ? 'pronto' : 'editar'}</TxtBtn>}
-        bodyClass="px-4 py-3"
-      >
-        {editando && (
+      <PixelCard title={lista.titulo} action={<TxtBtn onClick={() => setEditando((e) => !e)}>{editando ? 'pronto' : 'editar'}</TxtBtn>} bodyClass="px-4 py-3">
+        {editando ? (
           <div className="mb-3 space-y-2">
             <Field value={lista.titulo} onChange={(e) => muda((l) => ({ ...l, titulo: e.target.value }))} placeholder="título" />
-            <Field value={lista.sub ?? ''} onChange={(e) => muda((l) => ({ ...l, sub: e.target.value || undefined }))} placeholder="subtítulo (opcional)" />
+            <Field value={lista.sub ?? ''} onChange={(e) => muda((l) => ({ ...l, sub: e.target.value || undefined }))} placeholder="(subtítulo, opcional)" />
           </div>
-        )}
-        {!editando && lista.sub && <p className="mb-2 text-xs text-tinta-suave">({lista.sub})</p>}
-
-        {p.total > 0 && !favoritos && (
-          <div className="mb-3 flex items-center gap-2 text-[11px]">
-            <HpBar value={p.feitos} max={p.total} />
-            <span className="shrink-0 font-bold">
-              {p.feitos}/{p.total} feitos
-            </span>
-          </div>
+        ) : (
+          lista.sub && <p className="mb-2 text-xs text-tinta-suave">({lista.sub})</p>
         )}
 
-        <Itens itens={lista.itens} nivel={0} editando={editando} favoritos={favoritos} mudaItens={mudaItens} />
-        <NovoItem placeholder={favoritos ? '+ nova categoria (ex: animes)' : '+ novo item'} onAdd={(t, grupo) => mudaItens((xs) => [...xs, novoItem(t, grupo || favoritos)])} podeGrupo={!favoritos} />
-
-        {!favoritos && <p className="mt-3 text-[10px] text-tinta-suave">✓ concluído // riscado: largado. toque na caixinha pra trocar.</p>}
+        {lista.itens.length === 0 && <p className="py-1 text-xs text-tinta-clara">// escreva o primeiro item aqui embaixo</p>}
+        <ul className="space-y-1">
+          {lista.itens.map((x, i) => {
+            if (x.secao) n = 0
+            else n++
+            return (
+              <Linha
+                key={x.id}
+                x={x}
+                num={n}
+                check={!!lista.check}
+                editando={editando}
+                primeiro={i === 0}
+                ultimo={i === lista.itens.length - 1}
+                muda={(f) => mudaItem(x.id, f)}
+                move={(d) => mudaItens((xs) => moveItem(xs, x.id, d))}
+              />
+            )
+          })}
+        </ul>
+        <NovoItem onAdd={(t, secao) => mudaItens((xs) => [...xs, novoItem(t, secao)])} />
+        {lista.check && ct.total > 0 && (
+          <p className="mt-2 text-[11px] text-tinta-suave">
+            {ct.feitos} de {ct.total} marcados
+          </p>
+        )}
       </PixelCard>
 
-      {lista.tipo !== 'favoritos' && (
-        <PixelCard title="prazo" bodyClass="px-4 py-3">
-          {lista.prazo && (
-            <p className="mb-2 text-xs">
-              até <b>{lista.prazo.split('-').reverse().join('/')}</b> · <PrazoTxt prazo={lista.prazo} />
-            </p>
-          )}
+      <PixelCard title="opções" bodyClass="px-4 py-3 space-y-3">
+        <div>
+          <SubTitle>assunto</SubTitle>
           <div className="flex flex-wrap gap-1.5">
-            {PRAZOS.map((pz) => (
+            {CATEGORIAS.map((c) => (
               <button
-                key={pz.id}
+                key={c.id}
                 type="button"
-                onClick={() => muda((l) => ({ ...l, prazo: pz.data(app.now) }))}
-                className={`px-2 py-1 text-[11px] font-bold ${(pz.data(app.now) ?? '') === (lista.prazo ?? '') ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-claro'}`}
+                aria-pressed={lista.cat === c.id}
+                onClick={() => muda((l) => ({ ...l, cat: c.id }))}
+                className={`px-2 py-1 text-[11px] font-bold ${lista.cat === c.id ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-claro'}`}
               >
-                {pz.label}
+                {c.nome}
               </button>
             ))}
           </div>
-          <label className="mt-2 flex items-center gap-2 text-xs">
-            <span>ou uma data:</span>
-            <Field type="date" className="w-[150px]" value={lista.prazo ?? ''} onChange={(e) => muda((l) => ({ ...l, prazo: e.target.value || undefined }))} />
-          </label>
-        </PixelCard>
-      )}
-
-      <div className="flex flex-wrap gap-3 px-1">
-        <TxtBtn onClick={() => muda((l) => ({ ...l, fixa: !l.fixa }))}>{lista.fixa ? 'desafixar' : 'fixar no topo'}</TxtBtn>
-        {!apagar ? (
-          <TxtBtn danger onClick={() => setApagar(true)}>
-            apagar lista
+        </div>
+        <div className="flex items-center gap-3">
+          <p className="min-w-0 flex-1 text-xs">
+            <b>caixinha pra marcar</b>
+            <span className="block text-tinta-suave">bom pra metas, coisas pra ver ou pra visitar</span>
+          </p>
+          <TxtBtn active={!!lista.check} onClick={() => muda((l) => ({ ...l, check: !l.check || undefined }))}>
+            {lista.check ? 'ligada' : 'ligar'}
           </TxtBtn>
-        ) : (
-          <>
-            <TxtBtn
-              danger
-              onClick={() => {
-                app.setListas((ls) => ls.filter((l) => l.id !== lista.id))
-                onFechar()
-              }}
-            >
-              apagar mesmo
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <TxtBtn onClick={() => muda((l) => ({ ...l, fixa: !l.fixa || undefined }))}>{lista.fixa ? 'desafixar' : 'fixar no topo'}</TxtBtn>
+          {!apagar ? (
+            <TxtBtn danger onClick={() => setApagar(true)}>
+              apagar lista
             </TxtBtn>
-            <TxtBtn onClick={() => setApagar(false)}>não</TxtBtn>
-          </>
-        )}
-      </div>
+          ) : (
+            <>
+              <TxtBtn
+                danger
+                onClick={() => {
+                  const antes = app.listas
+                  app.setListas((ls) => ls.filter((l) => l.id !== lista.id))
+                  app.log(`[ ok ] "${lista.titulo}" apagada`, () => app.setListas(() => antes))
+                  onFechar()
+                }}
+              >
+                apagar mesmo
+              </TxtBtn>
+              <TxtBtn onClick={() => setApagar(false)}>não</TxtBtn>
+            </>
+          )}
+        </div>
+      </PixelCard>
     </>
   )
 }
 
-const novoItem = (texto: string, grupo = false): ItemLista => ({ id: uid(), texto, estado: 'aberto', ...(grupo ? { filhos: [] } : {}) })
-
-/** caixinha: [ ] aberto, [✓] feito, [—] largado */
-function Caixa({ estado, onClick }: { estado: EstadoItem; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={estado === 'feito' ? 'concluído' : estado === 'largado' ? 'largado' : 'aberto'}
-      className={`flex h-6 w-6 shrink-0 items-center justify-center text-xs font-bold ${estado === 'feito' ? 'cantos bg-forte text-white' : 'moldura bg-campo'}`}
-    >
-      {estado === 'feito' ? '✓' : estado === 'largado' ? '—' : ''}
-    </button>
-  )
-}
-
-function Itens({ itens, nivel, editando, favoritos, mudaItens }: { itens: ItemLista[]; nivel: number; editando: boolean; favoritos: boolean; mudaItens: (f: (xs: ItemLista[]) => ItemLista[]) => void }) {
-  return (
-    <ul className={nivel ? 'mt-1 space-y-1 border-l-2 border-dashed border-linha pl-3' : 'space-y-1.5'}>
-      {itens.map((x) => (
-        <Linha key={x.id} x={x} nivel={nivel} editando={editando} favoritos={favoritos} mudaItens={mudaItens} />
-      ))}
-    </ul>
-  )
-}
-
-function Linha({ x, nivel, editando, favoritos, mudaItens }: { x: ItemLista; nivel: number; editando: boolean; favoritos: boolean; mudaItens: (f: (xs: ItemLista[]) => ItemLista[]) => void }) {
-  const muda = (f: (y: ItemLista) => ItemLista | null) => mudaItens((xs) => mudaItem(xs, x.id, f))
+/** uma linha: número (ou caixinha) + texto. toque no texto pra mudar. editando: subir, descer e tirar */
+function Linha({ x, num, check, editando, primeiro, ultimo, muda, move }: {
+  x: ItemLista
+  num: number
+  check: boolean
+  editando: boolean
+  primeiro: boolean
+  ultimo: boolean
+  muda: (f: (y: ItemLista) => ItemLista | null) => void
+  move: (d: -1 | 1) => void
+}) {
   const [texto, setTexto] = useState<string | null>(null)
-  const [meta, setMeta] = useState('')
-  const grupo = !!x.filhos
-  // favoritos: as categorias viram títulos e o que tem dentro vira etiquetinha
-  if (favoritos && grupo)
-    return (
-      <li>
-        <SubTitle>{x.texto}</SubTitle>
-        <div className="flex flex-wrap gap-1.5">
-          {x.filhos!.map((f) => (
-            <span key={f.id} className="moldura flex items-center gap-1 bg-campo px-2 py-1 text-xs font-bold">
-              ♥ {f.texto}
-              {editando && (
-                <button type="button" aria-label="tirar" className="ml-1 text-tinta-suave" onClick={() => muda((g) => ({ ...g, filhos: g.filhos!.filter((y) => y.id !== f.id) }))}>
-                  ×
-                </button>
-              )}
-            </span>
-          ))}
-        </div>
-        <NovoItem placeholder={`+ ${x.texto}`} onAdd={(t) => muda((g) => ({ ...g, filhos: [...g.filhos!, novoItem(t)] }))} />
-        {editando && (
-          <TxtBtn danger className="mt-1" onClick={() => muda(() => null)}>
-            apagar "{x.texto}"
-          </TxtBtn>
-        )}
-      </li>
-    )
   return (
-    <li>
-      <div className="flex items-start gap-2">
-        {!grupo && <Caixa estado={x.estado} onClick={() => muda((y) => ({ ...y, estado: proximoEstado(y.estado) }))} />}
-        <div className="min-w-0 flex-1 pt-0.5">
-          {texto !== null ? (
-            <Field
-              autoFocus
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              onBlur={() => {
-                if (texto.trim()) muda((y) => ({ ...y, texto: texto.trim() }))
-                setTexto(null)
-              }}
-              onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setTexto(x.texto)}
-              className={`block w-full text-left text-sm ${grupo ? 'font-bold' : ''} ${x.estado === 'largado' ? 'line-through opacity-60' : ''}`}
-            >
-              {x.texto}
-              {grupo && ':'}
-            </button>
-          )}
-          {x.conta && (
-            <div className="mt-1 flex items-center gap-2 text-[11px]">
-              <HpBar value={x.conta.feito} max={x.conta.meta} />
-              <span className="shrink-0 font-bold">
-                {x.conta.feito}/{x.conta.meta}
-              </span>
-              <TxtBtn onClick={() => muda((y) => ({ ...y, conta: { ...y.conta!, feito: y.conta!.feito + 1 }, estado: y.conta!.feito + 1 >= y.conta!.meta ? 'feito' : y.estado }))}>+1</TxtBtn>
-              {x.conta.feito > 0 && <TxtBtn onClick={() => muda((y) => ({ ...y, conta: { ...y.conta!, feito: y.conta!.feito - 1 } }))}>-1</TxtBtn>}
-            </div>
-          )}
-        </div>
+    <li className={`flex min-h-[32px] items-center gap-2 ${x.secao ? 'mt-2 border-b-2 border-dashed border-linha/60' : ''}`}>
+      {!x.secao &&
+        (check ? (
+          <button
+            type="button"
+            onClick={() => muda((y) => ({ ...y, feito: !y.feito || undefined }))}
+            aria-label={x.feito ? 'desmarcar' : 'marcar'}
+            className={`flex h-6 w-6 shrink-0 items-center justify-center text-xs font-bold ${x.feito ? 'cantos bg-forte text-white' : 'moldura bg-campo'}`}
+          >
+            {x.feito ? '✓' : ''}
+          </button>
+        ) : (
+          <span className="w-6 shrink-0 text-right text-xs font-bold tabular-nums text-tinta-suave">{num}.</span>
+        ))}
+      <div className="min-w-0 flex-1">
+        {texto !== null ? (
+          <Field
+            autoFocus
+            value={texto}
+            onChange={(e) => setTexto(e.target.value)}
+            onBlur={() => {
+              if (texto.trim()) muda((y) => ({ ...y, texto: texto.trim() }))
+              setTexto(null)
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setTexto(x.texto)}
+            className={`block w-full text-left ${x.secao ? 'text-sm font-bold' : 'text-sm'} ${check && x.feito ? 'line-through opacity-60' : ''}`}
+          >
+            {x.texto}
+          </button>
+        )}
       </div>
       {editando && (
-        <div className="ml-8 mt-1 flex flex-wrap items-center gap-2 text-[11px]">
-          {!grupo && !x.conta && (
-            <span className="flex items-center gap-1">
-              contador:
-              <Field type="number" inputMode="numeric" className="w-[60px]" placeholder="10" value={meta} onChange={(e) => setMeta(e.target.value)} />
-              <TxtBtn onClick={() => Number(meta) > 0 && muda((y) => ({ ...y, conta: { feito: 0, meta: Number(meta) } }))}>ok</TxtBtn>
-            </span>
-          )}
-          {x.conta && <TxtBtn onClick={() => muda((y) => ({ ...y, conta: undefined }))}>tirar contador</TxtBtn>}
-          <TxtBtn danger onClick={() => muda(() => null)}>
-            apagar
+        <span className="flex shrink-0 items-center gap-0.5">
+          <TxtBtn disabled={primeiro} onClick={() => move(-1)} title="subir">
+            ↑
           </TxtBtn>
-        </div>
-      )}
-      {grupo && (
-        <>
-          <Itens itens={x.filhos!} nivel={nivel + 1} editando={editando} favoritos={favoritos} mudaItens={mudaItens} />
-          <div className="pl-3">
-            <NovoItem placeholder={`+ em ${x.texto}`} onAdd={(t) => muda((g) => ({ ...g, filhos: [...g.filhos!, novoItem(t)] }))} />
-          </div>
-        </>
+          <TxtBtn disabled={ultimo} onClick={() => move(1)} title="descer">
+            ↓
+          </TxtBtn>
+          <TxtBtn danger onClick={() => muda(() => null)} title="tirar">
+            x
+          </TxtBtn>
+        </span>
       )}
     </li>
   )
 }
 
-/** campo de adicionar: enter adiciona. podeGrupo: dá pra criar um grupo (tipo "assistindo:") */
-function NovoItem({ placeholder, onAdd, podeGrupo }: { placeholder: string; onAdd: (texto: string, grupo?: boolean) => void; podeGrupo?: boolean }) {
+/** campo de escrever: enter põe na lista. com texto, dá pra pôr como título de seção */
+function NovoItem({ onAdd }: { onAdd: (texto: string, secao?: boolean) => void }) {
   const [t, setT] = useState('')
-  const add = (grupo?: boolean) => {
+  const add = (secao?: boolean) => {
     if (!t.trim()) return
-    onAdd(t.trim(), grupo)
+    onAdd(t.trim(), secao)
     setT('')
   }
   return (
     <div className="mt-2 flex items-center gap-1.5">
-      <Field value={t} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder={placeholder} className="min-w-0 flex-1" />
+      <Field value={t} onChange={(e) => setT(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} placeholder="+ escrever item" className="min-w-0 flex-1" />
       <TxtBtn onClick={() => add()}>+</TxtBtn>
-      {podeGrupo && t.trim() && <TxtBtn onClick={() => add(true)}>+ grupo</TxtBtn>}
+      {t.trim() && <TxtBtn onClick={() => add(true)}>+ seção</TxtBtn>}
     </div>
   )
 }
