@@ -2,7 +2,8 @@ import { useApp } from './store'
 import { MISSOES, categoriaDe, nomeNivel, nomePremio, type Premio } from './missoes'
 import { Emblema } from './emblemas'
 import { ComMoldura, EfeitoCard } from './molduras'
-import { BlockBtn, CARD, ProfilePhoto, TxtBtn } from './ui'
+import { BlockBtn, CARD, HpBar, PixelCard, ProfilePhoto, TxtBtn } from './ui'
+import { statsAba } from './screens/StatsCasa'
 
 /** YYYY-MM-DD → dd/mm/aaaa */
 export const dataGanho = (k: string) => k.split('-').reverse().join('/')
@@ -72,7 +73,7 @@ export function GanhouPopup() {
                     </div>
                   ))}
                 </div>
-                <p className="text-[11px] text-tinta-suave">o emblema dessa missão já está em ./perfil (dá pra pôr ele na home).</p>
+                <p className="text-[11px] text-tinta-suave">fica guardado em progresso → ganhos, com o porquê e o dia. o emblema dá pra pôr na home pelo ./perfil.</p>
               </div>
             )
           })}
@@ -81,10 +82,11 @@ export function GanhouPopup() {
           <TxtBtn
             onClick={() => {
               app.fecharGanhos()
-              app.setView('perfil')
+              statsAba.inicial = 'conquistas'
+              app.setView('stats')
             }}
           >
-            ver no perfil
+            ver conquistas
           </TxtBtn>
           <BlockBtn tone="neon" size="sm" onClick={app.fecharGanhos}>
             [ oba! ]
@@ -92,5 +94,98 @@ export function GanhouPopup() {
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * ~/stats > conquistas: tudo o que já ganhou (do mais novo pro mais antigo), com o porquê e quando,
+ * e as missões em que está quase lá
+ */
+export function ConquistasView() {
+  const app = useApp()
+  const { lista, completas, contagem } = app.missoes
+  const quando = app.profile.missoesQuando ?? {}
+  const ganhas = lista
+    .filter((m) => completas.has(m.id))
+    .sort((a, b) => (quando[b.id] ?? '').localeCompare(quando[a.id] ?? ''))
+  const quase = lista
+    .filter((m) => !completas.has(m.id))
+    .map((m) => ({ m, v: Math.min(m.conta(contagem), m.meta) }))
+    .filter((x) => x.v > 0)
+    .sort((a, b) => b.v / b.m.meta - a.v / a.m.meta)
+    .slice(0, 4)
+  return (
+    <>
+      <PixelCard
+        title="conquistas"
+        action={
+          <b className="text-sm tabular-nums">
+            {ganhas.length}/{lista.length}
+          </b>
+        }
+        help="cada missão completa dá um emblema e um prêmio (título, moldura ou efeito). aqui fica tudo o que você já ganhou, com o motivo e o dia. as que foram ganhas antes do app guardar a data aparecem sem dia."
+        bodyClass="px-4 py-2"
+      >
+        {ganhas.length === 0 && <p className="py-2 text-sm text-tinta-suave">// nenhuma ainda: complete uma missão (veja as de baixo)</p>}
+        {ganhas.map((m) => {
+          const q = quandoGanhou(quando[m.id], app.today)
+          return (
+            <div key={m.id} className="flex items-start gap-2.5 border-b-2 border-dashed border-linha/60 py-2.5 last:border-b-0">
+              <Emblema m={m} />
+              <div className="min-w-0 flex-1 text-xs">
+                <div className="flex items-baseline justify-between gap-2">
+                  <b className="min-w-0 truncate text-sm">{m.nome}</b>
+                  <span className="shrink-0 text-[11px] text-tinta-suave">{q ?? 'sem data'}</span>
+                </div>
+                <p className="text-[11px] font-bold text-tinta-suave">
+                  {categoriaDe(m.categoria).nome} · {nomeNivel(m)}
+                </p>
+                <p className="mt-0.5">
+                  <b>por quê:</b> {m.desc}.
+                </p>
+                <p className="mt-1 flex flex-wrap gap-1">
+                  {m.premios.map((p) => (
+                    <span key={p.tipo + p.id} className="bg-destaque px-1 text-[11px] font-bold">
+                      {nomePremio(p)}
+                    </span>
+                  ))}
+                </p>
+              </div>
+            </div>
+          )
+        })}
+      </PixelCard>
+
+      {quase.length > 0 && (
+        <PixelCard title="quase lá" help="as missões mais perto de completar. todas estão em ./perfil > missões." bodyClass="px-4 py-2">
+          {quase.map(({ m, v }) => (
+            <div key={m.id} className="flex items-start gap-2.5 border-b-2 border-dashed border-linha/60 py-2.5 last:border-b-0">
+              <Emblema m={m} tem={false} />
+              <div className="min-w-0 flex-1 text-xs">
+                <div className="flex items-baseline justify-between gap-2">
+                  <b className="min-w-0 truncate text-sm">{m.nome}</b>
+                  <b className="shrink-0 tabular-nums">
+                    {v}/{m.meta}
+                  </b>
+                </div>
+                <p className="text-tinta-suave">{m.desc}</p>
+                <div className="mt-1">
+                  <HpBar value={v} max={m.meta} />
+                </div>
+                <p className="mt-1 text-[11px]">
+                  dá:{' '}
+                  {m.premios.map((p, i) => (
+                    <span key={p.tipo + p.id}>
+                      {i > 0 && ' + '}
+                      <span className="bg-destaque px-1 font-bold">{nomePremio(p)}</span>
+                    </span>
+                  ))}
+                </p>
+              </div>
+            </div>
+          ))}
+        </PixelCard>
+      )}
+    </>
   )
 }

@@ -168,3 +168,17 @@ export async function avisosPermitidos(): Promise<boolean> {
     return false
   }
 }
+
+/** notificação na hora (ex.: conquista nova). ids 900+ não atrapalham os avisos agendados */
+export async function avisarAgora(titulo: string, texto: string) {
+  if (!isNativeApp()) return
+  try {
+    if ((await LocalNotifications.checkPermissions()).display !== 'granted') return
+    await garantirCanal()
+    await LocalNotifications.schedule({
+      notifications: [{ id: 900 + Math.floor(Math.random() * 90), title: titulo, body: texto, largeBody: texto, channelId: CANAL, smallIcon: 'ic_stat_meaow', iconColor: '#CA217C', extra: { tela: 'stats' } }],
+    })
+  } catch {
+    /* nada */
+  }
+}

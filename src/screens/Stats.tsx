@@ -7,13 +7,14 @@ import { DIAS, TODOS_HUMORES } from '../data'
 import { Badge, CARD, Emoticon, HpBar, PixelCard, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
 import { CasaView, GastosView, statsAba } from './StatsCasa'
+import { ConquistasView } from '../ganhou'
 
 /* ============================================================
    ~/stats — progresso e métricas, calculados a partir do que fica
    arquivado: tarefas, hábitos, cronograma, diário, gastos (finanças) e casa (pets e despensa)
    ============================================================ */
 
-type StatsTab = 'semana' | 'habitos' | 'gastos' | 'casa' | 'arquivo'
+type StatsTab = 'semana' | 'habitos' | 'gastos' | 'casa' | 'conquistas' | 'arquivo'
 
 function countMoods(list: DiaryEntry[]) {
   // a calma só aparece se tiver log antigo com ela
@@ -401,6 +402,7 @@ export function StatsScreen() {
           { id: 'habitos', label: 'hábitos' },
           { id: 'gastos', label: 'gastos' },
           { id: 'casa', label: 'casa' },
+          { id: 'conquistas', label: 'ganhos' },
           { id: 'arquivo', label: 'arquivo' },
         ]}
         value={tab}
@@ -410,6 +412,7 @@ export function StatsScreen() {
       {tab === 'habitos' && <HabitsProgress />}
       {tab === 'gastos' && <GastosView />}
       {tab === 'casa' && <CasaView />}
+      {tab === 'conquistas' && <ConquistasView />}
       {tab === 'arquivo' && <ArchiveView />}
     </div>
   )

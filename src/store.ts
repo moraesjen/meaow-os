@@ -4,6 +4,7 @@ import { calcFinance, currentEnd, encaixarInicio, migrateFinance, turnDue } from
 import { defaultDespensa, defaultPets, fixDespensa, fixPets } from './casa'
 import { defaultErva, fixErva } from './erva'
 import { fixListas, type Lista } from './listas'
+import { avisarAgora } from './native'
 import { PIXEL_VERSAO, pixelarFoto } from './device'
 import type { ErvaData } from './erva'
 import { EFEITOS, estadoMissoes, MISSOES, MOLDURAS, MOLDURAS_TROCADAS, nomePremio, TITULO_INICIAL } from './missoes'
@@ -757,6 +758,8 @@ export function useAppStore() {
       return
     }
     setGanhosNovos((g) => [...new Set([...g, ...novas.map((m) => m.id)])])
+    // e chega uma notificação no celular também
+    for (const m of novas) void avisarAgora(`★ desbloqueado: ${m.nome}`, `${m.desc}. ganhou ${m.premios.map(nomePremio).join(' + ')}`)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [missoes, booting])
 
