@@ -133,7 +133,7 @@ export function itemsForDate(routine: RoutineItem[], tasks: Task[], dateK: strin
 
 export interface DayStat {
   date: string
-  planned: number // itens previstos no dia (cronograma fixo + tarefas com aquela data)
+  planned: number // itens do dia: cronograma fixo + tarefas com aquela data + as de outro dia feitas nele (hoje: + atrasadas e sem data abertas)
   done: number // quantos desses foram feitos
   routineTotal: number
   routineDone: number
@@ -147,13 +147,19 @@ export function dayStat(dateK: string, routine: RoutineItem[], tasks: Task[], ar
   const rs = routine.filter((r) => r.title.trim() && r.days.includes(dow) && !r.skip.includes(dateK) && (!r.createdAt || r.createdAt <= dateK))
   const routineDone = rs.filter((r) => r.done.includes(dateK)).length
   const all: { date: string | null; doneAt: string | null }[] = [...tasks, ...archive]
-  const planned = all.filter((t) => t.date === dateK)
+  // a tarefa conta no dia em que foi FEITA: feita depois do dia marcado, o dia marcado fica como "não feita" e o dia em que fez sobe.
+  // feita adiantada, conta só no dia em que fez (não vira falta no dia marcado)
+  const doDia = all.filter((t) => t.date === dateK && !(t.doneAt && t.doneAt < dateK))
+  const feitasNoDia = doDia.filter((t) => t.doneAt === dateK).length
+  const deOutroDia = all.filter((t) => t.doneAt === dateK && t.date !== dateK).length
+  // hoje: as atrasadas e as sem data que ainda estão abertas também estão na lista do dia (igual ao "hoje" do ~/)
+  const abertasHoje = dateK === todayK ? tasks.filter((t) => !t.doneAt && (t.date === null || t.date < todayK)).length : 0
   return {
     date: dateK,
     routineTotal: rs.length,
     routineDone,
-    planned: rs.length + planned.length,
-    done: routineDone + planned.filter((t) => t.doneAt).length,
+    planned: rs.length + doDia.length + deOutroDia + abertasHoje,
+    done: routineDone + feitasNoDia + deOutroDia,
     tasksDone: all.filter((t) => t.doneAt === dateK).length,
   }
 }

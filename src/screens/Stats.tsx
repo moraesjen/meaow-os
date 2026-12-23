@@ -109,7 +109,7 @@ function WeekView() {
       <PixelCard
         title="dia a dia"
         action={<span className="text-xs font-bold">{pctOf(w.done, w.planned)}% feito</span>}
-        help="a barra de cada dia mostra quanto do planejado (cronograma fixo + tarefas) foi feito."
+        help="a barra de cada dia mostra quanto do que tinha pra fazer (cronograma fixo + tarefas) foi feito. a tarefa conta no dia em que você fez: se era de outro dia, ela sobe a barra de hoje e o dia marcado fica como não feito."
       >
         <div className="grid grid-cols-7 gap-1.5">
           {w.keys.map((k, i) => {
