@@ -1,5 +1,6 @@
 import type { FinanceState, PantryData, PetsData, View } from './types'
 import type { ErvaData } from './erva'
+import { type Lista, contagem, diasPara, listaAberta } from './listas'
 import { addDays, dateKey, parseKey, shortDate } from './lib'
 import { casaQuando, lembretesCasa, sugestoesMercado } from './casa'
 import { estoque, gramas, previsao } from './erva'
@@ -34,6 +35,8 @@ export interface DadosLembretes {
   pets: PetsData | null
   /** null = ~/erva desligada */
   erva: ErvaData | null
+  /** ~/listas (as com prazo) */
+  listas?: Lista[]
 }
 
 const quandoTxt = (n: number) => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`)
@@ -108,6 +111,17 @@ export function lembretesDoDia(d: DadosLembretes, dia: string, hoje: string): Le
         aba: 'lista',
       })
     }
+  }
+
+  // listas com prazo: 1 semana, 3 dias, 1 dia antes e no dia; passou e ainda tem coisa: avisa no ~/ (hoje)
+  for (const l of d.listas ?? []) {
+    if (!l.prazo || !listaAberta(l)) continue
+    const n = diasPara(l.prazo, dia)
+    const ct = contagem(l.itens)
+    const falta = l.check && ct.total ? ` (faltam ${ct.total - ct.feitos} de ${ct.total})` : ''
+    if (n < 0 && ehHoje) out.push({ id: `lista-${l.id}`, texto: `lista "${l.titulo}": o prazo passou${falta}`, dias: n, tom: 'salmao', etiqueta: 'lista', tela: 'listas' })
+    else if (n === 0 || n === 1 || n === 3 || n === 7 || (ehHoje && n >= 0 && n <= 7))
+      out.push({ id: `lista-${l.id}`, texto: `lista "${l.titulo}": ${n === 0 ? 'o prazo é hoje' : n === 1 ? 'o prazo é amanhã' : `faltam ${n} dias pro prazo`}${falta}`, dias: n, tom: n <= 1 ? 'salmao' : 'neon', etiqueta: 'lista', tela: 'listas' })
   }
 
   // primeiro o que já passou da hora (salmão), depois o que vence antes

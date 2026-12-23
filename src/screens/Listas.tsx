@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../store'
 import { BlockBtn, CARD, Field, PixelCard, ScreenHeader, SubTitle, TxtBtn } from '../ui'
-import { CATEGORIAS, type CategoriaLista, contagem, type ItemLista, type Lista, moveItem, nomeCategoria, novaLista, novoItem } from '../listas'
+import { CATEGORIAS, type CategoriaLista, contagem, diasPara, type ItemLista, type Lista, listaAberta, moveItem, nomeCategoria, novaLista, novoItem, PRAZOS, textoPrazo } from '../listas'
 import { dateKey } from '../lib'
 
 /* ============================================================
@@ -95,9 +95,20 @@ function Quadrinho({ l, onAbrir }: { l: Lista; onAbrir: () => void }) {
         {l.itens.length === 0 && <span className="block text-tinta-clara">// vazia</span>}
         {resto > 0 && <span className="block text-tinta-suave">+ {resto}</span>}
       </span>
-      <span className="mt-1.5 block border-t border-dashed border-linha/60 pt-1 text-[10px] text-tinta-suave">{nomeCategoria(l.cat)}</span>
+      <span className="mt-1.5 flex justify-between gap-1 border-t border-dashed border-linha/60 pt-1 text-[10px] text-tinta-suave">
+        <span className="min-w-0 truncate">{nomeCategoria(l.cat)}</span>
+        {l.prazo && listaAberta(l) && <PrazoTxt prazo={l.prazo} curto />}
+      </span>
     </button>
   )
+}
+
+/** quanto falta pro prazo (em destaque quando está perto ou passou) */
+function PrazoTxt({ prazo, curto }: { prazo: string; curto?: boolean }) {
+  const app = useApp()
+  const n = diasPara(prazo, app.today)
+  const txt = curto ? (n < 0 ? 'prazo passou' : n === 0 ? 'prazo hoje' : n === 1 ? 'prazo amanhã' : `${n} dias`) : textoPrazo(prazo, app.today)
+  return <span className={`shrink-0 ${n <= 2 ? 'font-bold text-forte' : ''}`}>{txt}</span>
 }
 
 /** lista nova: escolhe o assunto, depois uma ideia de título ou escreve o seu */
@@ -178,6 +189,11 @@ function ListaAberta({ lista, onFechar }: { lista: Lista; onFechar: () => void }
         ) : (
           lista.sub && <p className="mb-2 text-xs text-tinta-suave">({lista.sub})</p>
         )}
+        {lista.prazo && (
+          <p className="mb-2 text-xs">
+            até <b>{lista.prazo.split('-').reverse().join('/')}</b> · <PrazoTxt prazo={lista.prazo} />
+          </p>
+        )}
 
         {lista.itens.length === 0 && <p className="py-1 text-xs text-tinta-clara">// escreva o primeiro item aqui embaixo</p>}
         <ul className="space-y-1">
@@ -223,6 +239,30 @@ function ListaAberta({ lista, onFechar }: { lista: Lista; onFechar: () => void }
               </button>
             ))}
           </div>
+        </div>
+        <div>
+          <SubTitle>prazo</SubTitle>
+          <p className="mb-1.5 text-[11px] text-tinta-suave">com prazo, o app lembra (nos lembretes e por notificação) 1 semana, 3 dias, 1 dia antes e no dia.</p>
+          <div className="flex flex-wrap gap-1.5">
+            {PRAZOS.map((pz) => {
+              const on = (pz.data(app.now) ?? '') === (lista.prazo ?? '')
+              return (
+                <button
+                  key={pz.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => muda((l) => ({ ...l, prazo: pz.data(app.now) }))}
+                  className={`px-2 py-1 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-claro'}`}
+                >
+                  {pz.label}
+                </button>
+              )
+            })}
+          </div>
+          <label className="mt-2 flex items-center gap-2 text-xs">
+            <span>ou uma data:</span>
+            <Field type="date" className="w-[160px]" value={lista.prazo ?? ''} onChange={(e) => muda((l) => ({ ...l, prazo: e.target.value || undefined }))} />
+          </label>
         </div>
         <div className="flex items-center gap-3">
           <p className="min-w-0 flex-1 text-xs">

@@ -604,8 +604,16 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
   // a diferença encaixa num lançamento dos últimos dias digitado errado (100 em vez de 1000)? o app já corrige ele
   const achado = (falta || sobra) && !neutro && parts.length === 0 ? pareceDigitacao(app.fin, diff, app.today) : null
   const typo = achado && achado.id !== naoEra ? achado : null
+  // faltou exatamente o valor de um "emprestei" anotado que ainda não tinha saído da conta: é o mesmo dinheiro
+  const [naoEmp, setNaoEmp] = useState(false)
+  const emprestimo =
+    falta && !typo && !naoEmp && parts.length === 0
+      ? (app.fin.receivables.find(
+          (r) => r.emprestimo && Math.abs(r.valor + diff) < 0.005 && !app.fin.entries.some((e) => e.origem?.tipo === 'emprestimo' && e.origem.item.id === r.id),
+        ) ?? null)
+      : null
   // não é digitação: procura o que explica a diferença (ajuste que contou 2x, lançamento repetido, conta que já tinha saído)
-  const suspeitos = (falta || sobra) && !typo && parts.length === 0 ? suspeitosDiferenca(app.fin, diff, app.today) : []
+  const suspeitos = (falta || sobra) && !typo && !emprestimo && parts.length === 0 ? suspeitosDiferenca(app.fin, diff, app.today) : []
   const lembrado = round2(sum(parts.map((p) => p.valor)))
   const resto = round2(Math.max(0, Math.abs(diff) - lembrado))
   const recs = app.fin.receivables.filter((r) => !parts.some((p) => p.receivableId === r.id))
@@ -637,6 +645,14 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
     if (Math.abs(diff) >= 0.01 && typo) {
       app.setFin((f) => corrigirLancamento(f, typo.id, diff))
       app.log(`[ ok ] "${typo.desc}" corrigido pra ${brl(valorCorrigido(typo, diff) ?? typo.valor)}: o saldo bateu`)
+      return onDone()
+    }
+    if (Math.abs(diff) >= 0.01 && emprestimo) {
+      const item = emprestimo
+      app.commitFin(
+        addEntry(app.fin, { kind: 'gasto', date: app.today, desc: `emprestei: ${item.desc}`, categoria: 'empréstimo', valor: round2(-diff), origem: { tipo: 'emprestimo', item } }),
+        `[ ok ] ${brl(-diff)} saiu como empréstimo pra ${item.desc} (não conta como gasto)`,
+      )
       return onDone()
     }
     if (Math.abs(diff) >= 0.01 && neutro) {
@@ -674,6 +690,17 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
           </TxtBtn>
         </div>
       )}
+      {v.trim() && emprestimo && (
+        <div className="moldura bg-claro p-2 text-[11px]">
+          <p>
+            é o empréstimo pra <b>{emprestimo.desc}</b> ({brl(emprestimo.valor)})? então sai como <b>empréstimo</b>: não conta como gasto do mês, e quando devolverem não conta
+            como renda.
+          </p>
+          <TxtBtn className="mt-1" onClick={() => setNaoEmp(true)}>
+            não, foi outra coisa
+          </TxtBtn>
+        </div>
+      )}
       {v.trim() && suspeitos.length > 0 && (
         <div className="moldura bg-salmao/30 p-2 text-[11px]">
           <p className="font-bold">
@@ -696,13 +723,13 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
           <p className="mt-2 text-tinta-suave">não é nada disso? então salve do jeito de baixo.</p>
         </div>
       )}
-      {v.trim() && (falta || sobra) && !typo && suspeitos.length === 0 && Math.abs(diff) >= 20 && (
+      {v.trim() && (falta || sobra) && !typo && !emprestimo && suspeitos.length === 0 && Math.abs(diff) >= 20 && (
         <p className="text-[11px] text-tinta-suave">
           não achei um lançamento com esse valor exato. no extrato, do lado de cada dia aparece o saldo daquele dia: compare com o app do banco pra achar o dia em que a
           diferença começou.
         </p>
       )}
-      {v.trim() && (falta || sobra) && !typo && neutro && (
+      {v.trim() && (falta || sobra) && !typo && !emprestimo && neutro && (
         <div className="text-[11px]">
           <p>
             o saldo do app fica <b>{brl(real)}</b> ({signed(diff)}). foi só erro de digitação: <b>não conta como entrada nem como saída</b> do mês.
@@ -712,7 +739,7 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
           </TxtBtn>
         </div>
       )}
-      {v.trim() && (falta || sobra) && !typo && !neutro && (
+      {v.trim() && (falta || sobra) && !typo && !emprestimo && !neutro && (
         <div className="space-y-2">
           <p className="text-[11px]">
             {falta ? (
@@ -1208,8 +1235,8 @@ function ReceivableForm({ r, c, onDone }: { r?: Receivable; c: FinanceCalc; onDo
   const [valor, setValor] = useState(r ? moneyToInput(r.valor) : '')
   /** emprestei: a saída e a devolução não contam como gasto nem como renda */
   const [emp, setEmp] = useState(r?.emprestimo ?? false)
-  /** o dinheiro emprestado já saiu da conta e já está no saldo (ex.: ajustou o saldo) */
-  const [jaNoSaldo, setJaNoSaldo] = useState(false)
+  /** o dinheiro emprestado já saiu da conta e já está no saldo (ex.: ajustou o saldo). já vem marcado se este mês tem ajuste pra menos sem categoria */
+  const [jaNoSaldo, setJaNoSaldo] = useState(c.semCategoria > 0.005)
   const save = () => {
     const v = parseMoney(valor)
     if (!desc.trim() || v <= 0) return app.log('[ !! ] preencha descrição e valor')
@@ -1234,15 +1261,26 @@ function ReceivableForm({ r, c, onDone }: { r?: Receivable; c: FinanceCalc; onDo
   }
   return (
     <>
+      <Segmented
+        flat
+        options={[
+          { id: 'emp', label: 'emprestei (me devem)' },
+          { id: 'rec', label: 'vou receber' },
+        ]}
+        value={emp ? 'emp' : 'rec'}
+        onChange={(x) => setEmp(x === 'emp')}
+      />
+      <p className="text-[11px] text-tinta-suave">
+        {emp
+          ? 'o dinheiro que saiu e o que voltar não contam como gasto nem como renda: só saiu e voltou.'
+          : 'salário atrasado, ajuda, venda, freela: quando cair, toque em [ recebi ] e entra como entrada do mês.'}
+      </p>
       <Labeled label={emp ? 'pra quem você emprestou' : 'de quem / do quê'}>
         <Field value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={emp ? 'ex: maria' : 'ex: freela de manutenção'} />
       </Labeled>
       <Labeled label="valor">
         <MoneyField value={valor} onChange={setValor} onEnter={save} />
       </Labeled>
-      <OptToggle on={emp} onChange={setEmp}>
-        <b>é dinheiro que eu emprestei</b>: a saída e a devolução não contam como gasto nem como renda do mês
-      </OptToggle>
       {emp && !r && (
         <div className="moldura bg-campo p-2 text-xs">
           <p className="mb-1 font-bold">o dinheiro já saiu da conta?</p>

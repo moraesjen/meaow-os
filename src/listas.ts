@@ -26,6 +26,8 @@ export interface Lista {
   itens: ItemLista[]
   /** com caixinha pra marcar cada item */
   check?: boolean
+  /** prazo (yyyy-mm-dd): o app lembra antes (lembretes e notificação) */
+  prazo?: string
   /** criada e mexida por último (yyyy-mm-dd) */
   criada: string
   mexida: string
@@ -53,7 +55,10 @@ export const nomeCategoria = (id: CategoriaLista) => CATEGORIAS.find((c) => c.id
 export function novaLista(titulo: string, cat: CategoriaLista, hoje: Date): Lista {
   const dia = dateKey(hoje)
   // metas já vêm com caixinha (dá pra desligar)
-  return { id: uid(), titulo: titulo.trim() || 'lista nova', cat, itens: [], check: cat === 'metas' || undefined, criada: dia, mexida: dia }
+  const t = titulo.trim() || 'lista nova'
+  // "metas do mês" e "metas de 2027" já vêm com o prazo (dá pra mudar)
+  const prazo = /do m[eê]s/.test(t) ? fimDoMes(hoje) : cat === 'metas' && /\d{4}/.test(t) ? fimDoAno(hoje) : undefined
+  return { id: uid(), titulo: t, cat, itens: [], check: cat === 'metas' || undefined, prazo, criada: dia, mexida: dia }
 }
 
 export const novoItem = (texto: string, secao = false): ItemLista => ({ id: uid(), texto, ...(secao ? { secao: true } : {}) })
@@ -73,6 +78,39 @@ export function moveItem(itens: ItemLista[], id: string, dir: -1 | 1): ItemLista
   ;[out[i], out[j]] = [out[j], out[i]]
   return out
 }
+
+/* ---------------- prazo ---------------- */
+
+const fimDoMes = (d: Date) => dateKey(new Date(d.getFullYear(), d.getMonth() + 1, 0))
+const fimDoAno = (d: Date) => dateKey(new Date(d.getFullYear(), 11, 31))
+const emDias = (d: Date, n: number) => dateKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n))
+
+/** atalhos de prazo */
+export const PRAZOS: { id: string; label: string; data: (hoje: Date) => string | undefined }[] = [
+  { id: 'nenhum', label: 'sem prazo', data: () => undefined },
+  { id: '7', label: 'em 1 semana', data: (h) => emDias(h, 7) },
+  { id: 'mes', label: 'fim do mês', data: fimDoMes },
+  { id: 'ano', label: 'fim do ano', data: fimDoAno },
+]
+
+/** quantos dias faltam pro prazo (negativo = passou) */
+export function diasPara(prazo: string, hoje: string) {
+  const [a, m, d] = prazo.split('-').map(Number)
+  const [ha, hm, hd] = hoje.split('-').map(Number)
+  return Math.round((new Date(a, m - 1, d).getTime() - new Date(ha, hm - 1, hd).getTime()) / 86_400_000)
+}
+
+export function textoPrazo(prazo: string, hoje: string) {
+  const n = diasPara(prazo, hoje)
+  if (n < -1) return `o prazo passou há ${-n} dias`
+  if (n === -1) return 'o prazo foi ontem'
+  if (n === 0) return 'o prazo é hoje!'
+  if (n === 1) return 'o prazo é amanhã'
+  return `faltam ${n} dias`
+}
+
+/** a lista ainda tem o que fazer? (sem caixinha: sempre; com caixinha: algum item sem marcar) */
+export const listaAberta = (l: Lista) => !l.check || l.itens.some((x) => !x.secao && !x.feito)
 
 /* ---------------- formato antigo → novo ---------------- */
 
@@ -110,6 +148,7 @@ export function fixListas(raw: unknown): Lista[] {
         cat,
         itens,
         check: check || undefined,
+        prazo: typeof l.prazo === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(l.prazo) ? l.prazo : undefined,
         criada: l.criada ?? dateKey(new Date()),
         mexida: l.mexida ?? dateKey(new Date()),
         fixa: l.fixa || undefined,

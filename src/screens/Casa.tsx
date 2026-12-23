@@ -224,8 +224,8 @@ export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar,
 export function CasaLembretes() {
   const app = useApp()
   const itens = useMemo(
-    () => lembretesDoDia({ fin: app.fin, despensa: app.despensa, pets: app.petsLigado ? app.pets : null, erva: app.ervaLigada ? app.erva : null }, app.today, app.today),
-    [app.fin, app.despensa, app.pets, app.erva, app.ervaLigada, app.petsLigado, app.today],
+    () => lembretesDoDia({ fin: app.fin, despensa: app.despensa, pets: app.petsLigado ? app.pets : null, erva: app.ervaLigada ? app.erva : null, listas: app.listas }, app.today, app.today),
+    [app.fin, app.despensa, app.pets, app.erva, app.ervaLigada, app.petsLigado, app.listas, app.today],
   )
   if (!itens.length) return null
   const abrir = (l: Lembrete) => {
