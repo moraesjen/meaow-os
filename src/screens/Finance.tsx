@@ -15,6 +15,11 @@ import {
   isOpenIncomeAdjust,
   ajusteViraCorrecao,
   corrigirSaldo,
+  corrigirLancamento,
+  pareceDigitacao,
+  valorCorrigido,
+  lancadoErrado,
+  tendencia,
   previsaoProximo,
   classifyIncomeAdjust,
   lendMoney,
@@ -507,6 +512,72 @@ function SaldoCard({ c, onCofre }: { c: FinanceCalc; onCofre: () => void }) {
   )
 }
 
+/** como está indo: ritmo de gasto do dia a dia, se o dinheiro chega até o salário e onde mais foi */
+function ComoEstaIndo({ c }: { c: FinanceCalc }) {
+  const app = useApp()
+  const t = tendencia(app.fin, c, app.today)
+  if (!t) return null
+  const salario = finDate(c.end, app.today)
+  const antes = t.acabaEm ? Math.max(0, Math.round((parseKey(c.end).getTime() - parseKey(t.acabaEm).getTime()) / 86_400_000)) : 0
+  return (
+    <PixelCard
+      title="como está indo"
+      help={
+        <>
+          olha só o <b>dia a dia</b>: gastos que você registra e ajustes pra menos. contas e compras do mês não entram (já estão separadas no cofre).
+          <br />o app vê quanto saiu por dia desde o começo do mês e faz a conta: nesse ritmo, o que tem livre (mais o que falta dos limites) dá até o
+          salário? e compara cada categoria com o mesmo ponto do mês passado.
+        </>
+      }
+      bodyClass="p-4 space-y-2 text-xs"
+    >
+      {t.acabaEm ? (
+        <p className="moldura bg-salmao/40 p-2">
+          <b>[ !! ] nesse ritmo o dinheiro acaba {t.acabaEm <= app.today ? 'hoje' : `dia ${finDate(t.acabaEm, app.today)}`}</b>
+          {antes > 0 ? `, ${antes} dia${antes > 1 ? 's' : ''} antes do salário (${salario}).` : '.'}
+        </p>
+      ) : (
+        <p className="moldura bg-destaque/40 p-2">
+          <b>nesse ritmo dá até o salário ({salario})</b>
+          {t.sobraPrevista > 0.5 ? ` e sobram uns ${brl(Math.round(t.sobraPrevista))}.` : ', mas bem no limite.'}
+        </p>
+      )}
+      <p>
+        você gasta uns <b>{brl(t.porDia)} por dia</b> no dia a dia ({t.diasPassados} dias).{' '}
+        {t.disponivel > 0 ? (
+          <>
+            pra chegar até o salário: até <b>{brl(t.porDiaPraChegar)} por dia</b>.
+          </>
+        ) : (
+          'o livre já acabou: o que sair agora vem do que estava guardado pras contas.'
+        )}
+      </p>
+      {t.top.length > 0 && (
+        <div>
+          <p className="mb-1 font-bold">onde mais foi:</p>
+          {t.top.map((x) => {
+            const dif = x.antes == null ? null : round2(x.valor - x.antes)
+            return (
+              <div key={x.cat} className="py-0.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <b className="min-w-0 truncate">{x.cat}</b>
+                  <b className="shrink-0 tabular-nums">{brl(x.valor)}</b>
+                </div>
+                {dif != null && x.antes != null && x.antes > 0 && Math.abs(dif) >= 1 && (
+                  <p className="text-[11px] text-tinta-suave">
+                    {dif > 0 ? `${brl(dif)} a mais` : `${brl(-dif)} a menos`} que no mesmo ponto do mês passado ({brl(x.antes)})
+                  </p>
+                )}
+                {x.antes === 0 && <p className="text-[11px] text-tinta-suave">mês passado não teve nada aqui até esse ponto</p>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </PixelCard>
+  )
+}
+
 /** "ajustar": digita o saldo do banco e o app lança a diferença */
 function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
   const app = useApp()
@@ -518,12 +589,19 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
   /** ajuste pra mais: foi alguém pagando um "a receber" */
   const [pRid, setPRid] = useState<string | null>(null)
   const [pVal, setPVal] = useState('')
-  /** real: o dinheiro entrou/saiu mesmo (vira ajuste). erro: o saldo foi digitado errado (correção: não é entrada nem saída) */
-  const [modo, setModo] = useState<'real' | 'erro'>('real')
+  /** abriu o "lembro com o que foi" (categorias) */
+  const [detalhe, setDetalhe] = useState(false)
+  /** erro de digitação no próprio saldo: correção (não é entrada nem saída) */
+  const [neutro, setNeutro] = useState(false)
+  /** disse que o lançamento que o app achou não foi erro */
+  const [naoEra, setNaoEra] = useState<string | null>(null)
   const real = parseMoney(v) * (neg ? -1 : 1)
   const diff = round2(real - c.emConta)
   const falta = diff <= -0.01
   const sobra = diff >= 0.01
+  // a diferença encaixa num lançamento dos últimos dias digitado errado (100 em vez de 1000)? o app já corrige ele
+  const achado = (falta || sobra) && !neutro && parts.length === 0 ? pareceDigitacao(app.fin, diff, app.today) : null
+  const typo = achado && achado.id !== naoEra ? achado : null
   const lembrado = round2(sum(parts.map((p) => p.valor)))
   const resto = round2(Math.max(0, Math.abs(diff) - lembrado))
   const recs = app.fin.receivables.filter((r) => !parts.some((p) => p.receivableId === r.id))
@@ -552,7 +630,12 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
 
   const save = () => {
     if (!v.trim()) return app.log('[ !! ] digite quanto tem na conta')
-    if (Math.abs(diff) >= 0.01 && modo === 'erro') {
+    if (Math.abs(diff) >= 0.01 && typo) {
+      app.setFin((f) => corrigirLancamento(f, typo.id, diff))
+      app.log(`[ ok ] "${typo.desc}" corrigido pra ${brl(valorCorrigido(typo, diff) ?? typo.valor)}: o saldo bateu`)
+      return onDone()
+    }
+    if (Math.abs(diff) >= 0.01 && neutro) {
       app.setFin((f) => corrigirSaldo(f, real, app.today))
       app.log(`[ ok ] corrigido: ${signed(diff)} (não conta no entrou nem no saiu)`)
       return onDone()
@@ -571,29 +654,53 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
     <FormBox>
       <Labeled
         label="quanto tem na conta agora?"
-        help={'olhe no app do banco. se faltar dinheiro, diga com o que foi (se lembrar): vira gasto na categoria e desconta do limite. o que você não souber fica como ajuste "sem categoria", e dá pra classificar depois.'}
+        help={'olhe no app do banco e digite o que tem lá. a diferença entra sozinha: se faltar, como gasto do mês; se sobrar, como entrada. se ela for um lançamento dos últimos dias digitado errado (100 em vez de 1000), o app percebe e corrige ele. lembrou com o que foi? dá pra dizer, e vira gasto na categoria.'}
       >
         <MoneyField value={v} onChange={setV} onEnter={save} autoFocus />
       </Labeled>
       <NegToggle on={neg} onChange={setNeg} />
-      {v.trim() && (falta || sobra) && (
-        <Segmented
-          flat
-          options={[
-            { id: 'real', label: falta ? 'saiu mesmo' : 'entrou mesmo' },
-            { id: 'erro', label: 'erro de digitação' },
-          ]}
-          value={modo}
-          onChange={setModo}
-        />
+      {v.trim() && typo && (
+        <div className="moldura bg-claro p-2 text-[11px]">
+          <p>
+            parece erro de digitação: <b>&quot;{typo.desc}&quot;</b> de {brl(typo.valor)} ({finDate(typo.date, app.today)}) vira{' '}
+            <b>{brl(valorCorrigido(typo, diff) ?? typo.valor)}</b>. nada novo entra no entrou e no saiu.
+          </p>
+          <TxtBtn className="mt-1" onClick={() => setNaoEra(typo.id)}>
+            não foi erro
+          </TxtBtn>
+        </div>
       )}
-      {v.trim() && (falta || sobra) && modo === 'erro' && (
-        <p className="text-[11px]">
-          o saldo do app fica <b>{brl(real)}</b> ({signed(diff)}). foi só erro de digitação: <b>não conta como entrada nem como saída</b> do mês.
-        </p>
+      {v.trim() && (falta || sobra) && !typo && neutro && (
+        <div className="text-[11px]">
+          <p>
+            o saldo do app fica <b>{brl(real)}</b> ({signed(diff)}). foi só erro de digitação: <b>não conta como entrada nem como saída</b> do mês.
+          </p>
+          <TxtBtn className="mt-1" onClick={() => setNeutro(false)}>
+            não, {falta ? 'saiu' : 'entrou'} mesmo
+          </TxtBtn>
+        </div>
       )}
-      {v.trim() && (falta || sobra) && modo === 'real' && (
+      {v.trim() && (falta || sobra) && !typo && !neutro && (
         <div className="space-y-2">
+          <p className="text-[11px]">
+            {falta ? (
+              <>
+                saiu <b>{brl(-diff)}</b> que não foi anotado: entra como <b>gasto</b> do mês.
+              </>
+            ) : (
+              <>
+                entrou <b>{brl(diff)}</b> que não foi anotado: entra como <b>entrada</b> do mês.
+              </>
+            )}
+          </p>
+          {!detalhe && (
+            <div className="flex flex-wrap gap-2">
+              <TxtBtn onClick={() => setDetalhe(true)}>{falta ? 'lembro com o que foi' : 'lembro de onde veio'}</TxtBtn>
+              <TxtBtn onClick={() => setNeutro(true)}>foi erro de digitação</TxtBtn>
+            </div>
+          )}
+          {detalhe && (
+          <>
           <p className="text-[11px]">
             {falta ? (
               <>
@@ -687,6 +794,8 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
               </div>
             </>
           )}
+          </>
+          )}
           {opostoHoje > 0.005 && parts.length === 0 && (
             <p className="moldura bg-claro p-2 text-[11px]">
               hoje já tem um ajuste {falta ? 'pra mais' : 'pra menos'} de <b>{brl(opostoHoje)}</b>. sem dizer {falta ? 'com o que foi' : 'de onde veio'}, este
@@ -694,6 +803,7 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
               {Math.abs(diff) > opostoHoje + 0.005 ? ` e só ${brl(round2(Math.abs(diff) - opostoHoje))} vira ajuste novo` : ': nada novo entra no entrou e no saiu'}.
             </p>
           )}
+          {detalhe && (
           <p className="text-[11px]">
             {opostoHoje > 0.005 && parts.length === 0 ? null : resto > 0.005 ? (
               <>
@@ -704,6 +814,7 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
               'tudo explicado.'
             )}
           </p>
+          )}
         </div>
       )}
       <div className="flex gap-2">
@@ -764,6 +875,8 @@ function LancarCard({ c }: { c: FinanceCalc }) {
   /** o que acabou de ser lançado: fica à mão pra corrigir ou desfazer (some ao lançar outro ou sair da aba) */
   const [lastId, setLastId] = useState<string | null>(null)
   const [editingLast, setEditingLast] = useState(false)
+  /** parece que está lançando de novo uma coisa que foi lançada com o valor errado (100 em vez de 1000) */
+  const [talvez, setTalvez] = useState<Entry | null>(null)
   const last = lastId ? (app.fin.entries.find((e) => e.id === lastId) ?? null) : null
   const v = parseMoney(valor)
 
@@ -778,13 +891,19 @@ function LancarCard({ c }: { c: FinanceCalc }) {
     setValor('')
     setWhen('hoje')
     setDoAjuste(false)
+    setTalvez(null)
   }
 
   // todo lançamento dá pra desfazer pelo aviso (e corrigir na caixinha "lançado" logo abaixo)
-  const add = () => {
+  const add = (eOutro = false) => {
     if (v <= 0) return app.log('[ !! ] informe o valor')
     if (kind === 'entrada' && !isSal && !desc.trim()) return app.log('[ !! ] diga de onde veio')
     const d = dia
+    if (!eOutro && !isSal && !doAjuste) {
+      const categoria = kind === 'gasto' ? norm(cat) || 'outros' : norm(catIn) || 'extra'
+      const errado = lancadoErrado(app.fin, { kind, desc: desc.trim() || categoria, categoria, valor: v, date: d })
+      if (errado) return setTalvez(errado)
+    }
     let id = uid()
     if (kind === 'gasto') {
       const categoria = norm(cat) || 'outros'
@@ -850,7 +969,7 @@ function LancarCard({ c }: { c: FinanceCalc }) {
             />
           </Labeled>
           <Labeled label="valor">
-            <MoneyField value={valor} onChange={setValor} onEnter={add} />
+            <MoneyField value={valor} onChange={(x) => (setValor(x), setTalvez(null))} onEnter={() => add()} />
           </Labeled>
         </div>
         {kind === 'gasto' ? (
@@ -919,9 +1038,35 @@ function LancarCard({ c }: { c: FinanceCalc }) {
           ) : (
             <IncomeHint valor={v} c={c} />
           ))}
-        <BlockBtn tone="neon" className="w-full" onClick={add}>
-          {kind === 'gasto' ? '[ registrar gasto ]' : '[ registrar o que recebi ]'}
-        </BlockBtn>
+        {talvez ? (
+          <div className="moldura bg-claro p-2 text-xs">
+            <p>
+              já tem <b>&quot;{talvez.desc}&quot;</b> de {brl(talvez.valor)} ({finDate(talvez.date, app.today)}). era ele, digitado errado?
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <BlockBtn
+                tone="neon"
+                size="sm"
+                onClick={() => {
+                  const alvo = talvez
+                  app.commitFin(
+                    { ...app.fin, entries: app.fin.entries.map((e) => (e.id === alvo.id ? { ...e, valor: v } : e)) },
+                    `[ ok ] "${alvo.desc}" corrigido: ${brl(alvo.valor)} → ${brl(v)}`,
+                  )
+                  setLastId(alvo.id)
+                  reset()
+                }}
+              >
+                [ era: corrigir pra {brl(v)} ]
+              </BlockBtn>
+              <TxtBtn onClick={() => add(true)}>não, é outro</TxtBtn>
+            </div>
+          </div>
+        ) : (
+          <BlockBtn tone="neon" className="w-full" onClick={() => add()}>
+            {kind === 'gasto' ? '[ registrar gasto ]' : '[ registrar o que recebi ]'}
+          </BlockBtn>
+        )}
         {last &&
           (editingLast ? (
             <EntryEditor e={last} onDone={() => setEditingLast(false)} />
@@ -2835,6 +2980,7 @@ export function FinanceScreen() {
         <>
           <ViradaCard />
           <SaldoCard c={c} onCofre={() => setTab('cofre')} />
+          <ComoEstaIndo c={c} />
           <LancarCard c={c} />
           <Ultimos onExtrato={() => setTab('extrato')} />
           <Sugestoes c={c} />

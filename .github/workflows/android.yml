@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: apk-${{ github.ref }}
+  group: apk
   cancel-in-progress: true
 
 jobs:

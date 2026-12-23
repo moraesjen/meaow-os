@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { exportBackup, importBackup, PIXEL_VERSAO, processPhoto, readAutoBackup, runAutoBackup } from '../device'
-import { abrirSite, isNativeApp, pedirPermissaoAvisos, testarAviso } from '../native'
-import { AVISOS_PADRAO, type ConfigAvisos } from '../avisos'
+import { abrirSite, avisosPermitidos, isNativeApp, pedirPermissaoAvisos, testarAviso } from '../native'
+import { AVISOS_PADRAO, HORAS_PENDENTES, type ConfigAvisos } from '../avisos'
 import { cloudSignIn, cloudSignOut, cloudSignUp, connectCloudProject, forgetCloudProject, readCloudConfig, resolveCloudChoice, syncNow, useCloudStatus } from '../cloud'
 import type { CloudState } from '../cloud'
 import { dateKey, pad, todayKey } from '../lib'
@@ -306,6 +306,11 @@ function AvisosCard() {
   const cfg: ConfigAvisos = { ...AVISOS_PADRAO, ...app.settings.avisos }
   const muda = (patch: Partial<ConfigAvisos>) => app.setSettings((x) => ({ ...x, avisos: { ...AVISOS_PADRAO, ...x.avisos, ...patch } }))
   const nativo = isNativeApp()
+  /** o android está deixando mostrar? (null = ainda vendo) */
+  const [permitido, setPermitido] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (nativo) void avisosPermitidos().then(setPermitido)
+  }, [nativo, cfg.ligado])
   const liga = async () => {
     if (cfg.ligado) {
       muda({ ligado: false })
@@ -322,8 +327,9 @@ function AvisosCard() {
         <>
           notificações no celular, mesmo com o app fechado:
           <br />• <b>tarefa com horário</b>: uns minutos antes (você escolhe quantos).
-          <br />• <b>resumo da manhã</b>: as tarefas do dia, contas que vencem hoje ou amanhã, ração/areia acabando (a partir de 5 dias antes) e cuidados dos pets vencendo.
-          <br />• <b>rotina</b>: opcional, avisa cada item fixo com horário.
+          <br />• <b>resumo da manhã</b>: o que tem pra fazer no dia e os lembretes (contas vencendo, salário chegando, dinheiro acabando antes do salário, ração, areia ou erva acabando, cuidados dos pets, despensa).
+          <br />• <b>o que falta</b>: às {HORAS_PENDENTES.map((h) => h.slice(0, 2) + 'h').join(' e às ')}, o que ainda não foi marcado hoje.
+          <br />• <b>rotina</b>: avisa cada item fixo do cronograma na hora dele.
           <br />o app refaz os avisos sempre que você muda alguma coisa. tocar num aviso abre a tela dele.
         </>
       }
@@ -336,6 +342,17 @@ function AvisosCard() {
         </TxtBtn>
       </div>
       {!nativo && <p className="text-[11px] text-tinta-suave">// os avisos só chegam no app do celular (apk)</p>}
+      {nativo && cfg.ligado && permitido === false && (
+        <div className="moldura bg-salmao/40 p-2 text-[11px]">
+          <p>
+            <b>o celular está bloqueando as notificações do meaow.</b> toque em [ liberar ]. se não abrir nada, vá em configurações do android → apps → meaow →
+            notificações e ligue.
+          </p>
+          <TxtBtn className="mt-1" onClick={() => void pedirPermissaoAvisos().then(setPermitido)}>
+            liberar
+          </TxtBtn>
+        </div>
+      )}
       {cfg.ligado && (
         <>
           <Labeled label="resumo da manhã às">
@@ -354,6 +371,15 @@ function AvisosCard() {
               value={String(cfg.antes) as '0' | '15' | '30' | '60'}
               onChange={(v) => muda({ antes: Number(v) })}
             />
+          </div>
+          <div className="flex items-center gap-3">
+            <p className="min-w-0 flex-1 text-xs">
+              <b>o que falta fazer</b>
+              <span className="block text-tinta-suave">às {HORAS_PENDENTES.map((h) => h.slice(0, 2) + 'h').join(' e às ')}, lembra o que ainda não foi marcado hoje</span>
+            </p>
+            <TxtBtn active={cfg.pendentes} onClick={() => muda({ pendentes: !cfg.pendentes })}>
+              {cfg.pendentes ? 'ligado' : 'ligar'}
+            </TxtBtn>
           </div>
           <div className="flex items-center gap-3">
             <p className="min-w-0 flex-1 text-xs">

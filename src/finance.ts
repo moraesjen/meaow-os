@@ -214,6 +214,66 @@ export function ajusteViraCorrecao(f: FinanceState, ajusteId: string): FinanceSt
   }
 }
 
+/* ---------------- erro de digitação num lançamento: o app percebe sozinho ---------------- */
+
+/** o valor que o lançamento passa a ter pra o saldo mudar `diff` (entrada sobe, gasto desce). null = não dá */
+export function valorCorrigido(e: Entry, diff: number): number | null {
+  const v = round2(e.kind === 'entrada' ? e.valor + diff : e.valor - diff)
+  return v >= 0.01 ? v : null
+}
+
+/** o lançamento fica com o valor certo (o saldo muda `diff`, sem criar ajuste) */
+export function corrigirLancamento(f: FinanceState, entryId: string, diff: number): FinanceState {
+  return { ...f, entries: f.entries.map((e) => (e.id !== entryId ? e : { ...e, valor: valorCorrigido(e, diff) ?? e.valor })) }
+}
+
+/**
+ * `b` parece `a` digitado errado? (100 → 1000, 1500 → 150, 45 → 54): um dígito a mais ou a menos, ou dois trocados de lugar.
+ * trocar um número por outro (50 → 55) não conta: aí é mais provável ter gasto mesmo.
+ */
+export function ehDigitacao(a: number, b: number): boolean {
+  const x = String(Math.round(a * 100))
+  const y = String(Math.round(b * 100))
+  if (x === y) return false
+  if (Math.abs(x.length - y.length) === 1) {
+    const [c, l] = x.length < y.length ? [x, y] : [y, x]
+    for (let i = 0; i < l.length; i++) if (l.slice(0, i) + l.slice(i + 1) === c) return true
+    return false
+  }
+  if (x.length !== y.length) return false
+  const dif = [...x].flatMap((ch, i) => (ch !== y[i] ? [i] : []))
+  return dif.length === 2 && dif[1] === dif[0] + 1 && x[dif[0]] === y[dif[1]] && x[dif[1]] === y[dif[0]]
+}
+
+/** o saldo ficou `diff` diferente do banco: foi um lançamento dos últimos dias digitado errado? (o mais recente que encaixa) */
+export function pareceDigitacao(f: FinanceState, diff: number, today: string): Entry | null {
+  const desde = dateKey(addDays(parseKey(today), -3))
+  return (
+    [...f.entries]
+      .filter((e) => e.origem?.tipo !== 'ajuste' && e.date >= desde && e.date <= today)
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .find((e) => {
+        const v = valorCorrigido(e, diff)
+        return v != null && ehDigitacao(e.valor, v)
+      }) ?? null
+  )
+}
+
+/** lançando de novo uma coisa que já foi lançada com o valor errado? (mesmo tipo, mesma categoria ou descrição, dias perto) */
+export function lancadoErrado(f: FinanceState, n: { kind: Entry['kind']; desc: string; categoria: string; valor: number; date: string }): Entry | null {
+  const perto = (d: string) => Math.abs(parseKey(d).getTime() - parseKey(n.date).getTime()) <= 2 * 86_400_000
+  return (
+    f.entries.find(
+      (e) =>
+        e.kind === n.kind &&
+        !e.origem &&
+        perto(e.date) &&
+        (norm(e.desc) === norm(n.desc) || norm(e.categoria) === norm(n.categoria)) &&
+        ehDigitacao(e.valor, n.valor),
+    ) ?? null
+  )
+}
+
 /** ajuste que tirou dinheiro sem dizer com o quê (o "saldo inicial" não conta: são gastos de antes do app) */
 export const isOpenAdjust = (e: Entry) => e.kind === 'gasto' && e.origem?.tipo === 'ajuste' && !e.origem.correcao && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-') && !e.id.startsWith(PRE_ID)
 
@@ -677,6 +737,70 @@ export function previsaoProximo(f: FinanceState, c: FinanceCalc): Previsao {
   const compras = round2(sum(f.purchases.map((p) => p.valor)))
   const salario = round2(f.renda)
   return { de, ate, salario, contas, contasTotal, limites, compras, sobraContas: round2(salario - contasTotal), sobra: round2(salario - contasTotal - limites - compras) }
+}
+
+/* ---------------- como está indo: ritmo de gasto do dia a dia ---------------- */
+
+export interface Tendencia {
+  diasPassados: number
+  /** dias até o próximo salário (contando hoje) */
+  diasFaltam: number
+  /** gasto do dia a dia até agora (sem contas e compras do mês, que já estão no cofre) */
+  gastoTotal: number
+  /** média por dia */
+  porDia: number
+  /** o que tem pro dia a dia até o salário (saldo livre + o que falta dos limites) */
+  disponivel: number
+  /** dia em que o dinheiro acaba nesse ritmo (null = dá até o salário) */
+  acabaEm: string | null
+  /** quanto dá pra gastar por dia pra chegar até o salário */
+  porDiaPraChegar: number
+  /** se der até o salário: quanto deve sobrar */
+  sobraPrevista: number
+  /** onde mais foi: as maiores categorias e quanto foi nelas no mesmo ponto do mês passado (null = sem mês passado) */
+  top: { cat: string; valor: number; antes: number | null }[]
+}
+
+/** gasto do dia a dia: gasto solto ou ajuste pra menos sem dizer com o quê (conta paga e compra do mês não entram) */
+const diaADia = (e: Entry) => e.kind === 'gasto' && (!e.origem || isOpenAdjust(e))
+const catDiaADia = (e: Entry) => (e.origem?.tipo === 'ajuste' ? 'sem categoria' : norm(e.categoria) || 'outros')
+const diasEntre = (a: string, b: string) => Math.round((parseKey(b).getTime() - parseKey(a).getTime()) / 86_400_000)
+
+export function tendencia(f: FinanceState, c: FinanceCalc, today: string): Tendencia | null {
+  // começou no meio do mês: conta só a partir do dia em que voltou pro app
+  const de = f.inicio && f.inicio > c.start ? f.inicio : c.start
+  if (today < de || today >= c.end) return null
+  const diasPassados = diasEntre(de, today) + 1
+  const diasFaltam = Math.max(1, diasEntre(today, c.end))
+  const doMes = f.entries.filter((e) => e.date >= de && e.date <= today && diaADia(e))
+  const gastoTotal = round2(sum(doMes.map((e) => e.valor)))
+  if (diasPassados < 2 || gastoTotal <= 0) return null
+  const porDia = round2(gastoTotal / diasPassados)
+  const disponivel = round2(c.livre + c.limitsReserved)
+  const dura = disponivel <= 0 ? 0 : Math.floor(disponivel / porDia)
+  const acabaEm = dura < diasFaltam ? dateKey(addDays(parseKey(today), dura)) : null
+  // mesmo ponto do mês passado: os mesmos tantos dias desde o começo dele
+  const prevStart = prevCycleStart(c.start, f.diaPagamento)
+  const prevAte = dateKey(addDays(parseKey(prevStart), diasEntre(c.start, today)))
+  const doPassado = f.entries.filter((e) => e.date >= prevStart && e.date <= prevAte && e.date < c.start && diaADia(e))
+  const temPassado = f.entries.some((e) => e.date >= prevStart && e.date < c.start && !isInitial(e))
+  const por = new Map<string, number>()
+  for (const e of doMes) por.set(catDiaADia(e), (por.get(catDiaADia(e)) ?? 0) + e.valor)
+  const top = [...por.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([cat, valor]) => ({ cat, valor: round2(valor), antes: temPassado ? round2(sum(doPassado.filter((e) => catDiaADia(e) === cat).map((e) => e.valor))) : null }))
+  return {
+    diasPassados,
+    diasFaltam,
+    gastoTotal,
+    porDia,
+    disponivel,
+    acabaEm,
+    porDiaPraChegar: round2(Math.max(0, disponivel) / diasFaltam),
+    sobraPrevista: round2(disponivel - porDia * diasFaltam),
+    top,
+  }
 }
 
 /**

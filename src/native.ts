@@ -158,3 +158,13 @@ export async function testarAviso() {
     notifications: [{ id: 999, title: 'meaow · teste', body: 'os avisos estão funcionando ♥', channelId: CANAL, smallIcon: 'ic_stat_meaow', iconColor: '#CA217C', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }],
   })
 }
+
+/** o celular deixa o meaow mostrar notificações? */
+export async function avisosPermitidos(): Promise<boolean> {
+  if (!isNativeApp()) return false
+  try {
+    return (await LocalNotifications.checkPermissions()).display === 'granted'
+  } catch {
+    return false
+  }
+}

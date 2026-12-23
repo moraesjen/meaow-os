@@ -1,13 +1,12 @@
-import type { Bill, PetsData, RoutineItem, Task, View } from './types'
-import { addDays, dateKey, parseKey } from './lib'
-import { lembretesCasa } from './casa'
-import { billLabel } from './finance'
+import type { RoutineItem, Task, View } from './types'
+import { addDays, dateKey, itemsForDate, parseKey } from './lib'
+import { type DadosLembretes, lembretesDoDia } from './lembretes'
 
 /* ============================================================
    avisos: notificações do celular (só no APK)
-   - tarefa com horário: avisa uns minutos antes (e na hora, se escolher 0)
-   - resumo da manhã: tarefas do dia sem horário, contas vencendo, ração/areia acabando e cuidados dos pets
-   - rotina com horário: opcional (pode ser muita coisa)
+   - tarefa com horário: avisa uns minutos antes; rotina com horário: na hora
+   - resumo da manhã: o que tem pra fazer no dia + os lembretes (contas, salário, ração, erva, despensa, dinheiro acabando)
+   - de tarde e de noite: o que ainda falta fazer hoje (some quando marca como feito)
    o app recalcula tudo sempre que algo muda ou quando abre: os avisos agendados valem pros próximos dias.
    ============================================================ */
 
@@ -19,9 +18,14 @@ export interface ConfigAvisos {
   antes: number
   /** avisar também a rotina (itens fixos com horário) */
   rotina: boolean
+  /** de tarde e de noite, lembrar o que ainda falta fazer hoje */
+  pendentes: boolean
 }
 
-export const AVISOS_PADRAO: ConfigAvisos = { ligado: false, manha: '08:00', antes: 15, rotina: false }
+/** horários dos lembretes do que falta fazer */
+export const HORAS_PENDENTES = ['14:00', '20:00']
+
+export const AVISOS_PADRAO: ConfigAvisos = { ligado: true, manha: '08:00', antes: 15, rotina: true, pendentes: true }
 
 export interface Aviso {
   /** quando (data e hora local) */
@@ -35,15 +39,13 @@ export interface Aviso {
 export interface DadosAvisos {
   tasks: Task[]
   routine: RoutineItem[]
-  bills: Bill[]
-  pets: PetsData | null
-  despensa: Parameters<typeof lembretesCasa>[0]
+  lembretes: DadosLembretes
 }
 
 /** quantos dias pra frente agenda */
 const DIAS = 7
 /** o android limita quantos alarmes um app pode ter: fica nos primeiros */
-const MAX = 60
+const MAX = 100
 
 const quando = (dia: string, hhmm: string) => {
   const [h, m] = hhmm.split(':').map(Number)
@@ -79,35 +81,31 @@ export function planejarAvisos(d: DadosAvisos, cfg: ConfigAvisos, agora: Date): 
     }
   }
 
-  // resumo da manhã de cada dia
-  /** ração/areia que já avisou "acaba hoje" (não repete nos dias seguintes) */
-  const acabou = new Set<string>()
+  // resumo da manhã e o que falta fazer (tarde e noite), dia por dia
   for (let i = 0; i <= DIAS; i++) {
     const dia = dateKey(addDays(agora, i))
+    const ddmm = `${dia.slice(8)}/${dia.slice(5, 7)}`
+    const fazer = itemsForDate(d.routine, d.tasks, dia, hoje).filter((x) => !x.done && !x.skipped)
+    const nomes = (xs: typeof fazer) => {
+      const ord = [...xs].sort((a, b) => (a.time || '99').localeCompare(b.time || '99'))
+      const t = ord.slice(0, 5).map((x) => (x.time ? `${x.time} ${x.title}` : x.title)).join(', ')
+      return ord.length > 5 ? `${t} e +${ord.length - 5}` : t
+    }
+    const lembs = lembretesDoDia(d.lembretes, dia, hoje)
     const linhas: string[] = []
-    const semHora = d.tasks.filter((t) => !t.doneAt && t.date === dia && !t.time).map((t) => t.title)
-    if (semHora.length) linhas.push(`pra fazer: ${semHora.join(', ')}`)
-    const comHora = d.tasks.filter((t) => !t.doneAt && t.date === dia && t.time).sort((a, b) => (a.time ?? '').localeCompare(b.time ?? ''))
-    if (comHora.length) linhas.push(`com horário: ${comHora.map((t) => `${t.time} ${t.title}`).join(', ')}`)
-    // contas: no dia e na véspera
-    for (const b of d.bills) {
-      if (b.vence === dia) linhas.push(`${billLabel(b)} vence hoje`)
-      else if (b.vence === dateKey(addDays(parseKey(dia), 1))) linhas.push(`${billLabel(b)} vence amanhã`)
-    }
-    // ração/areia acabando e cuidados dos pets (a conta de quanto falta muda a cada dia)
-    if (d.pets) {
-      for (const l of lembretesCasa(d.despensa, d.pets, dia)) {
-        if (l.tela !== 'pets') continue
-        if (l.etiqueta === 'ração') {
-          if (acabou.has(l.id)) continue
-          if (l.dias <= 0) acabou.add(l.id)
-        }
-        linhas.push(l.texto)
-      }
-    }
-    if (linhas.length === 0) continue
-    // o título é do ponto de vista de quando o aviso chega (de manhã, no próprio dia)
-    out.push({ em: quando(dia, cfg.manha), titulo: `bom dia ♥ hoje, ${dia.slice(8)}/${dia.slice(5, 7)}`, texto: linhas.join(' · '), tela: 'dashboard' })
+    if (fazer.length) linhas.push(`pra fazer: ${nomes(fazer)}`)
+    for (const l of lembs) linhas.push(l.texto)
+    if (linhas.length) out.push({ em: quando(dia, cfg.manha), titulo: `bom dia ♥ hoje, ${ddmm}`, texto: linhas.join(' · '), tela: 'dashboard' })
+    // de tarde: o que falta + o que é urgente (quem abriu o app depois do resumo da manhã não perde). de noite: só o que falta
+    const urgente = lembs.filter((l) => l.tom === 'salmao').map((l) => l.texto)
+    HORAS_PENDENTES.forEach((h, k) => {
+      if (h <= cfg.manha) return
+      const falta = cfg.pendentes ? fazer : []
+      const extra = k === 0 ? urgente : []
+      if (!falta.length && !extra.length) return
+      const texto = [...(falta.length ? [nomes(falta)] : []), ...extra].join(' · ')
+      out.push({ em: quando(dia, h), titulo: falta.length ? `ainda pra hoje (${falta.length})` : 'lembrete do meaow', texto, tela: 'dashboard' })
+    })
   }
 
   return out

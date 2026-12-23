@@ -4,9 +4,9 @@ import type { ShopItem } from '../types'
 import { parseMoney } from '../lib'
 import { BlockBtn, Check, Field, Labeled, MoneyField, PixelCard, SubTitle, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
-import { casaAba, lembretesCasa, mesmoNome, poeNaLista } from '../casa'
-import { estoque, gramas, previsao } from '../erva'
-import type { Lembrete, Sugestao } from '../casa'
+import { casaAba, mesmoNome, poeNaLista } from '../casa'
+import type { Sugestao } from '../casa'
+import { type Lembrete, lembretesDoDia } from '../lembretes'
 
 /* ============================================================
    peças da casa usadas pela despensa e pelos pets:
@@ -220,31 +220,23 @@ export function CasaLista({ titulo, lista, setLista, secaoDe, secoes, onComprar,
   )
 }
 
-/** ~/: avisos da casa (mercado chegando, cuidado dos pets vencendo, ração acabando). some quando não tem nada */
+/** ~/: lembretes do dia (contas, salário, dinheiro acabando, pets, erva, despensa). some quando não tem nada */
 export function CasaLembretes() {
   const app = useApp()
-  const itens = useMemo(() => {
-    const xs = lembretesCasa(app.despensa, app.pets, app.today).filter((l) => app.petsLigado || l.tela !== 'pets')
-    // ~/erva: acabou (depois de ter comprado alguma vez) ou acaba dentro do aviso
-    const e = app.erva
-    const tem = estoque(e)
-    const prev = previsao(e, app.today)
-    if (!app.ervaLigada) return xs
-    if (e.compras.length && tem <= 0) xs.unshift({ id: 'erva', texto: 'a erva acabou', dias: -1, tom: 'salmao', etiqueta: 'erva', tela: 'erva', aba: '' })
-    else if (prev && prev.dias <= e.avisoDias)
-      xs.push({ id: 'erva', texto: `erva acaba ${prev.dias <= 0 ? 'hoje' : prev.dias === 1 ? 'amanhã' : `em ~${prev.dias} dias`} (${gramas(tem)})`, dias: prev.dias, tom: prev.dias <= 1 ? 'salmao' : 'neon', etiqueta: 'erva', tela: 'erva', aba: '' })
-    return xs.sort((a, b) => (a.tom === b.tom ? a.dias - b.dias : a.tom === 'salmao' ? -1 : 1))
-  }, [app.despensa, app.pets, app.erva, app.ervaLigada, app.petsLigado, app.today])
+  const itens = useMemo(
+    () => lembretesDoDia({ fin: app.fin, despensa: app.despensa, pets: app.petsLigado ? app.pets : null, erva: app.ervaLigada ? app.erva : null }, app.today, app.today),
+    [app.fin, app.despensa, app.pets, app.erva, app.ervaLigada, app.petsLigado, app.today],
+  )
   if (!itens.length) return null
   const abrir = (l: Lembrete) => {
-    if (l.tela !== 'erva') casaAba[l.tela] = l.aba
+    if ((l.tela === 'despensa' || l.tela === 'pets') && l.aba) casaAba[l.tela] = l.aba
     app.setView(l.tela)
   }
   return (
     <PixelCard
       title="lembretes"
       bodyClass="px-4 py-1"
-      help="avisos da despensa, dos pets e da erva: dia de mercado chegando, vacina ou remédio perto de vencer (ou atrasado), ração ou erva acabando. toque num aviso pra abrir."
+      help="o que vale lembrar hoje: contas vencendo ou atrasadas, o salário chegando, o dinheiro acabando antes do salário, vacina ou remédio dos pets, ração, areia ou erva acabando e coisas acabando na despensa. tudo isso também chega no resumo da manhã das notificações. toque num lembrete pra abrir."
     >
       {itens.map((l) => (
         <button

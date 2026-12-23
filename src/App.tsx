@@ -5,7 +5,7 @@ import { ABAS, abasDe, temaDe } from './data'
 import { CARD, Coracoes, Cursor } from './ui'
 import { AppContext, useApp, useAppStore } from './store'
 import { cloudSignedIn, initialSync, startCloud, useCloudStatus } from './cloud'
-import { agendarAvisos, cancelarAvisos, exitApp, onAppResume, onAvisoTocado, onBackButton, setStatusBarColor } from './native'
+import { agendarAvisos, cancelarAvisos, exitApp, onAppResume, onAvisoTocado, onBackButton, pedirPermissaoAvisos, setStatusBarColor } from './native'
 import { AVISOS_PADRAO, planejarAvisos } from './avisos'
 import { Dashboard } from './screens/Dashboard'
 import { CronScreen } from './screens/Cron'
@@ -417,19 +417,25 @@ function useAvisos() {
   const irPara = useRef(app.setView)
   irPara.current = app.setView
   useEffect(() => onAvisoTocado((tela) => irPara.current(tela as View)), [])
+  // avisos ligados (o padrão): pede a permissão do celular ao abrir (o android só pergunta uma vez)
+  useEffect(() => {
+    if (cfg.ligado) void pedirPermissaoAvisos().then((ok) => ok && setVolta((v) => v + 1))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cfg.ligado])
   const pets = app.petsLigado ? app.pets : null
+  const erva = app.ervaLigada ? app.erva : null
   useEffect(() => {
     if (!cfg.ligado) {
       void cancelarAvisos()
       return
     }
     const t = setTimeout(() => {
-      const lista = planejarAvisos({ tasks: app.tasks, routine: app.routine, bills: app.fin.bills, pets, despensa: app.despensa }, cfg, new Date())
+      const lista = planejarAvisos({ tasks: app.tasks, routine: app.routine, lembretes: { fin: app.fin, despensa: app.despensa, pets, erva } }, cfg, new Date())
       void agendarAvisos(lista)
     }, 1500)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [app.tasks, app.routine, app.fin.bills, pets, app.despensa, cfg.ligado, cfg.manha, cfg.antes, cfg.rotina, volta])
+  }, [app.tasks, app.routine, app.fin, pets, erva, app.despensa, cfg.ligado, cfg.manha, cfg.antes, cfg.rotina, cfg.pendentes, volta, app.today])
 }
 
 function Shell() {
