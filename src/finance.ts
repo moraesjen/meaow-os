@@ -274,6 +274,66 @@ export function lancadoErrado(f: FinanceState, n: { kind: Entry['kind']; desc: s
   )
 }
 
+/* ---------------- a diferença pro banco: o que pode explicar (o app procura sozinho) ---------------- */
+
+export interface Suspeito {
+  /** o que fazer: apagar estes lançamentos deixa o saldo igual ao do banco */
+  ids: string[]
+  motivo: 'ajuste' | 'duplicado' | 'conta' | 'igual' | 'ajustes'
+  texto: string
+}
+
+const mesmoLanc = (a: Entry, b: Entry) =>
+  a.id !== b.id && a.kind === b.kind && Math.abs(a.valor - b.valor) < 0.005 && norm(a.desc) === norm(b.desc) && Math.abs(parseKey(a.date).getTime() - parseKey(b.date).getTime()) <= 3 * 86_400_000
+
+/**
+ * o app tem `diff` a menos (ou a mais) que o banco: procura o que, apagado, deixa igual.
+ * - um ajuste "sem categoria" do mesmo valor (os gastos foram anotados depois e contaram 2x)
+ * - um lançamento repetido (anotado 2x)
+ * - uma conta paga do mesmo valor (já tinha saído antes de anotar)
+ * - a soma dos ajustes sem categoria do mês
+ */
+export function suspeitosDiferenca(f: FinanceState, diff: number, today: string): Suspeito[] {
+  const alvo = round2(Math.abs(diff))
+  if (alvo < 0.01) return []
+  // app com menos que o banco: sobrou saída. com mais: sobrou entrada
+  const kind: Entry['kind'] = diff > 0 ? 'gasto' : 'entrada'
+  const desde = dateKey(addDays(parseKey(today), -45))
+  const recentes = f.entries.filter((e) => e.kind === kind && e.date >= desde && !isInitial(e) && !isCorrecao(e) && e.id !== PRE_ID)
+  const igual = (v: number) => Math.abs(v - alvo) < 0.005
+  const out: Suspeito[] = []
+  const data = (e: Entry) => shortKey(e.date)
+  for (const e of recentes) {
+    if (!igual(e.valor)) continue
+    const abertoGasto = kind === 'gasto' ? isOpenAdjust(e) : isOpenIncomeAdjust(e)
+    const gemeo = recentes.find((x) => mesmoLanc(e, x))
+    if (abertoGasto)
+      out.push({
+        ids: [e.id],
+        motivo: 'ajuste',
+        texto: `o ajuste ${kind === 'gasto' ? 'pra menos' : 'pra mais'} de ${data(e)} (${moeda(e.valor)} sem ${kind === 'gasto' ? 'categoria' : 'origem'}) tem o valor exato da diferença. se depois você anotou ${kind === 'gasto' ? 'os gastos' : 'as entradas'} desse dinheiro, contou 2x: dá pra tirar o ajuste.`,
+      })
+    else if (gemeo && !out.some((o) => o.ids.includes(gemeo.id)))
+      out.push({ ids: [e.id], motivo: 'duplicado', texto: `"${e.desc}" de ${moeda(e.valor)} aparece 2x (${data(gemeo)} e ${data(e)}): parece anotado repetido.` })
+    else if (e.origem?.tipo === 'conta')
+      out.push({ ids: [e.id], motivo: 'conta', texto: `a conta "${e.desc}" (${moeda(e.valor)}, ${data(e)}) tem o valor exato da diferença: ela já tinha saído antes de você anotar? dá pra tirar o lançamento e ela continua paga.` })
+    else if (!gemeo) out.push({ ids: [e.id], motivo: 'igual', texto: `"${e.desc}" (${moeda(e.valor)}, ${data(e)}) tem o valor exato da diferença: foi anotado a mais?` })
+  }
+  // vários ajustes sem categoria que juntos dão a diferença
+  const abertos = recentes.filter((e) => (kind === 'gasto' ? isOpenAdjust(e) : isOpenIncomeAdjust(e)))
+  if (abertos.length > 1 && igual(round2(sum(abertos.map((e) => e.valor)))))
+    out.push({ ids: abertos.map((e) => e.id), motivo: 'ajustes', texto: `os ${abertos.length} ajustes sem ${kind === 'gasto' ? 'categoria' : 'origem'} dos últimos dias somam exatamente a diferença: se você anotou tudo depois, eles contaram 2x.` })
+  // os mais prováveis primeiro
+  const ordem = { ajuste: 0, ajustes: 1, duplicado: 2, conta: 3, igual: 4 }
+  return out.sort((a, b) => ordem[a.motivo] - ordem[b.motivo]).slice(0, 4)
+}
+
+/** apaga só os lançamentos (sem desfazer o que eles fizeram: a conta continua paga, por exemplo) */
+export const apagarLancamentos = (f: FinanceState, ids: string[]): FinanceState => ({ ...f, entries: f.entries.filter((e) => !ids.includes(e.id)) })
+
+const shortKey = (k: string) => k.slice(5).split('-').reverse().join('/')
+const moeda = (v: number) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
 /** ajuste que tirou dinheiro sem dizer com o quê (o "saldo inicial" não conta: são gastos de antes do app) */
 export const isOpenAdjust = (e: Entry) => e.kind === 'gasto' && e.origem?.tipo === 'ajuste' && !e.origem.correcao && e.desc !== 'saldo inicial' && !e.id.startsWith('ini-') && !e.id.startsWith(PRE_ID)
 

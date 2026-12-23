@@ -15,6 +15,8 @@ import {
   isOpenIncomeAdjust,
   ajusteViraCorrecao,
   corrigirSaldo,
+  suspeitosDiferenca,
+  apagarLancamentos,
   corrigirLancamento,
   pareceDigitacao,
   valorCorrigido,
@@ -602,6 +604,8 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
   // a diferença encaixa num lançamento dos últimos dias digitado errado (100 em vez de 1000)? o app já corrige ele
   const achado = (falta || sobra) && !neutro && parts.length === 0 ? pareceDigitacao(app.fin, diff, app.today) : null
   const typo = achado && achado.id !== naoEra ? achado : null
+  // não é digitação: procura o que explica a diferença (ajuste que contou 2x, lançamento repetido, conta que já tinha saído)
+  const suspeitos = (falta || sobra) && !typo && parts.length === 0 ? suspeitosDiferenca(app.fin, diff, app.today) : []
   const lembrado = round2(sum(parts.map((p) => p.valor)))
   const resto = round2(Math.max(0, Math.abs(diff) - lembrado))
   const recs = app.fin.receivables.filter((r) => !parts.some((p) => p.receivableId === r.id))
@@ -669,6 +673,34 @@ function AdjustForm({ c, onDone }: { c: FinanceCalc; onDone: () => void }) {
             não foi erro
           </TxtBtn>
         </div>
+      )}
+      {v.trim() && suspeitos.length > 0 && (
+        <div className="moldura bg-salmao/30 p-2 text-[11px]">
+          <p className="font-bold">
+            achei o que pode explicar {falta ? 'os' : 'os'} {brl(Math.abs(diff))} de diferença:
+          </p>
+          {suspeitos.map((x) => (
+            <div key={x.ids.join()} className="mt-2 border-t border-dashed border-linha/60 pt-2">
+              <p>{x.texto}</p>
+              <TxtBtn
+                className="mt-1"
+                onClick={() => {
+                  app.commitFin(apagarLancamentos(app.fin, x.ids), `[ ok ] tirado: agora o app bate com o banco`)
+                  onDone()
+                }}
+              >
+                {x.ids.length > 1 ? 'tirar esses ajustes' : x.motivo === 'duplicado' ? 'apagar o repetido' : 'tirar esse lançamento'}
+              </TxtBtn>
+            </div>
+          ))}
+          <p className="mt-2 text-tinta-suave">não é nada disso? então salve do jeito de baixo.</p>
+        </div>
+      )}
+      {v.trim() && (falta || sobra) && !typo && suspeitos.length === 0 && Math.abs(diff) >= 20 && (
+        <p className="text-[11px] text-tinta-suave">
+          não achei um lançamento com esse valor exato. no extrato, do lado de cada dia aparece o saldo daquele dia: compare com o app do banco pra achar o dia em que a
+          diferença começou.
+        </p>
       )}
       {v.trim() && (falta || sobra) && !typo && neutro && (
         <div className="text-[11px]">
