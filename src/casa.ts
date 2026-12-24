@@ -434,4 +434,4 @@ export function lembretesCasa(d: PantryData, p: PetsData, hoje: string): Lembret
 }
 
 /** aba em que cada tela abre: o ~/ manda abrir direto na certa e cada tela lembra a última aberta */
-export const casaAba: { despensa: string; pets: string } = { despensa: 'lista', pets: 'pets' }
+export const casaAba: { despensa: string; pets: string; topo: 'despensa' | 'tarefas' } = { despensa: 'lista', pets: 'pets', topo: 'despensa' }

@@ -430,12 +430,12 @@ function useAvisos() {
       return
     }
     const t = setTimeout(() => {
-      const lista = planejarAvisos({ tasks: app.tasks, routine: app.routine, lembretes: { fin: app.fin, despensa: app.despensa, pets, erva, listas: app.listas } }, cfg, new Date())
+      const lista = planejarAvisos({ tasks: app.tasks, routine: app.routine, lembretes: { fin: app.fin, despensa: app.despensa, pets, erva, listas: app.listas, tarefasCasa: app.tarefasCasa, eu: app.profile.name } }, cfg, new Date())
       void agendarAvisos(lista)
     }, 1500)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [app.tasks, app.routine, app.fin, pets, erva, app.despensa, app.listas, cfg.ligado, cfg.manha, cfg.antes, cfg.rotina, cfg.pendentes, volta, app.today])
+  }, [app.tasks, app.routine, app.fin, pets, erva, app.despensa, app.listas, app.tarefasCasa, app.profile.name, cfg.ligado, cfg.manha, cfg.antes, cfg.rotina, cfg.pendentes, volta, app.today])
 }
 
 function Shell() {

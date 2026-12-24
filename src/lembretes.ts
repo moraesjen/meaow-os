@@ -1,6 +1,7 @@
 import type { FinanceState, PantryData, PetsData, View } from './types'
 import type { ErvaData } from './erva'
 import { type Lista, contagem, diasPara, listaAberta } from './listas'
+import { type CasaTarefas, limite, nomeQuem } from './tarefasCasa'
 import { addDays, dateKey, parseKey, shortDate } from './lib'
 import { casaQuando, lembretesCasa, sugestoesMercado } from './casa'
 import { estoque, gramas, previsao } from './erva'
@@ -37,6 +38,9 @@ export interface DadosLembretes {
   erva: ErvaData | null
   /** ~/listas (as com prazo) */
   listas?: Lista[]
+  /** ~/casa > tarefas e o nome de quem usa o app (pra "eu") */
+  tarefasCasa?: CasaTarefas
+  eu?: string
 }
 
 const quandoTxt = (n: number) => (n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`)
@@ -122,6 +126,20 @@ export function lembretesDoDia(d: DadosLembretes, dia: string, hoje: string): Le
     if (n < 0 && ehHoje) out.push({ id: `lista-${l.id}`, texto: `lista "${l.titulo}": o prazo passou${falta}`, dias: n, tom: 'salmao', etiqueta: 'lista', tela: 'listas' })
     else if (n === 0 || n === 1 || n === 3 || n === 7 || (ehHoje && n >= 0 && n <= 7))
       out.push({ id: `lista-${l.id}`, texto: `lista "${l.titulo}": ${n === 0 ? 'o prazo é hoje' : n === 1 ? 'o prazo é amanhã' : `faltam ${n} dias pro prazo`}${falta}`, dias: n, tom: n <= 1 ? 'salmao' : 'neon', etiqueta: 'lista', tela: 'listas' })
+  }
+
+  // tarefas da casa: as do dia (com o nome de quem faz) e, hoje, as atrasadas
+  const tc = d.tarefasCasa
+  if (tc) {
+    const quem = (q: string) => nomeQuem(tc, q, d.eu ?? 'eu')
+    const lista = (xs: typeof tc.tarefas) => xs.map((t) => `${t.titulo} (${quem(t.quem)})`).join(', ')
+    const abertas = tc.tarefas.filter((t) => !t.feita)
+    const atrasadas = ehHoje ? abertas.filter((t) => limite(t) < dia) : []
+    const doDia = abertas.filter((t) => (ehHoje ? t.dia <= dia && limite(t) >= dia : t.dia === dia))
+    const prazoNoDia = ehHoje ? [] : abertas.filter((t) => t.dia < dia && limite(t) === dia)
+    if (atrasadas.length) out.push({ id: 'casa-atrasadas', texto: `casa: ${atrasadas.length === 1 ? 'atrasada' : `${atrasadas.length} atrasadas`}: ${lista(atrasadas)}`, dias: -1, tom: 'salmao', etiqueta: 'casa', tela: 'despensa' })
+    if (doDia.length) out.push({ id: 'casa-hoje', texto: `casa: ${lista(doDia)}`, dias: 0, tom: 'neon', etiqueta: 'casa', tela: 'despensa' })
+    if (prazoNoDia.length) out.push({ id: 'casa-prazo', texto: `casa, prazo hoje: ${lista(prazoNoDia)}`, dias: 0, tom: 'salmao', etiqueta: 'casa', tela: 'despensa' })
   }
 
   // primeiro o que já passou da hora (salmão), depois o que vence antes

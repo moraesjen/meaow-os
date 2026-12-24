@@ -12,7 +12,7 @@ export type View =
   | 'notas'
   | 'nota_editor'
   | 'financas'
-  | 'despensa' // ~/despensa: o que tem em casa e a lista do mercado
+  | 'despensa' // ~/casa: a despensa (o que tem em casa e a lista do mercado) e as tarefas da casa
   | 'pets' // ~/pets: cada pet, ração, coisas, compras e saúde
   | 'erva' // ~/erva: estoque em gramas, becks, compras e quanto gasta por mês
   | 'listas' // ~/listas: listas livres estilo listography (assistindo, coleções, metas, favoritos)

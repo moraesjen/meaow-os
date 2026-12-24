@@ -1233,7 +1233,7 @@ function ApagarCard() {
     { id: 'habitos', nome: 'hábitos', desc: 'os hábitos e todas as marcações' },
     { id: 'diario', nome: 'diário', desc: 'todos os logs e humores' },
     { id: 'notas', nome: 'notas', desc: 'todas as notas e a nota rápida' },
-    { id: 'despensa', nome: 'despensa', desc: 'itens, compras e a lista' },
+    { id: 'despensa', nome: 'casa', desc: 'despensa, lista do mercado e tarefas da casa' },
     ...(app.petsLigado ? [{ id: 'pets' as const, nome: 'pets', desc: 'pets, ração, coisas, saúde e compras' }] : []),
     ...(app.ervaLigada ? [{ id: 'erva' as const, nome: 'erva', desc: 'compras, becks e pesagens' }] : []),
     { id: 'tudo', nome: 'tudo', desc: 'o app inteiro do zero, com nome, foto e jornada (tema e fonte ficam)' },

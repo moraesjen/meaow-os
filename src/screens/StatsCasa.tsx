@@ -323,7 +323,7 @@ export function CasaView() {
           </div>
         </div>
         {maisComprados.length === 0 ? (
-          <p className="mt-3 text-sm text-tinta-suave">// marque compras na lista de ./despensa e elas aparecem aqui</p>
+          <p className="mt-3 text-sm text-tinta-suave">// marque compras na lista de ./casa (despensa) e elas aparecem aqui</p>
         ) : (
           <>
             <SubTitle>o que você mais compra</SubTitle>

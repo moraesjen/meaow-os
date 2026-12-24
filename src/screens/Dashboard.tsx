@@ -28,7 +28,7 @@ const ATALHOS: { v: View; label: string; icone: IconeId }[] = [
   { v: 'stats', label: 'progresso', icone: 'grafico' },
   // a casa
   { v: 'financas', label: 'finanças', icone: 'porquinho' },
-  { v: 'despensa', label: 'despensa', icone: 'geladeira' },
+  { v: 'despensa', label: 'casa', icone: 'geladeira' },
   { v: 'pets', label: 'pets', icone: 'patinha' },
   { v: 'erva', label: 'erva', icone: 'folha' },
 ]

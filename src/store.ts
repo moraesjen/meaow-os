@@ -4,6 +4,7 @@ import { calcFinance, currentEnd, encaixarInicio, migrateFinance, turnDue } from
 import { defaultDespensa, defaultPets, fixDespensa, fixPets } from './casa'
 import { defaultErva, fixErva } from './erva'
 import { fixListas, type Lista } from './listas'
+import { type CasaTarefas, defaultTarefasCasa, fixTarefasCasa, limparFeitas } from './tarefasCasa'
 import { avisarAgora } from './native'
 import { PIXEL_VERSAO, pixelarFoto } from './device'
 import type { ErvaData } from './erva'
@@ -259,6 +260,10 @@ export function useAppStore() {
   const [listasRaw, setListasRaw] = usePersisted<Lista[]>('listas', [])
   const listas = useMemo(() => fixListas(listasRaw), [listasRaw])
   const setListas = useCallback((f: (ls: Lista[]) => Lista[]) => setListasRaw((r) => f(fixListas(r))), [setListasRaw])
+  // ~/casa > tarefas: tarefas domésticas com quem mora junto
+  const [tarefasCasaRaw, setTarefasCasaRaw] = usePersisted<CasaTarefas>('tarefasCasa', defaultTarefasCasa)
+  const tarefasCasa = useMemo(() => fixTarefasCasa(tarefasCasaRaw), [tarefasCasaRaw])
+  const setTarefasCasa = useCallback((f: (c: CasaTarefas) => CasaTarefas) => setTarefasCasaRaw((r) => f(fixTarefasCasa(r))), [setTarefasCasaRaw])
   const erva = useMemo(() => fixErva(ervaRaw), [ervaRaw])
   const setErva = (v: ErvaData | ((p: ErvaData) => ErvaData)) => setErvaRaw((r) => (typeof v === 'function' ? v(fixErva(r)) : v))
 
@@ -699,6 +704,11 @@ export function useAppStore() {
     setMeta((m) => ({ ...m, lastBoot: todayKey() }))
   }
 
+  // as tarefas da casa feitas (que não repetem) saem da lista depois de uns dias
+  useEffect(() => {
+    setTarefasCasaRaw((r) => limparFeitas(fixTarefasCasa(r), today))
+  }, [today, setTarefasCasaRaw])
+
   /** primeiro dia com dados: o mais antigo entre o registrado e os próprios dados (num aparelho novo, o histórico aparece) */
   const since = useMemo(() => {
     let s = meta.since ?? today
@@ -767,7 +777,7 @@ export function useAppStore() {
   const apagarDados = (areas: AreaDados[]) => {
     const tem = (a: AreaDados) => areas.includes(a) || areas.includes('tudo')
     // guarda como estava, pro [ desfazer ]
-    const antes = { routine, tasks, taskArchive, habits, habitWeeks, diary, notes, quickNote, finRaw, despensaRaw, petsRaw, ervaRaw, xp, xpLog, profile, meta }
+    const antes = { routine, tasks, taskArchive, habits, habitWeeks, diary, notes, quickNote, finRaw, despensaRaw, tarefasCasaRaw, petsRaw, ervaRaw, xp, xpLog, profile, meta }
     if (tem('cron')) {
       setRoutine([])
       setTasks([])
@@ -783,7 +793,10 @@ export function useAppStore() {
       setQuickNote('')
     }
     if (tem('financas')) setFinRaw(migrateFinance(null, today))
-    if (tem('despensa')) setDespensaRaw(defaultDespensa())
+    if (tem('despensa')) {
+      setDespensaRaw(defaultDespensa())
+      setTarefasCasaRaw(defaultTarefasCasa())
+    }
     if (tem('pets')) setPetsRaw(defaultPets())
     if (tem('erva')) setErvaRaw(defaultErva)
     if (areas.includes('tudo')) {
@@ -803,6 +816,7 @@ export function useAppStore() {
       setQuickNote(antes.quickNote)
       setFinRaw(antes.finRaw)
       setDespensaRaw(antes.despensaRaw)
+      setTarefasCasaRaw(antes.tarefasCasaRaw)
       setPetsRaw(antes.petsRaw)
       setErvaRaw(antes.ervaRaw)
       setXp(antes.xp)
@@ -821,6 +835,8 @@ export function useAppStore() {
     veioVoltando,
     listas,
     setListas,
+    tarefasCasa,
+    setTarefasCasa,
     // dados
     xp,
     level,

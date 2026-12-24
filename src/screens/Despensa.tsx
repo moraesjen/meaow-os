@@ -4,6 +4,7 @@ import { addEntry, removeEntry } from '../finance'
 import { brl, shortDate, uid } from '../lib'
 import { BlockBtn, Check, ConfirmDelete, Field, Labeled, PixelCard, ScreenHeader, Segmented, Tag, TxtBtn } from '../ui'
 import { useApp } from '../store'
+import { TarefasCasaTab } from './TarefasCasa'
 import {
   adivinhaLugar,
   CASA_LUGARES,
@@ -302,7 +303,32 @@ function DespListaTab() {
   )
 }
 
+/** ~/casa: a despensa (lista do mercado + o que tem em casa) e as tarefas da casa */
 export function DespensaScreen() {
+  const app = useApp()
+  const [topo, setTopoRaw] = useState<'despensa' | 'tarefas'>(() => casaAba.topo)
+  const setTopo = (t: 'despensa' | 'tarefas') => {
+    casaAba.topo = t
+    setTopoRaw(t)
+  }
+  const praHoje = app.tarefasCasa.tarefas.filter((t) => !t.feita && t.dia <= app.today).length
+  return (
+    <div className="space-y-4">
+      <ScreenHeader path={topo === 'tarefas' ? '~/casa/tarefas' : '~/casa/despensa'} onBack={app.voltar} />
+      <Segmented
+        options={[
+          { id: 'despensa', label: 'despensa' },
+          { id: 'tarefas', label: praHoje ? `tarefas (${praHoje})` : 'tarefas' },
+        ]}
+        value={topo}
+        onChange={setTopo}
+      />
+      {topo === 'tarefas' ? <TarefasCasaTab /> : <DespensaParte />}
+    </div>
+  )
+}
+
+function DespensaParte() {
   const app = useApp()
   const d = app.despensa
   const [aba, setAbaRaw] = useState<DespAba>(() => (casaAba.despensa === 'casa' ? 'casa' : 'lista'))
@@ -312,9 +338,9 @@ export function DespensaScreen() {
   }
   const faltando = d.itens.filter((i) => i.estado !== 'tem').length
   return (
-    <div className="space-y-4">
-      <ScreenHeader path="~/despensa" onBack={app.voltar} />
+    <>
       <Segmented
+        flat
         options={[
           { id: 'lista', label: d.lista.length ? `lista (${d.lista.length})` : 'lista' },
           { id: 'casa', label: faltando ? `em casa (${faltando} faltando)` : 'em casa' },
@@ -323,6 +349,6 @@ export function DespensaScreen() {
         onChange={setAba}
       />
       {aba === 'lista' ? <DespListaTab /> : <DespCasaTab />}
-    </div>
+    </>
   )
 }
