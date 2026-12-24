@@ -56,24 +56,24 @@ export type MolduraNova = {
   sobra?: number
 }
 export const MOLDURAS_NOVAS: MolduraNova[] = [
-  { id: 'n-lacinho', nome: 'lacinho pastel', src: novo('molduras/px-lacinho.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: true, nitida: true, veu: 0, sobra: 14 },
+  { id: 'n-lacinho', nome: 'lacinho pastel', src: novo('molduras/px-lacinho.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: true, nitida: true, veu: 0, sobra: 12 },
   // (guirlanda e xadrez com laço saíram: ficavam tortas)
-  { id: 'n-gatinhos', nome: 'gatinhos', src: novo('molduras/m4.png'), buraco: [12.3, 10.8, 75.7, 76.2], redonda: true },
-  { id: 'n-coelho', nome: 'jardim do coelho', src: novo('molduras/m5.png'), buraco: [10.8, 14.9, 79.5, 77.4] },
+  { id: 'n-gatinhos', nome: 'gatinhos', src: novo('molduras/px-gatinhos.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: true, nitida: true, veu: 0, sobra: 12 },
+  { id: 'n-coelho', nome: 'jardim do coelho', src: novo('molduras/m5.png'), buraco: [10.8, 14.9, 79.5, 77.4], sobra: 2 },
 ]
 /** molduras antigas que ganharam desenho novo (no visual clássico volta o de código) */
 /** molduras antigas que ganharam desenho novo em pixel art (ferramentas/molduras/gerar.py; no visual clássico volta o de código) */
 export const MOLDURAS_REDESENHADAS: Record<string, MolduraNova> = {
-  gatinho: { id: 'gatinho', nome: 'gatinho', src: novo('molduras/px-gatinho.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: false, nitida: true, veu: 0, sobra: 14 },
-  estrelas: { id: 'estrelas', nome: 'estrelas', src: novo('molduras/px-estrelas.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: false, nitida: true, veu: 0, sobra: 14 },
-  coracoes: { id: 'coracoes', nome: 'coracoes', src: novo('molduras/px-coracoes.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: false, nitida: true, veu: 0, sobra: 14 },
-  flores: { id: 'flores', nome: 'flores', src: novo('molduras/px-flores.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: false, nitida: true, veu: 0, sobra: 14 },
-  nuvem: { id: 'nuvem', nome: 'nuvem', src: novo('molduras/px-nuvem.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: true, nitida: true, veu: 0, sobra: 14 },
-  moedas: { id: 'moedas', nome: 'moedas', src: novo('molduras/px-moedas.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: false, nitida: true, veu: 0, sobra: 14 },
-  laco: { id: 'laco', nome: 'laco', src: novo('molduras/px-laco.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: false, nitida: true, veu: 0, sobra: 14 },
-  coroa: { id: 'coroa', nome: 'coroa', src: novo('molduras/px-coroa.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: false, nitida: true, veu: 0, sobra: 14 },
-  coracao: { id: 'coracao', nome: 'coracao', src: novo('molduras/px-coracao.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: false, nitida: true, veu: 0, sobra: 14 },
-  retro: { id: 'retro', nome: 'retro', src: novo('molduras/px-retro.png'), buraco: [20.0, 25.0, 60.0, 60.0], redonda: false, nitida: true, veu: 0, sobra: 14 },
+  gatinho: { id: 'gatinho', nome: 'gatinho', src: novo('molduras/px-gatinho.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
+  estrelas: { id: 'estrelas', nome: 'estrelas', src: novo('molduras/px-estrelas.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
+  coracoes: { id: 'coracoes', nome: 'coracoes', src: novo('molduras/px-coracoes.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
+  flores: { id: 'flores', nome: 'flores', src: novo('molduras/px-flores.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
+  nuvem: { id: 'nuvem', nome: 'nuvem', src: novo('molduras/px-nuvem.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: true, nitida: true, veu: 0, sobra: 12 },
+  moedas: { id: 'moedas', nome: 'moedas', src: novo('molduras/px-moedas.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
+  laco: { id: 'laco', nome: 'laco', src: novo('molduras/px-laco.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
+  coroa: { id: 'coroa', nome: 'coroa', src: novo('molduras/px-coroa.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
+  coracao: { id: 'coracao', nome: 'coracao', src: novo('molduras/px-coracao.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
+  retro: { id: 'retro', nome: 'retro', src: novo('molduras/px-retro.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
 }
 
 /** papéis novos das notas (repetem no fundo) */
