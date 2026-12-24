@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { DiaryEntry, MoodId } from '../types'
-import { addDays, brl, dateKey, dayStat, marksBetween, norm, parseKey, shortDate, weekLabel, weekStart } from '../lib'
+import { addDays, brl, dateKey, dayStat, diasDoHabito, marksBetween, norm, parseKey, shortDate, weekLabel, weekStart } from '../lib'
 import type { DayStat } from '../lib'
-import { DIAS, TODOS_HUMORES } from '../data'
+import { DIAS, TODOS_HUMORES, daysLabel } from '../data'
 import { Badge, CARD, Emoticon, HpBar, PixelCard, ScreenHeader, Segmented, SubTitle, Tag, TxtBtn, WithHelp } from '../ui'
 import { useApp } from '../store'
 import { CasaView, GastosView, statsAba } from './StatsCasa'
@@ -229,7 +229,7 @@ function HabitsProgress() {
           else break
         }
         return (
-          <PixelCard key={h.id} title={h.name} action={<Tag>{h.period === 'fds' ? 'fim de semana' : 'seg a sex'}</Tag>}>
+          <PixelCard key={h.id} title={h.name} action={<Tag>{daysLabel(diasDoHabito(h))}</Tag>}>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <HpBar value={h.checks} max={h.goal} segments={Math.max(1, h.goal)} />
               <b>

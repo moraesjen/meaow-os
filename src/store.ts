@@ -17,6 +17,7 @@ import {
   norm,
   nowHMS,
   periodToday,
+  habitoNoDia,
   rollWeek,
   shortDate,
   todayKey,
@@ -388,7 +389,7 @@ export function useAppStore() {
 
   const period = periodToday(now)
   const todayItems = useMemo(() => itemsForDate(routine, tasks, today, today), [routine, tasks, today])
-  const todayHabits = habits.filter((h) => h.name.trim() && h.period === period)
+  const todayHabits = habits.filter((h) => h.name.trim() && habitoNoDia(h, now))
   const habitDoneToday = (h: Habit) => h.lastMark === today || h.checks >= h.goal
   const itemsDone = todayItems.filter((i) => i.done).length
   const totalItems = todayItems.length + todayHabits.length

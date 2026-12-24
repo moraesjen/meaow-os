@@ -68,7 +68,7 @@ export interface DayItem {
 
 /* ---------------- hábitos ---------------- */
 
-/** Hábitos de dia útil ficam invisíveis no fim de semana e vice-versa */
+/** (antigo) seg a sex ou fim de semana. hoje cada hábito escolhe os dias (`days`); sem `days`, vale o período */
 export type HabitPeriod = 'seg-sex' | 'fds'
 
 export interface Habit {
@@ -77,6 +77,8 @@ export interface Habit {
   category: string
   goal: number // meta semanal (1–7)
   period: HabitPeriod
+  /** dias em que o hábito aparece (0 = dom … 6 = sáb). sem nada: os do período antigo */
+  days?: number[]
   /** false = vale só nesta semana/fds e some na virada */
   repeat: boolean
   checks: number
@@ -92,7 +94,7 @@ export interface HabitWeek {
   weekStart: string
   label: string // ex: "semana 2 de novembro"
   /** id: do hábito (versões antigas não guardavam; aí vale o nome) */
-  items: (Pick<Habit, 'name' | 'category' | 'period' | 'goal' | 'checks' | 'stars'> & { id?: string })[]
+  items: (Pick<Habit, 'name' | 'category' | 'period' | 'days' | 'goal' | 'checks' | 'stars'> & { id?: string })[]
 }
 
 /* ---------------- diário / notas / perfil ---------------- */

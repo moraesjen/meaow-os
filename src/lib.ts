@@ -171,11 +171,19 @@ export const marksBetween = (h: Habit, from: string, to: string) => (h.history ?
 
 export const periodToday = (now: Date): HabitPeriod => (isWeekend(now) ? 'fds' : 'seg-sex')
 
-/** dias restantes (contando hoje) para cumprir a meta do período */
-export function remainingDays(period: HabitPeriod, now: Date) {
-  const d = now.getDay()
-  if (period === 'seg-sex') return d >= 1 && d <= 5 ? 6 - d : 0
-  return d === 6 ? 2 : d === 0 ? 1 : 0
+/** os dias em que o hábito aparece (0 = dom … 6 = sáb): os escolhidos ou, nos hábitos antigos, os do período */
+export const diasDoHabito = (h: Pick<Habit, 'days' | 'period'>): number[] => (h.days && h.days.length ? h.days : h.period === 'fds' ? [0, 6] : [1, 2, 3, 4, 5])
+
+/** o hábito aparece nesse dia? */
+export const habitoNoDia = (h: Pick<Habit, 'days' | 'period'>, d: Date) => diasDoHabito(h).includes(d.getDay())
+
+/** dias que ainda sobram nesta semana (contando hoje) pra cumprir a meta. a semana vai de seg a dom */
+export function remainingDays(h: Pick<Habit, 'days' | 'period'>, now: Date) {
+  const dias = diasDoHabito(h)
+  const hoje = (now.getDay() + 6) % 7 // seg = 0 … dom = 6
+  let n = 0
+  for (let i = hoje; i < 7; i++) if (dias.includes((i + 1) % 7)) n++
+  return n
 }
 
 /** Virada de semana: arquiva o snapshot e zera o progresso */
@@ -186,7 +194,7 @@ export function rollWeek(habits: Habit[], prevWeekStart: string): { habits: Habi
         id: uid(),
         weekStart: prevWeekStart,
         label: weekLabel(parseKey(prevWeekStart)),
-        items: live.map(({ id, name, category, period, goal, checks, stars }) => ({ id, name, category, period, goal, checks, stars })),
+        items: live.map(({ id, name, category, period, days, goal, checks, stars }) => ({ id, name, category, period, days, goal, checks, stars })),
       }
     : null
   return {

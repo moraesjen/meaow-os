@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { Habit } from '../types'
-import { addDays, dateKey, isWeekend, uid, weekStart } from '../lib'
-import { DIAS } from '../data'
-import { BlockBtn, ConfirmDelete, Field, Labeled, PixelCard, ScreenHeader, Segmented, Stepper, TxtBtn } from '../ui'
+import { addDays, dateKey, diasDoHabito, uid, weekStart } from '../lib'
+import { DIAS, daysLabel } from '../data'
+import { BlockBtn, ConfirmDelete, DayChips, Field, Labeled, PixelCard, ScreenHeader, Segmented, Stepper, TxtBtn } from '../ui'
 import { useApp } from '../store'
 
 /* ============================================================
@@ -13,7 +13,8 @@ import { useApp } from '../store'
 function HabitDays({ h }: { h: Habit }) {
   const app = useApp()
   const ws = weekStart(app.now)
-  const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i)).filter((d) => isWeekend(d) === (h.period === 'fds'))
+  const dias = diasDoHabito(h)
+  const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i)).filter((d) => dias.includes(d.getDay()))
   return (
     <div className="flex flex-wrap gap-1.5">
       {days.map((d) => {
@@ -47,7 +48,7 @@ function HabitItem({ h, startOpen }: { h: Habit; startOpen?: boolean }) {
   const [open, setOpen] = useState(Boolean(startOpen))
   const patch = (p: Partial<Habit>) => app.setHabits((prev) => prev.map((x) => (x.id === h.id ? { ...x, ...p } : x)))
   if (!open) {
-    const meta = [h.category, `${h.goal}x/sem`, h.period === 'fds' ? 'fim de semana' : 'seg a sex', h.repeat ? '' : 'só esta semana'].filter(Boolean).join(' · ')
+    const meta = [h.category, `${h.goal}x/sem`, daysLabel(diasDoHabito(h)), h.repeat ? '' : 'só esta semana'].filter(Boolean).join(' · ')
     return (
       <button
         type="button"
@@ -80,21 +81,21 @@ function HabitItem({ h, startOpen }: { h: Habit; startOpen?: boolean }) {
           <Stepper
             value={h.goal}
             min={1}
-            max={7}
+            max={Math.max(1, diasDoHabito(h).length)}
             suffix="x"
             onChange={(goal) => patch({ goal, checks: Math.min(h.checks + h.stars, goal), stars: Math.max(0, h.checks + h.stars - goal) })}
           />
         </Labeled>
       </div>
-      <Labeled label="vale em" help="hábitos de seg a sex somem no fim de semana, e vice-versa.">
-        <Segmented
-          flat
-          options={[
-            { id: 'seg-sex', label: 'seg a sex' },
-            { id: 'fds', label: 'fim de semana' },
-          ]}
-          value={h.period}
-          onChange={(period) => patch({ period })}
+      <Labeled label="dias" help="escolha em quais dias o hábito aparece (de domingo a sábado). nos outros dias ele some da home.">
+        <DayChips
+          value={diasDoHabito(h)}
+          onChange={(days) => {
+            if (!days.length) return app.log('[ !! ] escolha pelo menos um dia')
+            // a meta não passa do número de dias escolhidos (1 marcação por dia)
+            const goal = Math.min(h.goal, days.length)
+            patch({ days, goal, checks: Math.min(h.checks + h.stars, goal), stars: Math.max(0, h.checks + h.stars - goal) })
+          }}
         />
       </Labeled>
       <Labeled label="repetir" help="toda semana: na segunda ele volta zerado pra semana nova. só esta semana: some sozinho na próxima virada de semana.">
@@ -149,6 +150,7 @@ export function HabitsScreen() {
     category: '',
     goal: 3,
     period: app.period,
+    days: [0, 1, 2, 3, 4, 5, 6],
     repeat: true,
     checks: 0,
     stars: 0,

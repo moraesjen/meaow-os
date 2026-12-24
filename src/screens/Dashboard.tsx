@@ -37,8 +37,8 @@ function HabitRow({ habit }: { habit: Habit }) {
   const app = useApp()
   const complete = habit.checks >= habit.goal
   const needs = habit.goal - habit.checks
-  const left = remainingDays(habit.period, app.now)
-  const urgent = needs > 0 && (needs >= left || left <= (habit.period === 'seg-sex' ? 2 : 1))
+  const left = remainingDays(habit, app.now)
+  const urgent = needs > 0 && (needs >= left || left <= 1)
   const locked = app.lockedToday(habit)
 
   return (
@@ -120,7 +120,6 @@ function WeekMini() {
 export function Dashboard() {
   const app = useApp()
   const atalhos = ATALHOS.filter((a) => app.telaLigada(a.v))
-  const weekend = app.period === 'fds'
   /** emblema tocado no card: mostra o nome e o que é (sem sair da home) */
   const [emblema, setEmblema] = useState<string | null>(null)
   const emblemaAberto = emblema ? (MISSOES.find((m) => m.id === emblema) ?? null) : null
@@ -283,11 +282,9 @@ export function Dashboard() {
         title="hábitos"
         action={<TxtBtn onClick={() => app.setView('habitos')}>editar</TxtBtn>}
         bodyClass="px-4 py-1"
-        help={`marque um quadradinho cada vez que fizer. a meta é por semana; depois de batida, [ + executar extra ] conta as vezes a mais. ${
-          weekend ? 'no fim de semana aparecem só os hábitos de fim de semana.' : 'de seg a sex aparecem só os hábitos de seg a sex.'
-        } [ editar ] cria e muda os hábitos.`}
+        help="marque um quadradinho cada vez que fizer. a meta é por semana; depois de batida, [ + executar extra ] conta as vezes a mais. aqui aparecem só os hábitos que valem hoje (cada hábito escolhe os dias). [ editar ] cria e muda os hábitos."
       >
-        {app.todayHabits.length === 0 && <p className="py-3 text-xs text-tinta-suave">// sem hábitos {weekend ? 'de fim de semana' : 'de seg a sex'}</p>}
+        {app.todayHabits.length === 0 && <p className="py-3 text-xs text-tinta-suave">// nenhum hábito pra hoje</p>}
         {app.todayHabits.map((h) => (
           <HabitRow key={h.id} habit={h} />
         ))}
