@@ -421,7 +421,12 @@ function MolduraDesenho({ m, children, className }: { m: MolduraNova; children: 
     <div ref={ref} className={`relative isolate w-fit shrink-0 ${className}`} style={{ margin: respiro }}>
       <div
         className={`relative z-10 ${m.redonda ? 'overflow-hidden rounded-full' : ''}`}
-        style={{ transform: `translate(${x}%, ${y}%) scale(${lado / 100})`, transformOrigin: '0 0' }}
+        style={{
+          transform: `translate(${x}%, ${y}%) scale(${lado / 100})`,
+          transformOrigin: '0 0',
+          // recorte no formato do buraco (ex.: coração)
+          ...(m.mascara ? { WebkitMaskImage: `url("${m.mascara}")`, maskImage: `url("${m.mascara}")`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' } : {}),
+        }}
       >
         {children}
       </div>
