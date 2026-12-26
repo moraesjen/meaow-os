@@ -74,7 +74,7 @@ export const MOLDURAS_REDESENHADAS: Record<string, MolduraNova> = {
   moedas: { id: 'moedas', nome: 'moedas', src: novo('molduras/px-moedas.png'), buraco: [16.25, 16.25, 67.5, 67.5], redonda: false, nitida: true, veu: 0, sobra: 11.3 },
   laco: { id: 'laco', nome: 'laco', src: novo('molduras/px-laco.png'), buraco: [16.25, 16.25, 67.5, 67.5], redonda: false, nitida: true, veu: 0, sobra: 11.3 },
   coroa: { id: 'coroa', nome: 'coroa', src: novo('molduras/px-coroa.png'), buraco: [16.25, 16.25, 67.5, 67.5], redonda: false, nitida: true, veu: 0, sobra: 11.3 },
-  coracao: { id: 'coracao', nome: 'coracao', src: novo('molduras/px-coracao.png'), buraco: [17.5, 21.25, 65.0, 65.0], redonda: false, nitida: true, veu: 0, sobra: 13.6, mascara: novo('molduras/px-coracao-mascara.png') },
+  coracao: { id: 'coracao', nome: 'coracao', src: novo('molduras/px-coracao.png'), buraco: [10.0, 8.75, 80.0, 80.0], redonda: false, nitida: true, veu: 0, sobra: 9.4, mascara: novo('molduras/px-coracao-mascara.png') },
   retro: { id: 'retro', nome: 'retro', src: novo('molduras/px-retro.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
 }
 

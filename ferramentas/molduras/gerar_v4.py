@@ -326,26 +326,69 @@ def coroa():
 
 
 # ---------------------------------------------------------------- coração: moldura em formato de coração, com renda e laço
+def _curva_coracao(cx, cy, esc, n=400):
+    """a linha do coração (a de sempre: x = 16 sen³t, y = 13 cos t − 5 cos 2t − 2 cos 3t − cos 4t)"""
+    pts = []
+    for k in range(n):
+        u = 2 * math.pi * k / n
+        x = 16 * math.sin(u) ** 3
+        y = 13 * math.cos(u) - 5 * math.cos(2 * u) - 2 * math.cos(3 * u) - math.cos(4 * u)
+        pts.append((cx + x * esc, cy - y * esc))
+    return pts
+
+
+def _distancia(px, py, pts):
+    """distância com sinal até a linha (negativa = dentro do coração)"""
+    melhor = 1e9
+    dentro = False
+    for i in range(len(pts)):
+        (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % len(pts)]
+        if (y1 > py) != (y2 > py) and px < x1 + (py - y1) * (x2 - x1) / (y2 - y1):
+            dentro = not dentro
+        vx, vy = x2 - x1, y2 - y1
+        L = vx * vx + vy * vy or 1
+        t = max(0, min(1, ((px - x1) * vx + (py - y1) * vy) / L))
+        melhor = min(melhor, math.hypot(px - x1 - t * vx, py - y1 - t * vy))
+    return -melhor if dentro else melhor
+
+
 def coracao_moldura():
+    """só o formato de coração: borda rosa lisa, da mesma largura em volta toda, com contorno escuro. sem enfeite."""
     t = Tela(S)
-    cx, cy = M, 41
-    buraco = set(coracao_forma(cx, cy, 22.5))
-    # borda fininha (uns 2 px) e sem renda: mais limpa
-    corpo = set(coracao_forma(cx, cy, 24.8))
-    c = t.camada()
-    for p in corpo:
-        c.set(*p, '#FF9EC4')
-    for p in corpo:
-        x, y = p
-        if (x, y - 1) not in corpo or (x - 1, y) not in corpo:
-            c.set(x, y, '#FFC2D8')
-        elif (x, y + 1) not in corpo or (x + 1, y) not in corpo:
-            c.set(x, y, '#E26A9A')
-    for p in buraco:
-        c.apaga(*p)
-    c.contorno('#8A2E52', dentro=lambda x, y: (x, y) not in buraco)
-    t.cola(c)
-    t.sprite(LACINHO, {'O': '#8A2E52', 'L': '#FF9EC4', 'S': '#E26A9A', 'b': '#FFFFFF', 'K': '#E26A9A'}, M - 5, 16)
+    esc = 1.95  # o coração tem 32 de largura: 32 x 1,95 = 62 px de buraco
+    pts = _curva_coracao(0, 0, esc)
+    # centraliza (com a borda) na tela
+    xs_ = [x for x, _ in pts]
+    ys_ = [y for _, y in pts]
+    ox = S / 2 - (max(xs_) + min(xs_)) / 2
+    oy = S / 2 - (max(ys_) + min(ys_)) / 2
+    pts = [(x + ox, y + oy) for (x, y) in pts]
+    buraco = set()
+    for y in range(S):
+        for x in range(S):
+            d = _distancia(x + 0.5, y + 0.5, pts)
+            if d < 0.5:
+                buraco.add((x, y))  # a foto vai até aqui (a linha de dentro cobre a beirada)
+            if -0.5 <= d < 0.5:
+                t.set(x, y, '#8A2E52')  # linha fininha colada na foto
+            elif 0.5 <= d < 3.5:
+                t.set(x, y, '#FF9EC4')  # borda rosa lisa
+            elif 3.5 <= d < 4.5:
+                t.set(x, y, '#8A2E52')  # contorno de fora
+    # no bico de cima a linha de dentro forma um risquinho descendo: o que tem foto dos dois lados vira foto
+    for y in range(S):
+        x = 0
+        while x < S:
+            if (x, y) in t.px:
+                ini = x
+                while x < S and (x, y) in t.px:
+                    x += 1
+                vazio = lambda q: (q, y) in buraco and (q, y) not in t.px
+                if x - ini <= 2 and vazio(ini - 1) and vazio(x):
+                    for q in range(ini, x):
+                        t.apaga(q, y)
+            else:
+                x += 1
     xs = [x for x, _ in buraco]
     ys = [y for _, y in buraco]
     bx0, by0, bx1, by1 = min(xs), min(ys), max(xs) + 1, max(ys) + 1
@@ -356,11 +399,8 @@ def coracao_moldura():
     masc = Image.new('RGBA', (L, L), (0, 0, 0, 0))
     mp = masc.load()
     for (x, y) in buraco:
-        # a máscara passa 1 px do buraco (o contorno do desenho cobre essa beirada)
-        for dx in (-1, 0, 1):
-            for dy in (-1, 0, 1):
-                if 0 <= x + dx - qx0 < L and 0 <= y + dy - qy0 < L:
-                    mp[x + dx - qx0, y + dy - qy0] = (0, 0, 0, 255)
+        if 0 <= x - qx0 < L and 0 <= y - qy0 < L:
+            mp[x - qx0, y - qy0] = (0, 0, 0, 255)
     masc.save(os.path.join(SAIDA, 'px-coracao-mascara.png'))
     t.png(os.path.join(SAIDA, 'px-coracao.png'))
     molduras['coracao'] = {'buraco': buraco_pct(S, qx0, qy0, qx0 + L, qy0 + L), 'redonda': False, 'mascara': 'molduras/px-coracao-mascara.png'}
