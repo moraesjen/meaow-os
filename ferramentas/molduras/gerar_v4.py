@@ -226,8 +226,8 @@ PATINHA = [
     'OWWWPPPWWWO',
     'OWWPPPPPWWO',
     'OWWWPPPWWWO',
-    'OWWWWWWWWWO',
     '.OWWWWWWWO.',
+    '..OOOOOOO..',
 ]
 BRACO = '.OWWWWWWWO.'
 MINI_CORACAO = ['PP.PP', 'PPPPP', '.PPP.', '..P..']
@@ -244,26 +244,24 @@ def _poligono(pts, x, y):
 
 
 def coracoes():
-    """aro redondo creme (cor neutra, combina com todos os temas), orelhinhas, bigodes, patinhas e duas bolhas"""
+    """"adesivo de gatinho": aro redondo creme (cor neutra), orelhinhas, bigodes e patinhas apoiadas no aro. simétrico."""
     t = Tela(S)
-    cx, cy, rb, ra = 40, 41, 24, 29  # meio, raio do buraco, raio de fora do aro
-    creme, linha, contorno = '#FFF7EC', '#EADBC8', '#7A6A62'
-    rosa = '#F4A9BA'
+    cx, cy, rb, ra = 40, 40, 24, 28  # meio, raio do buraco, raio de fora do aro
+    creme, contorno, rosa = '#FFF7EC', '#7A6A62', '#F4A9BA'
     def em(x, y, r):
         return (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r
     buraco = {(x, y) for y in range(S) for x in range(S) if em(x, y, rb)}
     corpo = {(x, y) for y in range(S) for x in range(S) if em(x, y, ra)} - buraco
-    # orelhas: triângulos saindo do aro em cima, dos dois lados
+    # orelhas: triângulos pontudos pra cima, um de cada lado (espelhados)
     orelhas_rosa = set()
     for lado in (-1, 1):
         def ponto(ang, r):
             a = math.radians(ang)
             return (cx + lado * r * math.cos(a), cy - r * math.sin(a))
-        # orelha pontuda pra cima: base no aro (entre 100° e 140°) e a ponta subindo por fora
         base1, base2 = ponto(100, ra - 2), ponto(142, ra - 2)
-        ponta = (cx + lado * (-24), 3.5)
+        ponta = (cx + lado * (-23), 4.5)
         p1, p2 = ponto(108, ra - 1), ponto(134, ra - 1)
-        p3 = (cx + lado * (-22.5), 8.5)
+        p3 = (cx + lado * (-21.5), 9.5)
         for y in range(S):
             for x in range(S):
                 if _poligono([base1, ponta, base2], x + 0.5, y + 0.5) and (x, y) not in buraco:
@@ -272,47 +270,34 @@ def coracoes():
                     orelhas_rosa.add((x, y))
     c = t.camada()
     for p in corpo:
-        c.set(*p, creme)
-    # risquinho tracejado no meio do aro (bem clarinho)
-    for k in range(0, 360, 1):
-        a = math.radians(k)
-        if (k // 9) % 2 == 0:
-            c.set(int(cx + 26.5 * math.cos(a)), int(cy + 26.5 * math.sin(a)), linha)
-    for p in orelhas_rosa:
-        if p in corpo:
-            c.set(*p, rosa)
+        c.set(*p, rosa if p in orelhas_rosa else creme)
     c.contorno(contorno, dentro=lambda x, y: (x, y) not in buraco)
     # linha fininha colada na foto
     for (x, y) in list(buraco):
         if any(n in corpo for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]):
             c.set(x, y, contorno)
     t.cola(c)
-    buraco = {p for p in buraco if p not in t.px}
-    # bigodes: dois risquinhos de cada lado, fora do aro
-    for (y, inc) in [(45, -1), (50, 1)]:
+    # bigodes: dois risquinhos retos de cada lado, centrados na altura do meio da foto
+    for y in (cy - 2, cy + 2):
         for k in range(7):
-            yy = y + (inc if k < 3 else 0)
-            t.set(1 + k, yy, contorno)
-            t.set(S - 2 - k, yy, contorno)
-    # patinhas embaixo, na frente do aro (o braço vai até a beirada)
+            t.set(2 + k, y, contorno)
+            t.set(S - 3 - k, y, contorno)
+    # patinhas apoiadas no aro, embaixo dos dois lados (sem encostar na foto)
     pal = {'O': contorno, 'W': '#FFFFFF', 'P': rosa}
-    for x0 in (21, S - 21 - len(PATINHA[0])):
-        t.sprite(PATINHA + [BRACO] * (S - 64 - len(PATINHA)), pal, x0, 64)
-    # duas bolhas com coraçãozinho (em cima à esquerda e do lado direito), meio transparentes
-    # duas bolhas soltas (uma entre as orelhas, outra do lado direito), sem encostar no aro
-    for (bx, by) in [(cx - 6, 6), (73, 22)]:
-        for y in range(by - 6, by + 7):
-            for x in range(bx - 6, bx + 7):
-                d = math.hypot(x + 0.5 - bx, y + 0.5 - by)
-                if d <= 5:
-                    t.set(x, y, hexa('#B9C3CE') if d > 4.1 else (255, 255, 255, 150))
-        t.sprite(MINI_CORACAO, {'P': '#F7B8C8'}, bx - 2, by - 1)
-        t.set(bx - 3, by - 3, '#FFFFFF')
-        t.set(bx - 2, by - 3, '#FFFFFF')
-    # estrelinhas
-    for (x, y) in [(4, 66), (S - 7, 66), (S - 14, 4)]:
-        t.sprite(ESTRELINHA, {'Y': '#F3DC8A'}, x, y)
-    x0, y0 = cx - rb, cy - rb
+    w = len(PATINHA[0])
+    # o mais pra cima possível sem cobrir a foto
+    for dx, y0 in [(dx, y0) for y0 in range(52, 66) for dx in (19, 20, 21)]:
+        xs0 = (cx - dx - w // 2, cx + dx - w // 2)
+        cobre = any((x0 + i, y0 + j) in buraco for x0 in xs0 for j, l in enumerate(PATINHA) for i, ch in enumerate(l) if ch != '.')
+        if not cobre:
+            break
+    for x0 in xs0:
+        t.sprite(PATINHA, pal, x0, y0)
+    # centraliza o desenho todo na vertical (orelhas em cima, patinhas embaixo)
+    ys = [y for (_, y) in t.px]
+    desce = (S - 1 - max(ys) - min(ys)) // 2
+    t.px = {(x, y + desce): c for (x, y), c in t.px.items()}
+    x0, y0 = cx - rb, cy - rb + desce
     t.png(os.path.join(SAIDA, 'px-coracoes.png'))
     molduras['coracoes'] = {'buraco': buraco_pct(S, x0, y0, x0 + 2 * rb, y0 + 2 * rb), 'redonda': True}
 
@@ -476,7 +461,7 @@ def coracao_moldura():
     t.cola(c)
     # lacinho rosa claro no meio de cima (no "v" do coração)
     ys_meio = [y for (x, y) in buraco if x in (39, 40)]
-    t.sprite(LACINHO, {'O': '#C27A92', 'L': '#F9D3DE', 'S': '#F0B4C6', 'b': '#FFFFFF', 'K': '#F0B4C6'}, 35, min(ys_meio) - 5)
+    t.sprite(LACINHO, {'O': '#C27A92', 'L': '#F9D3DE', 'S': '#F0B4C6', 'b': '#FFFFFF', 'K': '#F0B4C6'}, 35, min(ys_meio) - 6)
     xs = [x for x, _ in buraco]
     ys = [y for _, y in buraco]
     bx0, by0, bx1, by1 = min(xs), min(ys), max(xs) + 1, max(ys) + 1

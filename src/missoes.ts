@@ -74,7 +74,7 @@ export const MOLDURAS: { id: string; nome: string }[] = [
   { id: 'nenhuma', nome: 'sem moldura' },
   { id: 'gatinho', nome: 'gatinho' },
   { id: 'estrelas', nome: 'brilhinhos' },
-  { id: 'coracoes', nome: 'coraçõezinhos' },
+  { id: 'coracoes', nome: 'adesivo de gatinho' },
   { id: 'flores', nome: 'jardim' },
   { id: 'nuvem', nome: 'nas nuvens' },
   { id: 'moedas', nome: 'moedinhas' },
