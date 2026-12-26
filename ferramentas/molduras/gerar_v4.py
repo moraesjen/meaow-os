@@ -412,76 +412,223 @@ def _dentro_coracao(px, py, cx, topo, R):
     return False
 
 
-def coracao_moldura():
-    """coração de renda branca: beirada ondulada, furinhos de renda, renda fininha perto da foto e lacinho rosa claro"""
+def coracao_moldura(janela='redonda'):
+    """coração de renda grande, com a foto inteira no meio (janela 'inteira' = quadrada, 'redonda' = redonda).
+    beirada ondulada, furinhos de renda, renda fininha em volta da foto e lacinho rosa claro em cima."""
     t = Tela(S)
-    R = 15.5
+    R = 21.5
+    alto = R + 0.8 * R + R * math.sqrt(2)
+    topo = (S - alto) / 2
+    cx = S / 2
+    cheio = {(x, y) for y in range(S) for x in range(S) if _dentro_coracao(x + 0.5, y + 0.5, cx, topo, R)}
+    for _ in range(2):
+        cheio = {(x, y) for (x, y) in cheio if sum(n in cheio for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]) >= 2}
+    folga = [(i, j) for i in range(-4, 5) for j in range(-4, 5) if i * i + j * j <= 16]
+    def cabe(conj):
+        return all((x + i, y + j) in cheio for (x, y) in conj for (i, j) in folga)
+    # a maior janela que cabe no coração com 4 px de renda em volta
+    if janela == 'inteira':
+        for lado in range(50, 20, -1):
+            x0 = int(cx - lado / 2)
+            achou = next((y0 for y0 in range(S - lado) if cabe({(x, y) for x in range(x0, x0 + lado) for y in range(y0, y0 + lado)})), None)
+            if achou is not None:
+                y0 = achou
+                buraco = {(x, y) for x in range(x0, x0 + lado) for y in range(y0, y0 + lado)}
+                break
+    else:
+        for r in range(30, 10, -1):
+            achou = None
+            for cy in range(10, 70):
+                circ = {(x, y) for x in range(S) for y in range(S) if (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= r * r}
+                if cabe(circ):
+                    achou = circ
+                    break
+            if achou:
+                buraco = achou
+                x0, y0, lado = int(cx - r), cy - r, 2 * r
+                break
+    # beirada ondulada: bolinhas em volta da borda do coração
+    borda = [(x, y) for (x, y) in cheio if any(n not in cheio for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])]
+    my = sum(y for _, y in cheio) / len(cheio)
+    borda.sort(key=lambda p: math.atan2(p[1] + 0.5 - my, p[0] + 0.5 - cx))
+    corpo = set(cheio)
+    andou, ult = 99.0, None
+    for p in borda:
+        if ult is not None:
+            andou += math.hypot(p[0] - ult[0], p[1] - ult[1])
+        if andou >= 5:
+            for y in range(p[1] - 3, p[1] + 4):
+                for x in range(p[0] - 3, p[0] + 4):
+                    if (x - p[0]) ** 2 + (y - p[1]) ** 2 <= 6.5 and 0 <= x < S and 0 <= y < S:
+                        corpo.add((x, y))
+            andou = 0.0
+        ult = p
+    corpo -= buraco
+    beira = [(x, y) for (x, y) in buraco if any(n not in buraco for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])]
+    c = t.camada()
+    for (x, y) in corpo:
+        d = min(math.hypot(x - bx, y - by) for (bx, by) in beira)
+        cor = '#FFFFFF'
+        if d <= 1.5:
+            cor = '#D9CCD5'  # renda fininha em volta da foto
+        elif d <= 2.5 and (x + y) % 3 == 0:
+            cor = '#E6DCE2'  # bolinhas da renda
+        elif (x * 3 + y) % 11 == 0:
+            cor = '#F1ECEF'  # furinhos do papel rendado
+        c.set(x, y, cor)
+    c.contorno('#A898A4', dentro=lambda x, y: (x, y) not in buraco)
+    t.cola(c)
+    t.sprite(LACINHO, {'O': '#C27A92', 'L': '#F9D3DE', 'S': '#F0B4C6', 'b': '#FFFFFF', 'K': '#F0B4C6'}, int(cx) - 5, y0 - 6)
+    t.png(os.path.join(SAIDA, 'px-coracao.png'))
+    molduras['coracao'] = {'buraco': buraco_pct(S, x0, y0, x0 + lado, y0 + lado), 'redonda': janela == 'redonda'}
+
+
+def coracao_fofo():
+    """coração no estilo do coelhinho: borda branca com faixa rosinha e linha rosa colada na foto,
+    contorno rosa e o mesmo laço com pingente de coração. coração grande; a foto é recortada no coração."""
+    t = Tela(S)
+    contorno, rosa, rosinha, branco = '#C97A9A', '#F2A9C4', '#FBD3E2', '#FFF6FA'
+    R = 19
     alto = R + 0.8 * R + R * math.sqrt(2)
     topo = (S - alto) / 2 + 1
     cx = S / 2
     buraco = {(x, y) for y in range(S) for x in range(S) if _dentro_coracao(x + 0.5, y + 0.5, cx, topo, R)}
     for _ in range(2):
         buraco = {(x, y) for (x, y) in buraco if sum(n in buraco for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]) >= 2}
-    beira = [(x, y) for (x, y) in buraco if any(n not in buraco for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)])]
-    dist = {}
-    for y in range(S):
-        for x in range(S):
-            if (x, y) not in buraco:
-                dist[(x, y)] = min(math.hypot(x - bx, y - by) for (bx, by) in beira)
-    # beirada ondulada: bolinhas espaçadas em volta, na distância 5
-    meio_x = cx
-    meio_y = sum(y for _, y in buraco) / len(buraco)
-    anel = sorted([p for p, d in dist.items() if 4.5 < d <= 5.5], key=lambda p: math.atan2(p[1] + 0.5 - meio_y, p[0] + 0.5 - meio_x))
-    ondas, ultimo, andou = [], None, 0.0
-    for p in anel:
-        if ultimo is not None:
-            andou += math.hypot(p[0] - ultimo[0], p[1] - ultimo[1])
-        if ultimo is None or andou >= 5:
-            ondas.append(p)
-            andou = 0.0
-        ultimo = p
-    corpo = {p for p, d in dist.items() if d <= 5}
-    for (ox, oy) in ondas:
-        for y in range(oy - 3, oy + 4):
-            for x in range(ox - 3, ox + 4):
-                if (x - ox) ** 2 + (y - oy) ** 2 <= 6.5 and (x, y) in dist:
-                    corpo.add((x, y))
+    perto = [(i, j) for i in range(-4, 5) for j in range(-4, 5) if i * i + j * j <= 16]
+    aro = {(x + i, y + j) for (x, y) in buraco for (i, j) in perto} - buraco
+    perto2 = [(i, j) for i in range(-2, 3) for j in range(-2, 3) if i * i + j * j <= 4]
+    meio = {(x + i, y + j) for (x, y) in buraco for (i, j) in perto2} - buraco
     c = t.camada()
-    for p in corpo:
-        d = dist[p]
-        cor = '#FFFFFF'
-        if d <= 1.5:
-            cor = '#D9CCD5'  # a renda fininha colada na foto
-        elif 1.5 < d <= 2.5 and (p[0] + p[1]) % 3 == 0:
-            cor = '#E6DCE2'  # bolinhas da renda
-        elif 3.5 < d <= 4.5 and (p[0] * 3 + p[1]) % 5 == 0:
-            cor = '#EDE6EA'  # furinhos do papel rendado
-        c.set(*p, cor)
-    c.contorno('#A898A4', dentro=lambda x, y: (x, y) not in buraco)
+    for p in aro:
+        c.set(*p, rosinha if p in meio else branco)
+    for (x, y) in meio:
+        if any(n in buraco for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]):
+            c.set(x, y, rosa)
+    c.contorno(contorno, dentro=lambda x, y: (x, y) not in buraco)
     t.cola(c)
-    # lacinho rosa claro no meio de cima (no "v" do coração)
-    ys_meio = [y for (x, y) in buraco if x in (39, 40)]
-    t.sprite(LACINHO, {'O': '#C27A92', 'L': '#F9D3DE', 'S': '#F0B4C6', 'b': '#FFFFFF', 'K': '#F0B4C6'}, 35, min(ys_meio) - 6)
+    # o laço do coelhinho, no "v" de cima do coração
+    v = min(y for (x, y) in buraco if x in (39, 40))
+    t.sprite(LACO_COELHO, {'O': contorno, 'W': rosinha, 'P': rosa, 'b': '#FFFFFF', 'K': '#E68AAE'}, int(cx) - 7, v - 7)
     xs = [x for x, _ in buraco]
     ys = [y for _, y in buraco]
-    bx0, by0, bx1, by1 = min(xs), min(ys), max(xs) + 1, max(ys) + 1
-    # a foto é quadrada (largura do coração) e fica alinhada em cima: o rosto cai na parte larga do coração
-    L = bx1 - bx0
-    qx0, qy0 = bx0, by0
+    x0, y0 = min(xs), min(ys)
+    L = max(xs) + 1 - x0
     from PIL import Image
     masc = Image.new('RGBA', (L, L), (0, 0, 0, 0))
-    mp = masc.load()
     for (x, y) in buraco:
-        if 0 <= x - qx0 < L and 0 <= y - qy0 < L:
-            mp[x - qx0, y - qy0] = (0, 0, 0, 255)
+        if y - y0 < L:
+            masc.putpixel((x - x0, y - y0), (0, 0, 0, 255))
     masc.save(os.path.join(SAIDA, 'px-coracao-mascara.png'))
     t.png(os.path.join(SAIDA, 'px-coracao.png'))
-    molduras['coracao'] = {'buraco': buraco_pct(S, qx0, qy0, qx0 + L, qy0 + L), 'redonda': False, 'mascara': 'molduras/px-coracao-mascara.png'}
+    molduras['coracao'] = {'buraco': buraco_pct(S, x0, y0, x0 + L, y0 + L), 'redonda': False, 'mascara': 'molduras/px-coracao-mascara.png'}
+
+
+def coracao_quadrada():
+    """coração: moldura quadrada lisa no estilo do coelhinho (branca, faixa rosinha e linha rosa) e um coraçãozinho em cada canto"""
+    t = Tela(S)
+    g = 4
+    contorno, rosa, rosinha, branco = '#C97A9A', '#F2A9C4', '#FBD3E2', '#FFF6FA'
+    anel_quadrado(t, X0, Y0, X1, Y1, g, lambda x, y, d, lado: [rosa, rosinha, branco, contorno][d])
+    # um coraçãozinho em cada cantinho, com o meio dele em cima do canto da moldura
+    mini = [
+        '.OO.OO.',
+        'ORROSRO',
+        'ObRRRSO',
+        'ORRRRSO',
+        '.ORRSO.',
+        '..OSO..',
+        '...O...',
+    ]
+    cor = {'O': '#A33E6A', 'R': '#F27BA5', 'S': '#D9558A', 'b': '#FFFFFF'}
+    for (x, y) in [(X0 - g, Y0 - g), (X1 + g - 1, Y0 - g), (X0 - g, Y1 + g - 1), (X1 + g - 1, Y1 + g - 1)]:
+        t.sprite(mini, cor, x - 3, y - 3)
+    t.png(os.path.join(SAIDA, 'px-coracao.png'))
+    molduras['coracao'] = {'buraco': buraco_pct(S, X0, Y0, X1, Y1), 'redonda': False}
+
+
+# ---------------------------------------------------------------- coelhinho: aro ondulado, orelhas de coelho (uma caída) e laço
+LACO_COELHO = [
+    '.OOO.......OOO.',
+    'OWWWOO...OOWWWO',
+    'OWbWWWOOOWWWWPO',
+    'OWWWWWOKOWWWPPO',
+    'OWWWPPOKOPPWPPO',
+    '.OOPPOOOOOPPOO.',
+    '...OO..OWO.OO..',
+    '........O......',
+]
+
+
+def _elipse(x, y, cx, cy, rx, ry, ang):
+    a = math.radians(ang)
+    dx, dy = x - cx, y - cy
+    u = dx * math.cos(a) + dy * math.sin(a)
+    v = -dx * math.sin(a) + dy * math.cos(a)
+    return (u / rx) ** 2 + (v / ry) ** 2 <= 1
+
+
+def coelhinho():
+    """aro com beirada ondulada (rosa e branco), orelha de pé e orelha caída, laço com pingente de coração"""
+    t = Tela(S)
+    cx, cy = 40, 48
+    contorno, rosa, rosinha, branco = '#C97A9A', '#F2A9C4', '#FBD3E2', '#FFF6FA'
+    n = 12
+    def dentro_buraco(x, y):
+        if (x - cx) ** 2 + (y - cy) ** 2 <= 19.5 ** 2:
+            return True
+        return any((x - (cx + 18.5 * math.cos(2 * math.pi * (k + 0.5) / n))) ** 2 + (y - (cy + 18.5 * math.sin(2 * math.pi * (k + 0.5) / n))) ** 2 <= 5.6 ** 2 for k in range(n))
+    buraco = {(x, y) for y in range(S) for x in range(S) if dentro_buraco(x + 0.5, y + 0.5)}
+    perto = [(i, j) for i in range(-4, 5) for j in range(-4, 5) if i * i + j * j <= 16]
+    aro = {(x + i, y + j) for (x, y) in buraco for (i, j) in perto} - buraco
+    perto2 = [(i, j) for i in range(-2, 3) for j in range(-2, 3) if i * i + j * j <= 4]
+    meio = {(x + i, y + j) for (x, y) in buraco for (i, j) in perto2} - buraco
+    # orelhas (atrás do aro): a da direita de pé, a da esquerda caída pro lado
+    orelha, dentro_orelha = set(), set()
+    for y in range(S):
+        for x in range(S):
+            px, py = x + 0.5, y + 0.5
+            # igual à original: a da direita em pé (inclinada pra direita), a da esquerda caída na horizontal
+            if _elipse(px, py, 54, 12, 6.2, 11.5, 15) or _elipse(px, py, 22, 14, 10.5, 6.5, 12):
+                orelha.add((x, y))
+            # rosinha: na da direita, o meio de baixo (com bolinhas); na da esquerda, só a base perto do laço
+            if _elipse(px, py, 53.6, 14, 3.2, 7.5, 15) or _elipse(px, py, 28, 18, 4.2, 2.6, 12):
+                dentro_orelha.add((x, y))
+    c = t.camada()
+    for p in orelha:
+        c.set(*p, rosinha if p in dentro_orelha else branco)
+    for p in dentro_orelha:
+        if p[0] > 45 and (p[0] + 2 * p[1]) % 5 == 0 and p in orelha:
+            c.set(*p, rosa)  # bolinhas na orelha de pé
+    c.contorno(contorno)
+    t.cola(c)
+    c = t.camada()
+    for p in aro:
+        c.set(*p, rosinha if p in meio else branco)
+    for (x, y) in meio:
+        if any(n in buraco for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]):
+            c.set(x, y, rosa)  # linha rosa colada na foto
+    c.contorno(contorno, dentro=lambda x, y: (x, y) not in buraco)
+    t.cola(c)
+    t.sprite(LACO_COELHO, {'O': contorno, 'W': rosinha, 'P': rosa, 'b': '#FFFFFF', 'K': '#E68AAE'}, cx - 7, 19)
+    # quadrado da foto em volta do buraco ondulado + máscara no formato do buraco
+    xs = [x for x, _ in buraco]
+    ys = [y for _, y in buraco]
+    x0, y0 = min(xs), min(ys)
+    L = max(max(xs) + 1 - x0, max(ys) + 1 - y0)
+    from PIL import Image
+    masc = Image.new('RGBA', (L, L), (0, 0, 0, 0))
+    for (x, y) in buraco:
+        masc.putpixel((x - x0, y - y0), (0, 0, 0, 255))
+    masc.save(os.path.join(SAIDA, 'px-coelhinho-mascara.png'))
+    t.png(os.path.join(SAIDA, 'px-coelhinho.png'))
+    molduras['coelhinho'] = {'buraco': buraco_pct(S, x0, y0, x0 + L, y0 + L), 'redonda': False, 'mascara': 'molduras/px-coelhinho-mascara.png'}
 
 
 TODAS = ['gatinho', 'coracoes', 'flores', 'moedas', 'laco', 'coroa', 'coracao_moldura']
 
 if __name__ == '__main__':
     for q in sys.argv[1:] or TODAS:
-        globals()[q]()
+        nome, _, arg = q.partition('=')
+        globals()[nome](*([arg] if arg else []))
     print(json.dumps(molduras))

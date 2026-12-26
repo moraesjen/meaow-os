@@ -66,7 +66,7 @@ export const MOLDURAS_NOVAS: MolduraNova[] = [
 /** molduras antigas que ganharam desenho novo (no visual clássico volta o de código) */
 /** molduras antigas que ganharam desenho novo em pixel art (ferramentas/molduras/gerar.py; no visual clássico volta o de código) */
 export const MOLDURAS_REDESENHADAS: Record<string, MolduraNova> = {
-  gatinho: { id: 'gatinho', nome: 'gatinho', src: novo('molduras/px-gatinho.png'), buraco: [16.25, 16.25, 67.5, 67.5], redonda: false, nitida: true, veu: 0, sobra: 11.3 },
+  gatinho: { id: 'gatinho', nome: 'coelhinho', src: novo('molduras/px-coelhinho.png'), buraco: [21.25, 31.25, 57.5, 57.5], redonda: false, nitida: true, veu: 0, sobra: 21.9, mascara: novo('molduras/px-coelhinho-mascara.png') },
   estrelas: { id: 'estrelas', nome: 'estrelas', src: novo('molduras/px-estrelas.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
   coracoes: { id: 'coracoes', nome: 'coracoes', src: novo('molduras/px-coracoes.png'), buraco: [20.0, 23.75, 60.0, 60.0], redonda: true, nitida: true, veu: 0, sobra: 18.9 },
   flores: { id: 'flores', nome: 'flores', src: novo('molduras/px-flores.png'), buraco: [16.25, 16.25, 67.5, 67.5], redonda: false, nitida: true, veu: 0, sobra: 11.3 },
@@ -74,7 +74,7 @@ export const MOLDURAS_REDESENHADAS: Record<string, MolduraNova> = {
   moedas: { id: 'moedas', nome: 'moedas', src: novo('molduras/px-moedas.png'), buraco: [16.25, 16.25, 67.5, 67.5], redonda: false, nitida: true, veu: 0, sobra: 11.3 },
   laco: { id: 'laco', nome: 'laco', src: novo('molduras/px-laco.png'), buraco: [16.25, 16.25, 67.5, 67.5], redonda: false, nitida: true, veu: 0, sobra: 11.3 },
   coroa: { id: 'coroa', nome: 'coroa', src: novo('molduras/px-coroa.png'), buraco: [16.25, 16.25, 67.5, 67.5], redonda: false, nitida: true, veu: 0, sobra: 11.3 },
-  coracao: { id: 'coracao', nome: 'coracao', src: novo('molduras/px-coracao.png'), buraco: [15.0, 20.0, 70.0, 70.0], redonda: false, nitida: true, veu: 0, sobra: 21.4, mascara: novo('molduras/px-coracao-mascara.png') },
+  coracao: { id: 'coracao', nome: 'coracao', src: novo('molduras/px-coracao.png'), buraco: [16.25, 16.25, 67.5, 67.5], redonda: false, nitida: true, veu: 0, sobra: 11.3 },
   retro: { id: 'retro', nome: 'retro', src: novo('molduras/px-retro.png'), buraco: [16.67, 16.67, 66.67, 66.67], redonda: false, nitida: true, veu: 0, sobra: 12 },
 }
 

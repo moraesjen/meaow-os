@@ -72,7 +72,7 @@ export const TITULO_INICIAL = 'gatinho novo'
 
 export const MOLDURAS: { id: string; nome: string }[] = [
   { id: 'nenhuma', nome: 'sem moldura' },
-  { id: 'gatinho', nome: 'gatinho' },
+  { id: 'gatinho', nome: 'coelhinho' },
   { id: 'estrelas', nome: 'brilhinhos' },
   { id: 'coracoes', nome: 'adesivo de gatinho' },
   { id: 'flores', nome: 'jardim' },

@@ -10,3 +10,4 @@ dist
 # adesivos recortados que ainda não entraram no app
 /public/novos/adesivos/
 /public/novos/efeitos/
+__pycache__/
