@@ -530,8 +530,6 @@ function Shell() {
             {screen}
           </div>
         </main>
-        {/* digitando uma nota no celular, a barra de formatação vem pra cá: fica sempre inteira em cima do teclado */}
-        <div id="barra-do-teclado" className="shrink-0 empty:hidden" />
         <ToastBar low={keyboard} />
         <TabBar hidden={keyboard} />
       </div>

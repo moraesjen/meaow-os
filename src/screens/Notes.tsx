@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import type { Note, NoteTheme, Sticker } from '../types'
 import { uid } from '../lib'
@@ -397,42 +396,6 @@ function estiloCss(s?: CSSProperties): string {
     .join(';')
 }
 
-/**
- * teclado do celular: se está aberto e quanto do fundo da tela ele tapa.
- * aberto = a área visível encolheu mais de 120px (vale pros dois jeitos do android: a janela encolhe ou o teclado fica por cima).
- * `baixo`: quanto subir a barra a partir do fundo da tela (0 quando a janela já encolheu sozinha).
- * antes só olhava `baixo`, que fica 0 quando a janela encolhe: no meio da animação do teclado a barra descia e voltava pro topo.
- */
-function useTeclado() {
-  const [t, setT] = useState({ aberto: false, baixo: 0 })
-  useEffect(() => {
-    const vv = window.visualViewport
-    if (!vv) return
-    let cheia = Math.max(vv.height, window.innerHeight)
-    const mede = () => {
-      if (vv.height > cheia) cheia = vv.height
-      const aberto = vv.height < cheia - 120
-      const baixo = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
-      setT((o) => (o.aberto === aberto && o.baixo === baixo ? o : { aberto, baixo }))
-    }
-    const gira = () =>
-      setTimeout(() => {
-        cheia = Math.max(vv.height, window.innerHeight)
-        mede()
-      }, 400)
-    mede()
-    vv.addEventListener('resize', mede)
-    vv.addEventListener('scroll', mede)
-    window.addEventListener('orientationchange', gira)
-    return () => {
-      vv.removeEventListener('resize', mede)
-      vv.removeEventListener('scroll', mede)
-      window.removeEventListener('orientationchange', gira)
-    }
-  }, [])
-  return t
-}
-
 const plainPreview = (html: string) =>
   html
     .replace(/<[^>]+>/g, ' ')
@@ -588,8 +551,8 @@ export function NoteEditor({ note }: { note: Note }) {
   useEffect(() => {
     if (!editor) return
     editor.setOptions({
-      // folga entre a linha do cursor e a borda da área do texto (a barra em cima do teclado)
-      editorProps: { scrollMargin: 40, scrollThreshold: 40, attributes: { class: `rich relative z-[16] min-h-[45vh] p-4 text-[15px] outline-none ${look.patterned ? 'glass-text' : ''}`, style: estiloCss(look.editor) } },
+      // folga entre a linha do cursor e as beiradas: em cima fica a barra de formatação presa no topo
+      editorProps: { scrollMargin: { top: 110, bottom: 40, left: 0, right: 0 }, scrollThreshold: { top: 110, bottom: 40, left: 0, right: 0 }, attributes: { class: `rich relative z-[16] min-h-[45vh] p-4 text-[15px] outline-none ${look.patterned ? 'glass-text' : ''}`, style: estiloCss(look.editor) } },
     })
   }, [editor, note.theme]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -616,22 +579,8 @@ export function NoteEditor({ note }: { note: Note }) {
   })
   const faz = (f: (c: ReturnType<NonNullable<typeof editor>['chain']>) => ReturnType<NonNullable<typeof editor>['chain']>) => editor && f(editor.chain().focus()).run()
 
-  /* ---- barra acima do teclado: digitando no celular, a barra fica colada em cima do teclado (igual google docs) ---- */
-  const [focado, setFocado] = useState(false)
-  const teclado = useTeclado()
-  const barraNoTeclado = focado && teclado.aberto
-  // a barra foi pra cima do teclado (a área do texto ficou menor): traz a linha do cursor pra vista
-  useEffect(() => {
-    if (!barraNoTeclado || !editor) return
-    const r = requestAnimationFrame(() => editor.commands.scrollIntoView())
-    return () => cancelAnimationFrame(r)
-  }, [barraNoTeclado, editor])
-  // quando a barra desce pro teclado, o lugar dela no topo fica guardado (do mesmo tamanho): o texto não dá pulo
-  const barraRef = useRef<HTMLDivElement>(null)
-  const [altBarra, setAltBarra] = useState(0)
-  useLayoutEffect(() => {
-    if (!barraNoTeclado && barraRef.current) setAltBarra(barraRef.current.offsetHeight)
-  })
+  /* ---- barra de formatação: sempre presa no topo da nota (com ou sem teclado) ---- */
+  const [, setFocado] = useState(false)
 
   /* ---- adesivos ---- */
   // sempre a partir da lista mais nova (a imagem demora pra processar; nada que mudou nesse meio-tempo se perde)
@@ -719,12 +668,10 @@ export function NoteEditor({ note }: { note: Note }) {
     window.addEventListener('pointercancel', up)
   }
 
-  /* a barra de formatação: em cima do texto, ou (digitando no celular) dentro do app, logo acima do teclado, numa linha só que desliza */
-  const destinoBarra = typeof document !== 'undefined' ? document.getElementById('barra-do-teclado') : null
+  /* a barra de formatação: presa no topo da nota enquanto rola, com ou sem teclado */
   const barra = (
     <div
-      ref={barraRef}
-      className={`z-40 flex items-center gap-1 border-linha bg-janela px-2 py-1.5 ${barraNoTeclado ? 'no-scrollbar flex-nowrap overflow-x-auto border-t-2 shadow-[0_-3px_0_0_var(--color-sombra)]' : 'sticky top-0 flex-wrap border-b-2'}`}
+      className="sticky top-0 z-40 flex flex-wrap items-center gap-1 border-b-2 border-linha bg-janela px-2 py-1.5"
       onMouseDown={(e) => e.preventDefault()}
       role="toolbar"
       aria-label="formatação"
@@ -770,11 +717,9 @@ export function NoteEditor({ note }: { note: Note }) {
       <BotaoFmt titulo="limpar formatação" onClick={() => faz((c) => c.unsetAllMarks().clearNodes())}>
         <span className="text-[11px]">T̸</span>
       </BotaoFmt>
-      {!barraNoTeclado && (
-        <BotaoFmt titulo="adesivos" on={panel} onClick={() => setPanel((p) => !p)} largo>
-          ✿ adesivo
-        </BotaoFmt>
-      )}
+      <BotaoFmt titulo="adesivos" on={panel} onClick={() => setPanel((p) => !p)} largo>
+        ✿ adesivo
+      </BotaoFmt>
       {/* adesivo selecionado: tirar daqui também (o x do cantinho pode ficar escondido na borda do papel) */}
       {sel && stickers.some((s) => s.id === sel) && (
         <BotaoFmt titulo="tirar adesivo" onClick={() => removeSticker(sel)} largo>
@@ -825,10 +770,9 @@ export function NoteEditor({ note }: { note: Note }) {
         </div>
 
         {/* barra de formatação tipo word: um botão quadradinho por coisa, aceso quando o texto onde está o cursor já tem aquilo.
-            sem teclado: gruda no topo da nota ao rolar. digitando no celular: fica colada em cima do teclado (igual google docs).
+            ela fica sempre presa no topo da nota ao rolar (com ou sem teclado).
             preventDefault no mousedown: os botões não roubam o foco do texto */}
-        {barraNoTeclado && <div aria-hidden style={{ height: altBarra }} className="border-b-2 border-linha" />}
-        {barraNoTeclado && destinoBarra ? createPortal(barra, destinoBarra) : barra}
+        {barra}
         {panel && (
           <div className="border-b-2 border-linha bg-claro p-3">
             <WithHelp
