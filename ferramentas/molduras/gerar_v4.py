@@ -133,6 +133,29 @@ CORACAO_DES = [
     '....OSO....',
     '.....O.....',
 ]
+# laço novo (fica apoiado em cima da moldura, sem fitas)
+LACO_CIMA = [
+    '.OOOO...........OOOO.',
+    'OLLLLOO.......OOLLLLO',
+    'OLbbLLLOO...OOLLLLLLO',
+    'OLbLLLLLLOOOLLLLLLLLO',
+    'OLLLLLLLLOKOLLLLLLLSO',
+    'OLLLLLLLLOKOLLLLLLSSO',
+    'OLLLLLLLOOOOOLLLLSSSO',
+    'OLLLLSSOO...OOSSSSSSO',
+    'OLLSSOO.......OOSSSSO',
+    '.OOOO...........OOOO.',
+]
+# coroa simples (apoiada em cima da moldura)
+COROA_CIMA = [
+    '.O.....O.....O.',
+    'OYO...OYO...OYO',
+    'OYYO.OYYYO.OYYO',
+    'OYYYOYYRYYOYYYO',
+    'OYbYYYYYYYYYYSO',
+    'OYYYYYYYYYYYSSO',
+    'OOOOOOOOOOOOOOO',
+]
 LACINHO = [
     '.OO.....OO.',
     'OLLO...OLLO',
@@ -281,64 +304,35 @@ def moedas():
     salva('moedas', t)
 
 
-# ---------------------------------------------------------------- lacinho: um laço grande em cima e xadrezinho rosa embaixo
+# ---------------------------------------------------------------- lacinho: moldura rosa de uma cor só e um laço em cima
 def laco():
     t = Tela(S)
-    g = 5
-
-    def borda(x, y, d, lado):
-        if d == g - 1:
-            return '#8A2E52'
-        if d == 0:
-            return '#C2507E'
-        if lado == 'baixo':
-            h, v = (y // 2) % 2, (x // 2) % 2
-            return '#F07AA6' if h and v else '#F7B6D2' if h or v else '#FFFFFF'
-        return '#FFD0E0' if d == g - 2 and lado in ('cima', 'esq') else '#F7A9C8'
-    anel_quadrado(t, X0, Y0, X1, Y1, g, borda)
-    rosa = {'O': '#8A2E52', 'L': '#FF9EC4', 'S': '#E26A9A', 'b': '#FFFFFF', 'K': '#E26A9A'}
-    # só o laço grande em cima, centrado (sem fitas nem lacinhos nos lados)
-    t.sprite(LACO, rosa, M - 11, 1)
+    g = 4
+    anel_quadrado(t, X0, Y0, X1, Y1, g, bisel('#8A2E52', '#FFD0E0', '#F7A9C8', '#E87AA6', '#C2507E', g))
+    # o laço fica todo acima da moldura: a última linha dele encosta no contorno de cima
+    no_topo = Y0 - g - len(LACO_CIMA)
+    t.sprite(LACO_CIMA, {'O': '#8A2E52', 'L': '#FF9EC4', 'S': '#E26A9A', 'b': '#FFFFFF', 'K': '#F07AA6'}, M - 10, no_topo + 1)
     salva('laco', t)
 
 
-# ---------------------------------------------------------------- coroinha: moldura de ouro trabalhada com coroa
+# ---------------------------------------------------------------- coroinha: moldura dourada lisa e uma coroa em cima
 def coroa():
     t = Tela(S)
-    g = 6
+    g = 4
     anel_quadrado(t, X0, Y0, X1, Y1, g, bisel('#6E4A0E', '#FFE98A', '#FFD24A', '#D99A16', '#8A5A10', g))
-    # arabescos: voltinhas iguais nos 4 cantos e no meio dos lados
-    volta = ['.OOO.', 'OYYYO', 'OYOYO', 'OYYOO', '.OO..']
-    ouro = {'O': '#6E4A0E', 'Y': '#FFD24A'}
-    for (x, y, e) in [(2, 2, False), (73, 2, True), (2, 73, False), (73, 73, True)]:
-        t.sprite(volta, ouro, x, y, espelho=e)
-        t.sprite(volta, ouro, x + (4 if not e else -4), y + 1, espelho=e)
-        t.sprite(volta, ouro, x + 1, y + (4 if y < 40 else -4), espelho=e)
-    joia = lambda cx, cy, c1, c2: (t.sprite(['.GG.', 'GbGG', 'GGGD', '.GD.'], {'G': c1, 'D': c2, 'b': '#FFFFFF'}, cx - 2, cy - 2, contorno='#6E4A0E'))
-    for (x, y) in [(9, M), (71, M), (M, 72)]:
-        joia(x, y, '#F04A6A', '#B02A4A')
-    for (x, y) in [(9, 22), (9, 58), (71, 22), (71, 58)]:
-        joia(x, y, '#5EB6F2', '#2E78B8')
-    t.sprite(COROA, {'O': '#6E4A0E', 'Y': '#FFD24A', 'S': '#E3A21A', 'b': '#FFFBE0', 'W': '#FFFFFF', 'R': '#F04A6A', 'B': '#5EB6F2', 'P': '#C8325A'}, M - 12, 0)
-    for (x, y) in [(20, 5), (60, 5)]:
-        brilho(t, x, y, 2)
+    no_topo = Y0 - g - len(COROA_CIMA)
+    t.sprite(COROA_CIMA, {'O': '#6E4A0E', 'Y': '#FFD24A', 'S': '#E3A21A', 'b': '#FFFBE0', 'R': '#F04A6A'}, M - 7, no_topo + 1)
     salva('coroa', t)
 
 
 # ---------------------------------------------------------------- coração: moldura em formato de coração, com renda e laço
 def coracao_moldura():
     t = Tela(S)
-    cx, cy, r = M, 41, 27.5
+    cx, cy = M, 41
     buraco = set(coracao_forma(cx, cy, 22.5))
-    corpo = set(coracao_forma(cx, cy, r))
-    renda = set(coracao_forma(cx, cy, r + 2.6))
+    # borda fininha (uns 2 px) e sem renda: mais limpa
+    corpo = set(coracao_forma(cx, cy, 24.8))
     c = t.camada()
-    for p in renda:
-        c.set(*p, '#FFD6E6')
-    # bolinhas da renda (furinhos brancos espaçados na beirada)
-    for p in renda - corpo:
-        if (p[0] + p[1]) % 4 == 0:
-            c.set(*p, '#FFFFFF')
     for p in corpo:
         c.set(*p, '#FF9EC4')
     for p in corpo:
@@ -347,11 +341,6 @@ def coracao_moldura():
             c.set(x, y, '#FFC2D8')
         elif (x, y + 1) not in corpo or (x + 1, y) not in corpo:
             c.set(x, y, '#E26A9A')
-    # filete colado na foto
-    for p in corpo:
-        x, y = p
-        if p not in buraco and any(n in buraco for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]):
-            c.set(x, y, '#C2507E')
     for p in buraco:
         c.apaga(*p)
     c.contorno('#8A2E52', dentro=lambda x, y: (x, y) not in buraco)
