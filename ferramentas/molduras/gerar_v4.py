@@ -217,19 +217,58 @@ def gatinho():
     salva('gatinho', t)
 
 
-# ---------------------------------------------------------------- coraçõezinhos: poucos corações, um em cada canto e um com asinhas em cima
+# ---------------------------------------------------------------- coraçõezinhos: coraçõezinhos leves e pinguinhos soltos em volta
+CORACAOZINHO = [
+    '.OO.OO.',
+    'OLLOLLO',
+    'ObLLLLO',
+    'OLLLLSO',
+    '.OLLSO.',
+    '..OSO..',
+    '...O...',
+]
+PINGO_CORACAO = [
+    'LL.LL',
+    'LLLLL',
+    '.LLL.',
+    '..L..',
+]
+ASINHA = [
+    'OO...',
+    'OWOO.',
+    'OWWWO',
+    '.OWWO',
+    '..OO.',
+]
+
+
 def coracoes():
     t = Tela(S)
     g = 4
     anel_quadrado(t, X0, Y0, X1, Y1, g, bisel('#8A2E52', '#FFE0EC', '#FFC2D8', '#F28AB6', '#C2507E', g))
-    # poucos corações: um em cada canto e o coraçãozinho com asinhas no meio de cima
-    cor = {'O': '#8A1F4A', 'R': '#FF7AA8', 'S': '#E04A82', 'b': '#FFFFFF'}
-    for (x, y) in [(10, 10), (70, 10), (10, 70), (70, 70)]:
-        t.sprite(CORACAO_DES, cor, x - 5, y - 5)
-    asa = {'O': '#8A7AA8', 'W': '#FFFFFF', 'S': '#D6E6F8'}
-    t.sprite(ASA, asa, M - 13, 3)
-    t.sprite([l[::-1] for l in ASA], asa, M + 5, 3)
-    t.sprite(CORACAO_DES, cor, M - 5, 3)
+    # tudo solto, com 1 px de respiro da moldura (a moldura vai de 9 a 70), e espelhado dos dois lados
+    leve = {'O': '#E07AA8', 'L': '#FFC2DA', 'S': '#FFA3C8', 'b': '#FFFFFF'}
+    pingo = {'L': '#FFB3D1'}
+    def dos_dois_lados(grade, pal, x, y):
+        w = len(grade[0])
+        t.sprite(grade, pal, x, y)
+        t.sprite(grade, pal, S - x - w, y)
+    # coraçõezinhos nos cantos (de fora) e pinguinhos de coração no meio dos lados
+    dos_dois_lados(CORACAOZINHO, leve, 1, 1)
+    dos_dois_lados(CORACAOZINHO, leve, 1, 72)
+    dos_dois_lados(PINGO_CORACAO, pingo, 2, 38)
+    t.sprite(PINGO_CORACAO, pingo, M - 2, 75)
+    # pinguinhos (bolinhas de 2 px) espalhados
+    for (x, y) in [(4, 22), (4, 56), (22, 4), (22, 75)]:
+        for (px, py) in [(x, y), (S - x - 2, y)]:
+            for i in (0, 1):
+                for j in (0, 1):
+                    t.set(px + i, py + j, '#FFC2DA')
+    # no meio de cima: um coraçãozinho com asinhas, solto acima da moldura
+    t.sprite(CORACAOZINHO, leve, M - 3, 1)
+    asa = {'O': '#A898C8', 'W': '#FFFFFF'}
+    t.sprite(ASINHA, asa, M - 8, 1)
+    t.sprite([l[::-1] for l in ASINHA], asa, M + 3, 1)
     salva('coracoes', t)
 
 
@@ -326,75 +365,48 @@ def coroa():
 
 
 # ---------------------------------------------------------------- coração: moldura em formato de coração, com renda e laço
-def _curva_coracao(cx, cy, esc, n=400):
-    """a linha do coração (a de sempre: x = 16 sen³t, y = 13 cos t − 5 cos 2t − 2 cos 3t − cos 4t)"""
-    pts = []
-    for k in range(n):
-        u = 2 * math.pi * k / n
-        x = 16 * math.sin(u) ** 3
-        y = 13 * math.cos(u) - 5 * math.cos(2 * u) - 2 * math.cos(3 * u) - math.cos(4 * u)
-        pts.append((cx + x * esc, cy - y * esc))
-    return pts
-
-
-def _distancia(px, py, pts):
-    """distância com sinal até a linha (negativa = dentro do coração)"""
-    melhor = 1e9
-    dentro = False
-    for i in range(len(pts)):
-        (x1, y1), (x2, y2) = pts[i], pts[(i + 1) % len(pts)]
-        if (y1 > py) != (y2 > py) and px < x1 + (py - y1) * (x2 - x1) / (y2 - y1):
-            dentro = not dentro
-        vx, vy = x2 - x1, y2 - y1
-        L = vx * vx + vy * vy or 1
-        t = max(0, min(1, ((px - x1) * vx + (py - y1) * vy) / L))
-        melhor = min(melhor, math.hypot(px - x1 - t * vx, py - y1 - t * vy))
-    return -melhor if dentro else melhor
+def _dentro_coracao(px, py, cx, topo, R):
+    """coração de pixel art "normal": duas bolinhas em cima e lados retos em diagonal (45°) até a ponta"""
+    d = 0.8 * R  # as bolinhas se encostam um pouco: o "v" de cima não fica fundo demais
+    c = topo + R
+    for sx in (-1, 1):
+        if (px - (cx + sx * d)) ** 2 + (py - c) ** 2 <= R * R:
+            return True
+    # parte de baixo: entre as diagonais que saem tangentes às bolinhas e se encontram na ponta
+    ponta = c + d + R * math.sqrt(2)
+    tangente = c + R / math.sqrt(2)  # altura onde a diagonal encosta na bolinha
+    if c <= py < tangente:
+        return abs(px - cx) <= d  # o meio, entre as duas bolinhas
+    if tangente <= py <= ponta:
+        return abs(px - cx) <= ponta - py  # a 45°: a meia largura diminui 1 por linha
+    return False
 
 
 def coracao_moldura():
-    """só o formato de coração: borda rosa lisa, da mesma largura em volta toda, com contorno escuro. sem enfeite."""
+    """coração normal: borda rosa lisa e contorno escuro, sem enfeite. a foto é recortada no coração."""
     t = Tela(S)
-    esc = 1.95  # o coração tem 32 de largura: 32 x 1,95 = 62 px de buraco
-    pts = _curva_coracao(0, 0, esc)
-    # centraliza (com a borda) na tela
-    xs_ = [x for x, _ in pts]
-    ys_ = [y for _, y in pts]
-    ox = S / 2 - (max(xs_) + min(xs_)) / 2
-    oy = S / 2 - (max(ys_) + min(ys_)) / 2
-    pts = [(x + ox, y + oy) for (x, y) in pts]
-    buraco = set()
-    for y in range(S):
-        for x in range(S):
-            d = _distancia(x + 0.5, y + 0.5, pts)
-            if d < 0.5:
-                buraco.add((x, y))  # a foto vai até aqui (a linha de dentro cobre a beirada)
-            if -0.5 <= d < 0.5:
-                t.set(x, y, '#8A2E52')  # linha fininha colada na foto
-            elif 0.5 <= d < 3.5:
-                t.set(x, y, '#FF9EC4')  # borda rosa lisa
-            elif 3.5 <= d < 4.5:
-                t.set(x, y, '#8A2E52')  # contorno de fora
-    # no bico de cima a linha de dentro forma um risquinho descendo: o que tem foto dos dois lados vira foto
-    for y in range(S):
-        x = 0
-        while x < S:
-            if (x, y) in t.px:
-                ini = x
-                while x < S and (x, y) in t.px:
-                    x += 1
-                vazio = lambda q: (q, y) in buraco and (q, y) not in t.px
-                if x - ini <= 2 and vazio(ini - 1) and vazio(x):
-                    for q in range(ini, x):
-                        t.apaga(q, y)
-            else:
-                x += 1
+    R = 19
+    alto = R + 0.8 * R + R * math.sqrt(2)  # do topo das bolinhas até a ponta
+    topo = (S - alto) / 2
+    cx = S / 2  # entre dois pixels: a ponta fica com 2 px, simétrica
+    buraco = {(x, y) for y in range(S) for x in range(S) if _dentro_coracao(x + 0.5, y + 0.5, cx, topo, R)}
+    # tira os pixelzinhos soltos (o do alto de cada bolinha espeta pra cima)
+    for _ in range(2):
+        buraco = {(x, y) for (x, y) in buraco if sum(n in buraco for n in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]) >= 2}
+    # borda rosa: 3 px em volta (bolinha de raio 3), depois o contorno escuro de 1 px
+    perto = [(i, j) for i in range(-3, 4) for j in range(-3, 4) if i * i + j * j <= 9]
+    borda = {(x + i, y + j) for (x, y) in buraco for (i, j) in perto} - buraco
+    c = t.camada()
+    for p in borda:
+        c.set(*p, '#FF9EC4')
+    c.contorno('#8A2E52', dentro=lambda x, y: (x, y) not in buraco)
+    t.cola(c)
     xs = [x for x, _ in buraco]
     ys = [y for _, y in buraco]
     bx0, by0, bx1, by1 = min(xs), min(ys), max(xs) + 1, max(ys) + 1
-    # a foto é quadrada: um quadrado que cobre o coração inteiro, com uma máscara no formato do buraco
-    L = max(bx1 - bx0, by1 - by0)
-    qx0, qy0 = (bx0 + bx1 - L) // 2, (by0 + by1 - L) // 2
+    # a foto é quadrada (largura do coração) e fica alinhada em cima: o rosto cai na parte larga do coração
+    L = bx1 - bx0
+    qx0, qy0 = bx0, by0
     from PIL import Image
     masc = Image.new('RGBA', (L, L), (0, 0, 0, 0))
     mp = masc.load()
