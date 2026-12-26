@@ -120,6 +120,19 @@ LACO = [
     '.......OLLSO.OSLO......',
     '.......OOOO...OOOO.....',
 ]
+# coração desenhado pixel por pixel (fica mais bonito que o calculado nesse tamanho)
+CORACAO_DES = [
+    '.OOO...OOO.',
+    'ORRRO.ORRRO',
+    'ORbRROORRRO',
+    'ORbRRRRRRRO',
+    'ORRRRRRRRSO',
+    '.ORRRRRRSO.',
+    '..ORRRRSO..',
+    '...ORRSO...',
+    '....OSO....',
+    '.....O.....',
+]
 LACINHO = [
     '.OO.....OO.',
     'OLLO...OLLO',
@@ -181,25 +194,19 @@ def gatinho():
     salva('gatinho', t)
 
 
-# ---------------------------------------------------------------- coraçõezinhos: corações de vários tamanhos, asinhas em cima
+# ---------------------------------------------------------------- coraçõezinhos: poucos corações, um em cada canto e um com asinhas em cima
 def coracoes():
     t = Tela(S)
     g = 4
     anel_quadrado(t, X0, Y0, X1, Y1, g, bisel('#8A2E52', '#FFE0EC', '#FFC2D8', '#F28AB6', '#C2507E', g))
-    # grandes nos cantos, médios no meio dos lados, pequenos entre eles (simétrico)
+    # poucos corações: um em cada canto e o coraçãozinho com asinhas no meio de cima
+    cor = {'O': '#8A1F4A', 'R': '#FF7AA8', 'S': '#E04A82', 'b': '#FFFFFF'}
     for (x, y) in [(10, 10), (70, 10), (10, 70), (70, 70)]:
-        coracao(t, x, y, 5.2)
-    for (x, y) in [(M, 72), (8, M), (72, M)]:
-        coracao(t, x, y, 3.6)
-    for (x, y) in [(25, 9), (55, 9), (25, 72), (55, 72), (9, 25), (9, 55), (71, 25), (71, 55)]:
-        coracao(t, x, y, 2.6, base='#FF9EC4', claro='#FFD6E6', escuro='#F07AA6')
-    # coraçãozinho com asinhas no meio de cima
+        t.sprite(CORACAO_DES, cor, x - 5, y - 5)
     asa = {'O': '#8A7AA8', 'W': '#FFFFFF', 'S': '#D6E6F8'}
     t.sprite(ASA, asa, M - 13, 3)
     t.sprite([l[::-1] for l in ASA], asa, M + 5, 3)
-    coracao(t, M, 8, 3.8)
-    for (x, y) in [(3, 18), (76, 18), (3, 62), (76, 62)]:
-        brilho(t, x, y, 1, '#FFB3D1')
+    t.sprite(CORACAO_DES, cor, M - 5, 3)
     salva('coracoes', t)
 
 
@@ -274,7 +281,7 @@ def moedas():
     salva('moedas', t)
 
 
-# ---------------------------------------------------------------- lacinho: laço grande com fitas descendo, lacinhos embaixo, xadrez rosa
+# ---------------------------------------------------------------- lacinho: um laço grande em cima e xadrezinho rosa embaixo
 def laco():
     t = Tela(S)
     g = 5
@@ -290,18 +297,8 @@ def laco():
         return '#FFD0E0' if d == g - 2 and lado in ('cima', 'esq') else '#F7A9C8'
     anel_quadrado(t, X0, Y0, X1, Y1, g, borda)
     rosa = {'O': '#8A2E52', 'L': '#FF9EC4', 'S': '#E26A9A', 'b': '#FFFFFF', 'K': '#E26A9A'}
-    # fitas descendo pelos dois lados (onduladas, espelhadas)
-    fita = t.camada()
-    for y in range(14, 62):
-        o = round(math.sin(y / 5) * 1.5)
-        for k in range(3):
-            fita.set(5 + o + k, y, '#FF9EC4' if k else '#FFC2D8')
-            fita.set(74 - o - k, y, '#FF9EC4' if k else '#FFC2D8')
-    fita.contorno('#8A2E52')
-    t.cola(fita)
+    # só o laço grande em cima, centrado (sem fitas nem lacinhos nos lados)
     t.sprite(LACO, rosa, M - 11, 1)
-    t.sprite(LACINHO, rosa, 3, 66)
-    t.sprite(LACINHO, rosa, 66, 66)
     salva('laco', t)
 
 
