@@ -10,7 +10,7 @@ regras (pra ficarem harmônicas e do mesmo tamanho):
 """
 import math, os, sys, json
 sys.path.insert(0, os.path.dirname(__file__))
-from pixel import Tela, disco, anel_quadrado, buraco_pct
+from pixel import Tela, disco, anel_quadrado, buraco_pct, ESTRELA as ESTRELA_V2, BRILHINHO as BRILHINHO_V2, CORACAO_P as CORACAO_P_V2
 
 S = 60
 SAIDA = os.path.join(os.path.dirname(__file__), '..', '..', 'public', 'novos', 'molduras')
@@ -205,17 +205,19 @@ def flores():
     salva('flores', t, False)
 
 
-# ---------------------------------------------------------------- nas nuvens: coroa de bolotas iguais em volta
-def bolota(t: Tela, cx, cy, r):
+# ---------------------------------------------------------------- nas nuvens (a versão de 24/12, que ela preferiu)
+def bolota_v2(t: Tela, cx, cy, r):
+    """uma bolota de nuvem: branca, sombra azulada embaixo à direita e um risquinho de sombra na beirada de baixo"""
     for y in range(int(cy - r - 1), int(cy + r + 2)):
         for x in range(int(cx - r - 1), int(cx + r + 2)):
             dx, dy = x + 0.5 - cx, y + 0.5 - cy
             d = math.hypot(dx, dy)
             if d > r:
                 continue
-            if d > r - 1 and dy > r * 0.2:
+            # a bolota de cima sempre cobre a de baixo: a beirada de baixo dela vira a linha que separa as duas
+            if d > r - 1 and dy > r * 0.15:
                 c = '#9DBBE3'
-            elif math.hypot(dx + 1.4, dy + 1.6) > r - 0.4 and dy > -r * 0.2:
+            elif math.hypot(dx + 1.6, dy + 1.8) > r - 0.4 and dy > -r * 0.2:
                 c = '#D6E6F8'
             else:
                 c = '#FFFFFF'
@@ -223,22 +225,41 @@ def bolota(t: Tela, cx, cy, r):
 
 
 def nuvens():
+    RCX, RCY, RR = 30, 33, 18  # a versão de que ela gostou: buraco redondo um pouco mais embaixo
+    fora = lambda x, y, r=18: (x + 0.5 - RCX) ** 2 + (y + 0.5 - RCY) ** 2 > r * r
     t = Tela(S)
     nuvem = t.camada()
-    n = 12
-    pts = [(RCX + 23.5 * math.cos(k / n * 2 * math.pi - math.pi / 2), RCY + 23.5 * math.sin(k / n * 2 * math.pi - math.pi / 2)) for k in range(n)]
-    for cx, cy in sorted(pts, key=lambda p: p[1]):
-        bolota(nuvem, cx, cy, 5.2)
+    # coroa de bolotas em volta do buraco: de cima pra baixo (as de baixo ficam por cima, parece fofo)
+    bolotas = []
+    n = 14
+    for k in range(n):
+        a = k / n * 2 * math.pi - math.pi / 2
+        r = 6.4 + 1.4 * math.sin(a * 2 + 0.7)
+        bolotas.append((RCX + 22.5 * math.cos(a), RCY + 21.5 * math.sin(a), r))
+    # nuvens extras: uma grande em cima à esquerda e uma embaixo à direita
+    bolotas += [(11, 14, 6.0), (18, 9, 5.0), (49, 50, 6.0), (54, 44, 4.6), (42, 55, 4.8)]
+    for cx, cy, r in sorted(bolotas, key=lambda b: b[1]):
+        bolota_v2(nuvem, cx, cy, r)
     for (x, y) in list(nuvem.px):
-        if not fora_do_redondo(x, y, RR + 0.6):
+        if not fora(x, y, RR + 0.6):
             nuvem.apaga(x, y)
     t.cola(nuvem)
-    t.contorno('#7393C4', dentro=lambda x, y: fora_do_redondo(x, y, RR + 0.6))
+    t.contorno('#7393C4', dentro=lambda x, y: fora(x, y, RR + 0.6))
+    # beiradinha azul clara colada na foto
     for y in range(S):
         for x in range(S):
-            if RR < math.hypot(x + 0.5 - RCX, y + 0.5 - RCY) <= RR + 1.1:
+            d = math.hypot(x + 0.5 - RCX, y + 0.5 - RCY)
+            if RR < d <= RR + 1.1:
                 t.set(x, y, '#A8CDF0')
-    salva('nuvem', t, True)
+    # estrelinhas e brilhos
+    amarelo = {'Y': '#FFD95A', 'b': '#FFFFFF'}
+    t.sprite(ESTRELA_V2, amarelo, 46, 4, contorno='#C8962E')
+    t.sprite(BRILHINHO_V2, amarelo, 54, 22, contorno='#C8962E')
+    t.sprite(BRILHINHO_V2, amarelo, 2, 33, contorno='#C8962E')
+    t.sprite(BRILHINHO_V2, {'Y': '#FFB8D9', 'b': '#FFFFFF'}, 31, 1, contorno='#C77AA0')
+    t.sprite(CORACAO_P_V2, {'X': '#FFB8D9'}, 6, 50, contorno='#C77AA0')
+    t.png(os.path.join(SAIDA, 'px-nuvem.png'))
+    molduras['nuvem'] = {'buraco': buraco_pct(S, RCX - RR, RCY - RR, RCX + RR, RCY + RR), 'redonda': True}
 
 
 # ---------------------------------------------------------------- moedinhas: moldura dourada, moeda em cada canto, pedrinha no meio dos lados
@@ -338,23 +359,25 @@ def pastel():
     salva('lacinho', t, True)
 
 
-# ---------------------------------------------------------------- gatinhos: círculo limpo e 6 gatinhos bem espaçados
+# ---------------------------------------------------------------- gatinhos: círculo simples e 6 gatinhos afastados em volta
 def gatinhos():
-    t = Tela(S)
-    for y in range(S):
-        for x in range(S):
-            d = math.hypot(x + 0.5 - RCX, y + 0.5 - RCY)
-            if RR < d <= RR + 1.2:
-                t.set(x, y, '#FFFFFF')
-            elif RR + 1.2 < d <= RR + 2.3:
-                t.set(x, y, '#E9DDF5')
-    t.contorno('#6A5A80', dentro=lambda x, y: fora_do_redondo(x, y, RR))
+    # tela maior (72) só pra caber o espaço entre o círculo e os gatinhos; a foto fica do mesmo tamanho (sobra no novos.ts)
+    T, cx, cy, r = 72, 36, 36, 20
+    t = Tela(T)
+    fora = lambda x, y, rr=r: (x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 > rr * rr
+    for y in range(T):
+        for x in range(T):
+            d = math.hypot(x + 0.5 - cx, y + 0.5 - cy)
+            if r < d <= r + 2:
+                t.set(x, y, '#F3EAFB')
+    t.contorno('#7A6A90', dentro=lambda x, y: fora(x, y))
     pelos = [('#FFFFFF', '#2E2A33'), ('#F6A75E', '#7A3E12'), ('#B9B4C4', '#3A3442')]
     for k in range(6):
         a = k / 6 * 2 * math.pi - math.pi / 2
         c, o = pelos[k % 3]
-        no_centro(t, GATO, {'O': o, 'C': c, 'P': '#F7A9C0', 'K': '#2E2A33'}, round(RCX + 24.5 * math.cos(a)), round(RCY + 24.5 * math.sin(a)))
-    salva('gatinhos', t, True)
+        no_centro(t, GATO, {'O': o, 'C': c, 'P': '#F7A9C0', 'K': '#2E2A33'}, round(cx + 30 * math.cos(a)), round(cy + 30 * math.sin(a)))
+    t.png(os.path.join(SAIDA, 'px-gatinhos.png'))
+    molduras['gatinhos'] = {'buraco': buraco_pct(T, cx - r, cy - r, cx + r, cy + r), 'redonda': True}
 
 
 TODAS = ['gatinho', 'estrelas', 'coracoes', 'coracao', 'flores', 'nuvens', 'moedas', 'laco', 'coroa', 'retro', 'pastel', 'gatinhos']
