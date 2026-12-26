@@ -1,6 +1,7 @@
 import type { RoutineItem, Task, View } from './types'
 import { addDays, dateKey, itemsForDate, parseKey } from './lib'
 import { type DadosLembretes, lembretesDoDia } from './lembretes'
+import { refeicoesDe } from './casa'
 
 /* ============================================================
    avisos: notificações do celular (só no APK)
@@ -77,6 +78,20 @@ export function planejarAvisos(d: DadosAvisos, cfg: ConfigAvisos, agora: Date): 
         if (!r.time || !r.days.includes(sem) || r.done.includes(dia) || r.skip.includes(dia)) continue
         if (r.createdAt && dia < r.createdAt) continue
         out.push({ em: quando(dia, r.time), titulo: `agora: ${r.title}`, texto: `rotina · ${r.time}`, tela: 'cron' })
+      }
+    }
+  }
+
+  // hora da ração (pets ligado): um aviso em cada horário que ainda não foi marcado
+  const pets = d.lembretes.pets
+  if (pets && pets.pets.length) {
+    const r = refeicoesDe(pets)
+    const nomes = pets.pets.map((x) => x.nome).filter(Boolean).join(', ')
+    for (let i = 0; i <= DIAS; i++) {
+      const dia = dateKey(addDays(agora, i))
+      for (const h of r.horarios) {
+        if ((r.feitas[dia] ?? []).includes(h)) continue
+        out.push({ em: quando(dia, h), titulo: 'hora da ração', texto: nomes ? `colocar a ração pra ${nomes}` : 'colocar a ração dos pets', tela: 'pets' })
       }
     }
   }

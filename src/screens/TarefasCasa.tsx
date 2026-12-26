@@ -12,7 +12,9 @@ import {
   limite,
   marcarFeita,
   nomeQuem,
+  nomesDa,
   novaTarefa,
+  quemDa,
   pendente,
   placarSemana,
   REPETE,
@@ -50,14 +52,14 @@ export function TarefasCasaTab() {
   const [filtro, setFiltro] = useState<string>('todos')
   const [criando, setCriando] = useState(false)
   const [editando, setEditando] = useState<string | null>(null)
-  const daPessoa = (t: TarefaCasa) => filtro === 'todos' || t.quem === filtro || (filtro !== 'todos' && !t.quem)
+  const daPessoa = (t: TarefaCasa) => filtro === 'todos' || quemDa(t).includes(filtro) || quemDa(t).length === 0
   const pra = c.tarefas.filter((t) => pendente(t, hoje) && daPessoa(t)).sort((a, b) => limite(a).localeCompare(limite(b)))
   const feitasHoje = c.tarefas.filter((t) => t.feita === hoje && daPessoa(t))
   const proximas = c.tarefas.filter((t) => !t.feita && t.dia > hoje && t.dia <= somaDias(hoje, 14) && daPessoa(t)).sort((a, b) => a.dia.localeCompare(b.dia))
   const dias = [...new Set(proximas.map((t) => t.dia))]
   const placar = placarSemana(c, hoje)
   const marcar = (t: TarefaCasa) => {
-    const por = t.quem || 'eu'
+    const por = quemDa(t)[0] || 'eu'
     app.setTarefasCasa((x) => marcarFeita(x, t.id, hoje, por))
     app.log(`[ ok ] ${t.titulo}: feita${t.repete ? ' (a próxima já está marcada)' : ''}`)
   }
@@ -159,11 +161,15 @@ function LinhaTarefa({ t, futura, onMarcar, onEditar }: { t: TarefaCasa; futura?
           {t.repete && <span className="ml-1 text-[11px] font-normal text-tinta-suave">↻ {REPETE.find((r) => r.id === t.repete)?.label}</span>}
         </span>
         <span className={`block text-[11px] ${atras ? 'font-bold text-forte' : 'text-tinta-suave'}`}>
-          {nomeQuem(c, t.quem, eu)} · {futura ? (t.prazo && t.prazo > t.dia ? `até ${t.prazo.slice(8)}/${t.prazo.slice(5, 7)}` : 'no dia') : textoPrazoTarefa(t, app.today)}
+          {nomesDa(c, t, eu)} · {futura ? (t.prazo && t.prazo > t.dia ? `até ${t.prazo.slice(8)}/${t.prazo.slice(5, 7)}` : 'no dia') : textoPrazoTarefa(t, app.today)}
           {t.reveza ? ' · reveza' : ''}
         </span>
       </button>
-      <Bolinha quem={t.quem} c={c} eu={eu} />
+      <span className="flex shrink-0 -space-x-1.5">
+        {(quemDa(t).length ? quemDa(t) : ['']).map((q) => (
+          <Bolinha key={q || 'qualquer'} quem={q} c={c} eu={eu} />
+        ))}
+      </span>
     </div>
   )
 }
@@ -175,7 +181,9 @@ function FormTarefa({ t, onDone }: { t?: TarefaCasa; onDone: () => void }) {
   const eu = app.profile.name || 'eu'
   const hoje = app.today
   const [titulo, setTitulo] = useState(t?.titulo ?? '')
-  const [quem, setQuem] = useState(t?.quem ?? 'eu')
+  /** quem faz: uma ou várias pessoas (vazio = qualquer um) */
+  const [quem, setQuem] = useState<string[]>(t ? quemDa(t) : ['eu'])
+  const alterna = (id: string) => (id === '' ? setQuem([]) : setQuem((q) => (q.includes(id) ? q.filter((x) => x !== id) : [...q, id])))
   const [dia, setDia] = useState(t?.dia ?? hoje)
   /** quantos dias depois do dia dá pra fazer (0 = no dia) */
   const [folga, setFolga] = useState(t?.prazo && t.prazo > t.dia ? Math.round((parseKey(t.prazo).getTime() - parseKey(t.dia).getTime()) / 86_400_000) : 0)
@@ -183,10 +191,18 @@ function FormTarefa({ t, onDone }: { t?: TarefaCasa; onDone: () => void }) {
   const [reveza, setReveza] = useState(!!t?.reveza)
   const salvar = () => {
     if (!titulo.trim()) return app.log('[ !! ] o que tem pra fazer?')
-    const dados = { titulo: titulo.trim(), quem, dia, prazo: folga > 0 ? somaDias(dia, folga) : undefined, repete: repete || undefined, reveza: (repete && reveza) || undefined }
+    const dados = {
+      titulo: titulo.trim(),
+      quem: quem[0] ?? '',
+      quemVarios: quem.length > 1 ? quem : undefined,
+      dia,
+      prazo: folga > 0 ? somaDias(dia, folga) : undefined,
+      repete: repete || undefined,
+      reveza: (repete && reveza && quem.length === 1) || undefined,
+    }
     if (t) app.setTarefasCasa((x) => ({ ...x, tarefas: x.tarefas.map((y) => (y.id === t.id ? { ...y, ...dados } : y)) }))
     else app.setTarefasCasa((x) => ({ ...x, tarefas: [...x.tarefas, novaTarefa(dados)] }))
-    app.log(t ? '[ ok ] tarefa atualizada' : `[ ok ] ${dados.titulo} pra ${nomeQuem(c, quem, eu)}`)
+    app.log(t ? '[ ok ] tarefa atualizada' : `[ ok ] ${dados.titulo} pra ${nomesDa(c, dados, eu)}`)
     onDone()
   }
   const chip = (on: boolean) => `shrink-0 px-2 py-1 text-[11px] font-bold ${on ? 'cantos bg-forte text-white' : 'moldura bg-campo active:bg-claro'}`
@@ -198,13 +214,16 @@ function FormTarefa({ t, onDone }: { t?: TarefaCasa; onDone: () => void }) {
         <Field value={titulo} onChange={(e) => setTitulo(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && salvar()} placeholder="ex: lavar a louça" autoFocus={!t} />
       </Labeled>
       <div>
-        <p className="mb-1 text-xs font-bold">pra quem</p>
+        <p className="mb-1 text-xs font-bold">pra quem (dá pra escolher mais de uma pessoa)</p>
         <div className="flex flex-wrap gap-1.5">
-          {pessoas.map((p) => (
-            <button key={p.id || 'qualquer'} type="button" aria-pressed={quem === p.id} onClick={() => setQuem(p.id)} className={chip(quem === p.id)}>
+          {pessoas.map((p) => {
+            const on = p.id === '' ? quem.length === 0 : quem.includes(p.id)
+            return (
+            <button key={p.id || 'qualquer'} type="button" aria-pressed={on} onClick={() => alterna(p.id)} className={chip(on)}>
               {p.nome}
             </button>
-          ))}
+            )
+          })}
         </div>
       </div>
       <div>
@@ -247,7 +266,7 @@ function FormTarefa({ t, onDone }: { t?: TarefaCasa; onDone: () => void }) {
             </button>
           ))}
         </div>
-        {repete && quem && c.pessoas.length > 0 && (
+        {repete && quem.length === 1 && c.pessoas.length > 0 && (
           <label className="mt-2 flex items-center gap-2 text-xs">
             <input type="checkbox" checked={reveza} onChange={(e) => setReveza(e.target.checked)} />
             revezar: cada vez fica pra uma pessoa da casa

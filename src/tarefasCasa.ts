@@ -18,8 +18,10 @@ export type Repete = 'diaria' | 'semanal' | 'quinzenal' | 'mensal'
 export interface TarefaCasa {
   id: string
   titulo: string
-  /** 'eu', o id de uma pessoa, ou '' = qualquer um */
+  /** 'eu', o id de uma pessoa, ou '' = qualquer um (a primeira de `quemVarios`, pras versões antigas) */
   quem: string
+  /** várias pessoas juntas (ex.: eu e mo). vazio = qualquer um */
+  quemVarios?: string[]
   /** dia de fazer (YYYY-MM-DD) */
   dia: string
   /** até quando dá pra fazer (YYYY-MM-DD). sem prazo = o próprio dia */
@@ -73,6 +75,7 @@ export function fixTarefasCasa(raw: unknown): CasaTarefas {
             id: t.id,
             titulo: String(t.titulo),
             quem: typeof t.quem === 'string' ? t.quem : '',
+            quemVarios: Array.isArray(t.quemVarios) && t.quemVarios.length ? t.quemVarios.filter((q) => typeof q === 'string') : undefined,
             dia: data(t.dia) ?? dateKey(new Date()),
             prazo: data(t.prazo),
             repete: REPETE.some((r) => r.id === t.repete) ? t.repete : undefined,
@@ -83,6 +86,17 @@ export function fixTarefasCasa(raw: unknown): CasaTarefas {
       : [],
     feitas: Array.isArray(o.feitas) ? o.feitas.filter((f) => f && f.id && f.em).slice(0, 200) : [],
   }
+}
+
+/** quem faz a tarefa (uma ou várias pessoas; vazio = qualquer um) */
+export const quemDa = (t: Pick<TarefaCasa, 'quem' | 'quemVarios'>): string[] => (t.quemVarios?.length ? t.quemVarios : t.quem ? [t.quem] : [])
+
+/** os nomes de quem faz: "jenny", "jenny e mo", "qualquer um" */
+export function nomesDa(c: CasaTarefas, t: Pick<TarefaCasa, 'quem' | 'quemVarios'>, eu: string) {
+  const q = quemDa(t)
+  if (!q.length) return 'qualquer um'
+  const n = q.map((x) => nomeQuem(c, x, eu))
+  return n.length === 1 ? n[0] : `${n.slice(0, -1).join(', ')} e ${n[n.length - 1]}`
 }
 
 /** o nome de quem faz ('eu' = o nome do perfil) */
@@ -133,14 +147,17 @@ function proximaPessoa(c: CasaTarefas, quem: string) {
 export function marcarFeita(c: CasaTarefas, id: string, hoje: string, por: string): CasaTarefas {
   const t = c.tarefas.find((x) => x.id === id)
   if (!t) return c
-  const feitas = [{ id: uid(), titulo: t.titulo, por: por || t.quem || 'eu', em: hoje }, ...c.feitas].slice(0, 200)
+  const feitas = [{ id: uid(), titulo: t.titulo, por: por || quemDa(t)[0] || 'eu', em: hoje }, ...c.feitas].slice(0, 200)
   if (!t.repete) return { ...c, feitas, tarefas: c.tarefas.map((x) => (x.id === id ? { ...x, feita: hoje, feitaPor: por || x.quem || 'eu' } : x)) }
   const passo = REPETE.find((r) => r.id === t.repete)?.dias ?? 7
   // a próxima vez conta a partir do dia marcado (se atrasou muito, não acumula várias de uma vez)
   let dia = t.dia
   while (dia <= hoje) dia = t.repete === 'mensal' ? dateKey(new Date(parseKey(dia).getFullYear(), parseKey(dia).getMonth() + 1, parseKey(dia).getDate())) : somaDias(dia, passo)
   const folga = t.prazo ? entre(t.dia, t.prazo) : 0
-  const prox: TarefaCasa = { ...t, dia, prazo: folga > 0 ? somaDias(dia, folga) : undefined, quem: t.reveza && t.quem ? proximaPessoa(c, t.quem) : t.quem, feita: undefined, feitaPor: undefined }
+  // revezar só faz sentido com uma pessoa por vez
+  const revezar = t.reveza && quemDa(t).length === 1
+  const proxQuem = revezar ? proximaPessoa(c, quemDa(t)[0]) : t.quem
+  const prox: TarefaCasa = { ...t, dia, prazo: folga > 0 ? somaDias(dia, folga) : undefined, quem: proxQuem, quemVarios: revezar ? undefined : t.quemVarios, feita: undefined, feitaPor: undefined }
   return { ...c, feitas, tarefas: c.tarefas.map((x) => (x.id === id ? prox : x)) }
 }
 

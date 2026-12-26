@@ -1,7 +1,7 @@
 import type { FinanceState, PantryData, PetsData, View } from './types'
 import type { ErvaData } from './erva'
 import { type Lista, contagem, diasPara, listaAberta } from './listas'
-import { type CasaTarefas, limite, nomeQuem } from './tarefasCasa'
+import { type CasaTarefas, limite, nomesDa } from './tarefasCasa'
 import { addDays, dateKey, parseKey, shortDate } from './lib'
 import { casaQuando, lembretesCasa, sugestoesMercado } from './casa'
 import { estoque, gramas, previsao } from './erva'
@@ -131,8 +131,7 @@ export function lembretesDoDia(d: DadosLembretes, dia: string, hoje: string): Le
   // tarefas da casa: as do dia (com o nome de quem faz) e, hoje, as atrasadas
   const tc = d.tarefasCasa
   if (tc) {
-    const quem = (q: string) => nomeQuem(tc, q, d.eu ?? 'eu')
-    const lista = (xs: typeof tc.tarefas) => xs.map((t) => `${t.titulo} (${quem(t.quem)})`).join(', ')
+    const lista = (xs: typeof tc.tarefas) => xs.map((t) => `${t.titulo} (${nomesDa(tc, t, d.eu ?? 'eu')})`).join(', ')
     const abertas = tc.tarefas.filter((t) => !t.feita)
     const atrasadas = ehHoje ? abertas.filter((t) => limite(t) < dia) : []
     const doDia = abertas.filter((t) => (ehHoje ? t.dia <= dia && limite(t) >= dia : t.dia === dia))

@@ -283,6 +283,40 @@ export function fixPets(raw: unknown): PetsData {
   }
 }
 
+/* ---------------- utensílios: de um, de vários ou de todos ---------------- */
+
+/** de quem é o utensílio (vazio = de todos) */
+export const donosDe = (c: { petId: string; petIds?: string[] }): string[] => (c.petIds?.length ? c.petIds : c.petId ? [c.petId] : [])
+
+/* ---------------- hora da ração ---------------- */
+
+export const REFEICOES_PADRAO = ['08:00', '19:00']
+
+/** os horários da ração e o que já foi marcado (cria sozinho 2x por dia) */
+export const refeicoesDe = (p: PetsData) => ({ horarios: p.refeicoes?.horarios?.length ? [...p.refeicoes.horarios].sort() : REFEICOES_PADRAO, feitas: p.refeicoes?.feitas ?? {} })
+
+/** marca/desmarca a ração de um horário (guarda só os últimos 14 dias) */
+export function marcaRefeicao(p: PetsData, dia: string, hora: string): PetsData {
+  const r = refeicoesDe(p)
+  const hoje = r.feitas[dia] ?? []
+  const feitasDia = hoje.includes(hora) ? hoje.filter((h) => h !== hora) : [...hoje, hora]
+  const corte = casaSoma(dia, -14)
+  const feitas = Object.fromEntries(Object.entries({ ...r.feitas, [dia]: feitasDia }).filter(([d]) => d >= corte))
+  return { ...p, refeicoes: { horarios: r.horarios, feitas } }
+}
+
+/**
+ * "ainda tem": diz quanto sobra no pacote aberto (em g ou unidades) e o app acerta o dia em que ele foi aberto
+ * pra conta de quando acaba bater com isso
+ */
+export function ajustaResto(s: PetSupply, pets: Pet[], hoje: string, resta: number): PetSupply {
+  const dia = consumoDia(s, pets)
+  const total = s.pacote * (s.unidade === 'kg' ? 1000 : 1)
+  if (dia <= 0 || total <= 0) return s
+  const usados = Math.max(0, Math.round((total - Math.min(resta, total)) / dia))
+  return { ...s, aberto: casaSoma(hoje, -usados) }
+}
+
 /** "2 anos e 3 meses", "5 meses", "3 semanas" ('' sem data) */
 export function idadePet(nasc: string, hoje: string): string {
   if (!nasc || nasc > hoje) return ''

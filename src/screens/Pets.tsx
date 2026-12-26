@@ -28,6 +28,7 @@ import {
 } from '../casa'
 import type { NivelCuidado, Sugestao } from '../casa'
 import { CasaChips, CasaLista, CasaNum, CasaSugestoes } from './Casa'
+import { ajustaResto, donosDe, marcaRefeicao, refeicoesDe } from '../casa'
 
 /* ============================================================
    ~/pets — cada pet e as necessidades dele, ração/areia (avisa antes de acabar),
@@ -38,7 +39,7 @@ type PetsAba = 'pets' | 'racao' | 'coisas' | 'saude' | 'compras'
 const PETS_ABAS: { id: PetsAba; label: string }[] = [
   { id: 'pets', label: 'pets' },
   { id: 'racao', label: 'ração' },
-  { id: 'coisas', label: 'coisas' },
+  { id: 'coisas', label: 'utensílios' },
   { id: 'saude', label: 'saúde' },
   { id: 'compras', label: 'compras' },
 ]
@@ -61,7 +62,7 @@ function PetCuidadoTag({ st, hojeFeito, hoje }: { st: { prox: string; dias: numb
 
 /* ---------------- aba pets ---------------- */
 
-/** o card de um pet: dados, necessidades e um resumo de ração, saúde e coisas (toque leva pra aba certa) */
+/** o card de um pet: dados, necessidades e um resumo de ração, saúde e utensílios (toque leva pra aba certa) */
 function PetCard({ pet, onEdit, irPara }: { pet: Pet; onEdit: () => void; irPara: (a: PetsAba) => void }) {
   const app = useApp()
   const p = app.pets
@@ -72,7 +73,7 @@ function PetCard({ pet, onEdit, irPara }: { pet: Pet; onEdit: () => void; irPara
     .map((c) => ({ c, st: statusCuidado(c, app.today) }))
     .filter((x) => x.st.nivel !== 'sem')
     .sort((a, b) => a.st.dias - b.st.dias)
-  const precisa = p.coisas.filter((c) => c.petId === pet.id && c.estado === 'precisa').length
+  const precisa = p.coisas.filter((c) => donosDe(c).includes(pet.id) && c.estado === 'precisa').length
   const linha = 'flex min-h-[40px] w-full items-center gap-2 border-t-2 border-dashed border-linha text-left text-xs active:bg-claro'
   return (
     <PixelCard title={<PetTitulo>{pet.nome || '(sem nome)'}</PetTitulo>} action={<TxtBtn onClick={onEdit}>editar</TxtBtn>} bodyClass="px-4 pb-2 pt-3">
@@ -99,11 +100,11 @@ function PetCard({ pet, onEdit, irPara }: { pet: Pet; onEdit: () => void; irPara
           <button type="button" className={linha} onClick={() => irPara('coisas')}>
             <span className="shrink-0 font-bold">precisa</span>
             <span className="min-w-0 flex-1">
-              {precisa} coisa{precisa > 1 ? 's' : ''}
+              {precisa} utensílio{precisa > 1 ? 's' : ''}
             </span>
           </button>
         )}
-        {!racoes.length && !saude.length && <p className="pb-1 text-[11px] text-tinta-suave">// diga o que ele come em ração e anote vacinas e remédios em saúde</p>}
+        {!racoes.length && !saude.length && <p className="pb-1 text-[11px] text-tinta-suave">// diga o que come em ração e anote vacinas e remédios em saúde</p>}
       </div>
     </PixelCard>
   )
@@ -124,7 +125,13 @@ function PetEditor({ pet, onClose }: { pet: Pet; onClose: () => void }) {
       ...prev,
       pets: prev.pets.filter((q) => q.id !== pet.id),
       cuidados: prev.cuidados.filter((c) => c.petId !== pet.id),
-      coisas: prev.coisas.filter((c) => c.petId !== pet.id),
+      // utensílio só desse pet sai junto; o de vários perde só esse dono
+      coisas: prev.coisas.flatMap((c) => {
+        const d = donosDe(c)
+        if (!d.includes(pet.id)) return [c]
+        const resto = d.filter((x) => x !== pet.id)
+        return resto.length ? [{ ...c, petId: resto[0], petIds: resto.length > 1 ? resto : undefined }] : []
+      }),
       suprimentos: prev.suprimentos.map((s) => {
         if (!(pet.id in s.consumo)) return s
         const consumo = { ...s.consumo }
@@ -134,7 +141,7 @@ function PetEditor({ pet, onClose }: { pet: Pet; onClose: () => void }) {
     }
     app.setPets(next)
     onClose()
-    app.log(`[ ok ] ${pet.nome || 'pet'} apagado, com a saúde e as coisas dele`, () => app.setPets((cur) => (cur === next ? prev : cur)))
+    app.log(`[ ok ] ${pet.nome || 'pet'} saiu da lista, com a saúde e os utensílios`, () => app.setPets((cur) => (cur === next ? prev : cur)))
   }
   return (
     <section className={`${CARD} space-y-3 p-4`}>
@@ -182,8 +189,8 @@ function PetsTabPets({ irPara }: { irPara: (a: PetsAba) => void }) {
   return (
     <>
       {p.pets.length === 0 && (
-        <PixelCard title="seus pets" help="um card por pet, com as necessidades dele. a ração e a areia ficam em ração, os brinquedos e afins em coisas, vacinas e remédios em saúde, e a lista de compras deles em compras.">
-          <p className="text-xs leading-relaxed text-tinta-suave">// nenhum pet ainda. cadastre cada um pra acompanhar ração, coisas, compras e saúde.</p>
+        <PixelCard title="seus pets" help="um card por pet, com as necessidades dele. a ração e a areia ficam em ração, os brinquedos e afins em utensílios, vacinas e remédios em saúde, e a lista de compras deles em compras.">
+          <p className="text-xs leading-relaxed text-tinta-suave">// nenhum pet ainda. cadastre cada um pra acompanhar ração, utensílios, compras e saúde.</p>
         </PixelCard>
       )}
       {p.pets.map((pet) =>
@@ -212,6 +219,16 @@ function PetSupplyCard({ s, onEdit }: { s: PetSupply; onEdit: () => void }) {
     .map((x) => `${x.nome || '?'} ${s.consumo[x.id]}`)
     .join(' + ')
   const naL = naLista(p.lista, s.id, s.nome)
+  /** corrigindo quanto ainda tem no pacote aberto */
+  const [corrige, setCorrige] = useState(false)
+  const total = s.pacote * (s.unidade === 'kg' ? 1000 : 1)
+  const aindaTem = (resta: number) => {
+    const prev = app.pets
+    const next = { ...prev, suprimentos: prev.suprimentos.map((x) => (x.id === s.id ? ajustaResto(x, prev.pets, app.today, resta) : x)) }
+    app.setPets(next)
+    setCorrige(false)
+    app.log(`[ ok ] ${s.nome}: ainda tem ${resta} ${un}, a conta foi acertada`, () => app.setPets((cur) => (cur === next ? prev : cur)))
+  }
   const abrirNovo = () => {
     const prev = app.pets
     const sobra = Math.max(0, s.estoque - 1)
@@ -249,10 +266,40 @@ function PetSupplyCard({ s, onEdit }: { s: PetSupply; onEdit: () => void }) {
         <br />
         {dia ? `${quem} = ${dia} ${un}/dia` : 'consumo por dia não informado'}
       </p>
+      {corrige && r && dia > 0 && total > 0 && (
+        <div className="mt-3 space-y-2 border-2 border-dashed border-linha bg-claro p-2 text-xs">
+          <p className="font-bold">quanto ainda tem no pacote aberto?</p>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              ['quase nada', 0.1],
+              ['1/4', 0.25],
+              ['metade', 0.5],
+              ['3/4', 0.75],
+            ].map(([l, f]) => (
+              <TxtBtn key={l as string} onClick={() => aindaTem(Math.round(total * (f as number)))}>
+                {l}
+              </TxtBtn>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <span>ou</span>
+            <CasaNum value={0} onChange={(v) => v > 0 && aindaTem(v)} className="w-24" placeholder={un === 'g' ? 'ex: 300' : 'ex: 4'} label="quanto ainda tem" />
+            <span>{un}</span>
+            <TxtBtn className="ml-auto" onClick={() => setCorrige(false)}>
+              cancelar
+            </TxtBtn>
+          </div>
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <BlockBtn size="sm" onClick={abrirNovo}>
           [ abri um pacote novo ]
         </BlockBtn>
+        {r && dia > 0 && total > 0 && !corrige && (
+          <BlockBtn size="sm" onClick={() => setCorrige(true)}>
+            {r.dias <= 2 ? '[ ainda tem ]' : '[ corrigir quanto tem ]'}
+          </BlockBtn>
+        )}
         {naL ? (
           <Tag tone="neon">na lista</Tag>
         ) : (
@@ -344,6 +391,63 @@ function PetSupplyEditor({ s, onClose }: { s: PetSupply; onClose: () => void }) 
   )
 }
 
+/** hora da ração: um check por horário do dia (cria sozinho 2x por dia; dá pra mudar quantas vezes e os horários) */
+function RefeicoesCard() {
+  const app = useApp()
+  const p = app.pets
+  const r = refeicoesDe(p)
+  const feitas = r.feitas[app.today] ?? []
+  const [editar, setEditar] = useState(false)
+  const salvaHorarios = (horarios: string[]) => app.setPets((d) => ({ ...d, refeicoes: { horarios: [...new Set(horarios)].sort(), feitas: refeicoesDe(d).feitas } }))
+  const agora = `${String(app.now.getHours()).padStart(2, '0')}:${String(app.now.getMinutes()).padStart(2, '0')}`
+  const nomes = p.pets.map((x) => x.nome).filter(Boolean).join(', ')
+  return (
+    <PixelCard
+      title={`hora da ração · ${feitas.filter((h) => r.horarios.includes(h)).length}/${r.horarios.length}`}
+      action={<TxtBtn onClick={() => setEditar((e) => !e)}>{editar ? 'pronto' : 'editar'}</TxtBtn>}
+      help="um check pra cada vez que coloca a ração no dia. o app avisa no horário (se os avisos estiverem ligados). em [ editar ] dá pra mudar quantas vezes por dia e os horários."
+      bodyClass="px-4 py-3"
+    >
+      {!editar ? (
+        <div className="flex flex-wrap gap-2">
+          {r.horarios.map((h) => {
+            const on = feitas.includes(h)
+            const passou = !on && h < agora
+            return (
+              <button
+                key={h}
+                type="button"
+                aria-pressed={on}
+                onClick={() => app.setPets((d) => marcaRefeicao(d, app.today, h))}
+                className={`flex min-h-[48px] min-w-[72px] flex-col items-center justify-center px-2 text-xs font-bold ${on ? 'cantos bg-forte text-white' : passou ? 'moldura bg-salmao/40' : 'moldura bg-campo active:bg-claro'}`}
+              >
+                <span>{h}</span>
+                <span>{on ? '[X] colocou' : '[ ]'}</span>
+              </button>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="space-y-2 text-xs">
+          <p className="font-bold">vezes por dia: {r.horarios.length}</p>
+          {r.horarios.map((h, i) => (
+            <div key={h + i} className="flex items-center gap-2">
+              <Field type="time" className="w-[130px]" value={h} onChange={(e) => e.target.value && salvaHorarios(r.horarios.map((x, j) => (j === i ? e.target.value : x)))} />
+              {r.horarios.length > 1 && (
+                <TxtBtn danger onClick={() => salvaHorarios(r.horarios.filter((_, j) => j !== i))}>
+                  tirar
+                </TxtBtn>
+              )}
+            </div>
+          ))}
+          {r.horarios.length < 6 && <TxtBtn onClick={() => salvaHorarios([...r.horarios, r.horarios.includes('12:00') ? '15:00' : '12:00'])}>+ mais uma vez</TxtBtn>}
+        </div>
+      )}
+      {nomes && !editar && <p className="mt-2 text-[11px] text-tinta-suave">pra {nomes}</p>}
+    </PixelCard>
+  )
+}
+
 function PetsTabRacao() {
   const app = useApp()
   const p = app.pets
@@ -355,6 +459,7 @@ function PetsTabRacao() {
   }
   return (
     <>
+      {p.pets.length > 0 && <RefeicoesCard />}
       {p.suprimentos.length === 0 && (
         <PixelCard title="ração e areia" help="cadastre cada ração (e a areia, o sachê...) com o tamanho do pacote, o dia em que abriu e quanto cada pet consome por dia. o app calcula quando acaba, avisa no ~/ e sugere comprar antes.">
           <p className="text-xs leading-relaxed text-tinta-suave">// nada cadastrado. com o tamanho do pacote e quanto cada um come por dia, o app avisa antes de acabar.</p>
@@ -425,7 +530,6 @@ function PetCoisaEditor({ c, onClose }: { c: PetCoisa; onClose: () => void }) {
     onClose()
     app.log(`[ ok ] "${c.nome}" apagado`, () => app.setPets((cur) => (cur === next ? prev : cur)))
   }
-  const donos = [{ id: '', label: 'todos' }, ...p.pets.map((x) => ({ id: x.id, label: x.nome || '(sem nome)' }))]
   return (
     <section className="-mx-4 space-y-3 border-b-2 border-dashed border-linha bg-claro px-4 py-3">
       <Labeled label="nome">
@@ -436,7 +540,7 @@ function PetCoisaEditor({ c, onClose }: { c: PetCoisa; onClose: () => void }) {
       </Labeled>
       {p.pets.length > 0 && (
         <Labeled label="de quem">
-          <CasaChips options={donos} value={c.petId} onChange={(petId) => patch({ petId })} />
+          <DonosChips pets={p.pets} value={donosDe(c)} onChange={(d) => patch({ petId: d[0] ?? '', petIds: d.length > 1 ? d : undefined })} />
         </Labeled>
       )}
       {c.desde && c.estado !== 'precisa' && <p className="text-xs text-tinta-suave">tem desde {casaData(c.desde)}</p>}
@@ -450,35 +554,56 @@ function PetCoisaEditor({ c, onClose }: { c: PetCoisa; onClose: () => void }) {
   )
 }
 
+/** de quem: "todos" ou um ou mais pets (toque marca e desmarca) */
+function DonosChips({ pets, value, onChange }: { pets: Pet[]; value: string[]; onChange: (d: string[]) => void }) {
+  return (
+    <div className="flex flex-wrap gap-1">
+      <TxtBtn active={value.length === 0} onClick={() => onChange([])}>
+        todos
+      </TxtBtn>
+      {pets.map((x) => (
+        <TxtBtn key={x.id} active={value.includes(x.id)} onClick={() => onChange(value.includes(x.id) ? value.filter((y) => y !== x.id) : [...value, x.id])}>
+          {x.nome || '(sem nome)'}
+        </TxtBtn>
+      ))}
+    </div>
+  )
+}
+
 function PetsTabCoisas() {
   const app = useApp()
   const p = app.pets
   const [nome, setNome] = useState('')
-  const [dono, setDono] = useState('')
+  const [donos, setDonos] = useState<string[]>([])
   const [aberto, setAberto] = useState<string | null>(null)
   const add = (estado: PetCoisaEstado) => {
     const n = nome.trim()
     if (!n) return
-    const c: PetCoisa = { id: uid(), petId: dono, nome: n, estado, desde: estado === 'precisa' ? undefined : app.today }
+    const c: PetCoisa = { id: uid(), petId: donos[0] ?? '', petIds: donos.length > 1 ? donos : undefined, nome: n, estado, desde: estado === 'precisa' ? undefined : app.today }
     app.setPets((d) => ({ ...d, coisas: [...d.coisas, c], lista: estado === 'precisa' ? poeNaLista(d.lista, n, c.id) : d.lista }))
     setNome('')
     app.log(estado === 'precisa' ? `[ ok ] "${n}" anotado e na lista dos pets` : `[ ok ] "${n}" anotado`)
   }
-  const donos = [{ id: '', label: 'todos' }, ...p.pets.map((x) => ({ id: x.id, label: x.nome || '(sem nome)' }))]
-  const grupos = [...p.pets.map((x) => ({ id: x.id, label: x.nome || '(sem nome)' })), { id: '', label: 'de todos' }]
-    .map((g) => ({ ...g, itens: p.coisas.filter((c) => (g.id ? c.petId === g.id : !p.pets.some((x) => x.id === c.petId))) }))
-    .filter((g) => g.itens.length)
+  const nomePet = (id: string) => p.pets.find((x) => x.id === id)?.nome || '(sem nome)'
+  // um grupo por "de quem": cada pet, cada combinação de pets e "de todos" (no fim)
+  const chave = (c: PetCoisa) => donosDe(c).filter((id) => p.pets.some((x) => x.id === id)).sort().join(',')
+  const chaves = [...new Set(p.coisas.map(chave))].sort((x, y) => (x === '' ? 1 : y === '' ? -1 : x.split(',').length - y.split(',').length || x.localeCompare(y)))
+  const grupos = chaves.map((k) => {
+    const ids = k ? k.split(',') : []
+    const nomes = ids.map(nomePet)
+    return { id: k, label: ids.length === 0 ? 'de todos' : nomes.length === 1 ? nomes[0] : `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}`, itens: p.coisas.filter((c) => chave(c) === k) }
+  })
   return (
     <>
       <PixelCard
-        title="anotar coisa"
-        help="brinquedo, cama, arranhador, caixa de transporte, comedouro... [ + tem ] anota o que eles já têm. [ + precisa ] anota o que falta e já põe na lista dos pets."
+        title="anotar utensílio"
+        help="brinquedo, cama, arranhador, caixa de transporte, comedouro... [ + tem ] anota o que já têm. [ + precisa ] anota o que falta e já põe na lista dos pets. dá pra escolher mais de um pet."
       >
-        <Field value={nome} placeholder="ex: varinha de pena, arranhador" aria-label="coisa nova" onChange={(e) => setNome(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add('bom')} />
+        <Field value={nome} placeholder="ex: varinha de pena, arranhador" aria-label="utensílio novo" onChange={(e) => setNome(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add('bom')} />
         {p.pets.length > 0 && (
           <div className="mt-2">
-            <p className="mb-1 text-xs font-bold">de quem</p>
-            <CasaChips options={donos} value={dono} onChange={setDono} />
+            <p className="mb-1 text-xs font-bold">de quem (dá pra escolher mais de um)</p>
+            <DonosChips pets={p.pets} value={donos} onChange={setDonos} />
           </div>
         )}
         <div className="mt-3 grid grid-cols-2 gap-2">
@@ -490,9 +615,9 @@ function PetsTabCoisas() {
       </PixelCard>
       {grupos.length > 0 && (
         <PixelCard
-          title="o que eles têm"
+          title="utensílios"
           bodyClass="px-4 pb-2 pt-1"
-          help="toque numa coisa pra mudar como está: novo, bom, gasto (hora de trocar) ou precisa (ainda não tem). gasto e precisa aparecem nas sugestões da lista dos pets."
+          help="toque num utensílio pra mudar como está (novo, bom, gasto ou precisa) e de quem é. gasto e precisa aparecem nas sugestões da lista dos pets."
         >
           {grupos.map((g) => (
             <div key={g.id || 'todos'} className="pt-2">
@@ -726,7 +851,7 @@ function PetsTabCompras() {
         setLista={(fn) => set((d) => ({ ...d, lista: fn(d.lista) }))}
         categoria="pets"
         placeholder="ex: petisco, areia, brinquedo"
-        depois="ração e areia viram pacote guardado (ou o aberto, se o de agora acabou) e as coisas passam a ser 'novo'"
+        depois="ração e areia viram pacote guardado (ou o aberto, se o de agora acabou) e os utensílios passam a ser 'novo'"
         onComprar={comprar}
         help="marque [X] o que for pegando. [ fiz as compras ]: ração e areia entram como pacote fechado (ou viram o pacote aberto, se o de agora acabou) e o que eles precisavam passa a ser 'novo'. o resto fica pra próxima."
       />

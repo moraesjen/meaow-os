@@ -405,8 +405,10 @@ export type PetCoisaEstado = 'novo' | 'bom' | 'gasto' | 'precisa'
 /** o que os pets têm (brinquedo, cama, arranhador...) ou precisam ter */
 export interface PetCoisa {
   id: string
-  /** '' = de todos */
+  /** '' = de todos (o primeiro de `petIds`, pras versões antigas) */
   petId: string
+  /** de mais de um pet (ex.: gohan e bulma). vazio = de todos */
+  petIds?: string[]
   nome: string
   estado: PetCoisaEstado
   /** desde quando tem (YYYY-MM-DD) */
@@ -438,4 +440,6 @@ export interface PetsData {
   lista: ShopItem[]
   /** sugestões dispensadas até as próximas compras (ids) */
   dispensadas: string[]
+  /** hora de colocar a ração: os horários do dia e o que já foi marcado (dia -> horários). sem nada: 08:00 e 19:00 */
+  refeicoes?: { horarios: string[]; feitas: Record<string, string[]> }
 }
