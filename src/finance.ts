@@ -769,7 +769,7 @@ export interface Previsao {
   ate: string
   salario: number
   /** contas que vão vencer no próximo mês (as que repetem já contam com a parcela seguinte) */
-  contas: { nome: string; vence: string; valor: number }[]
+  contas: ContaPrevista[]
   contasTotal: number
   limites: number
   compras: number
@@ -779,12 +779,31 @@ export interface Previsao {
    */
   faltaAgora: number
   /** o que entra no buraco deste mês (pra mostrar de onde veio) */
-  agora: { contas: { nome: string; vence: string; valor: number }[]; contasTotal: number; limites: number; compras: number; emConta: number }
+  agora: { contas: ContaPrevista[]; contasTotal: number; limites: number; compras: number; emConta: number }
+  /** contas deste mês (pagas ou não) que não voltam no mês que vem: as de uma vez só e as que estão na última parcela */
+  naoVoltam: string[]
   /** salário − falta deste mês − contas */
   sobraContas: number
   /** salário − falta deste mês − contas − limites − compras (negativo = falta) */
   sobra: number
 }
+
+export interface ContaPrevista {
+  nome: string
+  vence: string
+  valor: number
+  /** como ela repete, em palavras: "todo mês", "parcela 2 de 3", "última parcela", "só uma vez" */
+  tipo: string
+}
+
+/** a conta repete? (pra explicar na previsão) */
+export function tipoDaConta(b: Bill): string {
+  if (b.repete === 'mensal') return 'todo mês'
+  if (b.repete === 'unica') return 'só uma vez'
+  return b.parcelaAtual >= b.parcelas ? 'última parcela' : `parcela ${b.parcelaAtual} de ${b.parcelas}`
+}
+const naoVolta = (b: Bill) => b.repete === 'unica' || (b.repete === 'parcelada' && b.parcelaAtual >= b.parcelas)
+const prevista = (b: Bill): ContaPrevista => ({ nome: billLabel(b), vence: b.vence, valor: b.valor, tipo: tipoDaConta(b) })
 
 /** quanto deve sobrar do próximo salário depois das contas, limites e compras do mês que vem */
 export function previsaoProximo(f: FinanceState, c: FinanceCalc): Previsao {
@@ -794,7 +813,7 @@ export function previsaoProximo(f: FinanceState, c: FinanceCalc): Previsao {
   for (const b of f.bills) {
     let occ: Bill | null = b
     for (let i = 0; occ && occ.vence < ate && i < 24; i++) {
-      if (occ.vence >= de) contas.push({ nome: billLabel(occ), vence: occ.vence, valor: occ.valor })
+      if (occ.vence >= de) contas.push(prevista(occ))
       occ = advanceBill(occ)
     }
   }
@@ -806,14 +825,17 @@ export function previsaoProximo(f: FinanceState, c: FinanceCalc): Previsao {
   // o mês de agora não fecha zerado: se o dinheiro de hoje não cobre o que ainda vence antes do salário, a diferença sai dele
   const faltaAgora = round2(Math.max(0, -c.livre))
   const agora = {
-    contas: c.billsDue.map((b) => ({ nome: billLabel(b), vence: b.vence, valor: b.valor })),
+    contas: c.billsDue.map(prevista),
     contasTotal: c.billsDueTotal,
     limites: c.limitsReserved,
     compras: c.purchasesReserved,
     emConta: round2(c.emConta - c.guardado),
   }
   const sobraContas = round2(salario - faltaAgora - contasTotal)
-  return { de, ate, salario, contas, contasTotal, limites, compras, faltaAgora, agora, sobraContas, sobra: round2(sobraContas - limites - compras) }
+  // o que é deste mês e não volta: pagas (a conta ficou guardada no pagamento) e as que ainda faltam pagar
+  const pagas = c.paid.flatMap((e) => (e.origem?.tipo === 'conta' && e.origem.bill ? [e.origem.bill] : []))
+  const naoVoltam = [...new Set([...pagas, ...c.billsDue].filter(naoVolta).map((b) => b.nome))]
+  return { de, ate, salario, contas, contasTotal, limites, compras, faltaAgora, agora, naoVoltam, sobraContas, sobra: round2(sobraContas - limites - compras) }
 }
 
 /* ---------------- como está indo: ritmo de gasto do dia a dia ---------------- */

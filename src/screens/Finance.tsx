@@ -2028,112 +2028,79 @@ function PrevisaoBox({ c }: { c: FinanceCalc }) {
   const [aberto, setAberto] = useState(false)
   const p = previsaoProximo(app.fin, c)
   const quando = finDate(p.de, app.today)
-  if (p.salario <= 0)
-    return (
-      <p className="moldura mt-3 bg-claro p-2 text-[11px]">
-        // pra ver quanto sobra do próximo salário, coloque o valor dele no mês financeiro (lá embaixo).
-      </p>
-    )
-  const temReserva = p.limites > 0 || p.compras > 0
+  const ateHoje = finDate(lastDay(p.de), app.today)
   // negativo = não sobra: mostra "falta R$ ..." em vermelho
   const valor = (v: number) => <b className={`tabular-nums ${v < 0 ? 'text-forte' : ''}`}>{v < 0 ? `falta ${brl(-v)}` : brl(v)}</b>
+  const linha = (rotulo: string, v: ReactNode, forte = false, sub = false) => (
+    <div className={`flex justify-between gap-2 ${forte ? 'border-t border-linha/60 pt-1 font-bold' : ''} ${sub ? 'pl-3 text-[11px] text-tinta-suave' : ''}`}>
+      <span className="min-w-0 truncate">{rotulo}</span>
+      {typeof v === 'number' ? <b className={`tabular-nums ${sub ? 'font-normal' : ''}`}>{brl(v)}</b> : v}
+    </div>
+  )
+  // este mês: o que entrou − o que já saiu = em conta; − o que ainda falta pagar e os limites = o que sobra (ou falta)
+  const antes = Math.round((c.emConta - c.entradas + c.gastos) * 100) / 100
+  const sobraMes = c.livre
+  const temReserva = p.limites > 0 || p.compras > 0
+  const contasAgora = p.agora.contas
   return (
     <div className="moldura mt-3 bg-claro p-3 text-xs">
       <button type="button" onClick={() => setAberto((a) => !a)} className="block w-full text-left">
         <span className="flex min-h-[28px] items-center justify-between gap-2">
-          <span className="font-bold">previsão · salário de {quando}</span>
+          <span className="font-bold">quanto sobra</span>
           <span className="text-[11px] text-tinta-suave">{aberto ? '[ - ]' : '[ + ]'}</span>
         </span>
         <span className="flex justify-between gap-2">
-          <span>sobra depois das contas</span>
-          {valor(p.sobraContas)}
+          <span>este mês (até {ateHoje})</span>
+          {valor(sobraMes)}
         </span>
-        {temReserva && (
+        {p.salario > 0 && (
           <span className="flex justify-between gap-2">
-            <span>sobra depois dos limites{p.compras > 0 ? ' e compras' : ''}</span>
+            <span>mês que vem (salário de {quando})</span>
             {valor(p.sobra)}
           </span>
         )}
       </button>
       {aberto && (
         <div className="mt-2 space-y-1 border-t-2 border-dashed border-linha/60 pt-2">
-          <div className="flex justify-between">
-            <span>+ salário</span>
-            <b className="tabular-nums">{brl(p.salario)}</b>
-          </div>
-          {p.faltaAgora > 0 && (
-            <>
-              <div className="flex justify-between">
-                <span>- falta deste mês</span>
-                <b className="tabular-nums text-forte">{brl(p.faltaAgora)}</b>
-              </div>
-              <p className="pl-3 text-[11px] text-tinta-suave">o dinheiro de hoje não cobre o que ainda vence antes do salário:</p>
-              {p.agora.contas.map((x, i) => (
-                <div key={i} className="flex justify-between pl-3 text-[11px] text-tinta-suave">
-                  <span className="min-w-0 truncate">
-                    {x.nome} · {finDate(x.vence, app.today)}
-                  </span>
-                  <span className="tabular-nums">{brl(x.valor)}</span>
-                </div>
-              ))}
-              {p.agora.limites > 0 && (
-                <div className="flex justify-between pl-3 text-[11px] text-tinta-suave">
-                  <span>o que falta dos limites deste mês</span>
-                  <span className="tabular-nums">{brl(p.agora.limites)}</span>
-                </div>
-              )}
-              {p.agora.compras > 0 && (
-                <div className="flex justify-between pl-3 text-[11px] text-tinta-suave">
-                  <span>compras deste mês</span>
-                  <span className="tabular-nums">{brl(p.agora.compras)}</span>
-                </div>
-              )}
-              <div className="flex justify-between pl-3 text-[11px] text-tinta-suave">
-                <span>- em conta hoje{app.fin.leftovers.some((l) => !l.resgatado) ? ' (fora o guardado)' : ''}</span>
-                <span className="tabular-nums">{brl(p.agora.emConta)}</span>
-              </div>
-            </>
-          )}
-          <div className="flex justify-between">
-            <span>- contas até {finDate(lastDay(p.ate), app.today)}</span>
-            <b className="tabular-nums">{brl(p.contasTotal)}</b>
-          </div>
-          {p.contas.map((x, i) => (
-            <div key={i} className="flex justify-between pl-3 text-[11px] text-tinta-suave">
-              <span className="min-w-0 truncate">
-                {x.nome} · {finDate(x.vence, app.today)}
-              </span>
-              <span className="tabular-nums">{brl(x.valor)}</span>
-            </div>
+          <p className="font-bold">este mês · até {ateHoje}</p>
+          {Math.abs(antes) > 0.005 && linha(antes > 0 ? '+ já tinha no começo do mês' : '- já estava faltando no começo do mês', Math.abs(antes))}
+          {linha('+ entrou este mês', c.entradas)}
+          {linha('- já saiu este mês (pagas e gastos)', c.gastos)}
+          {linha('= em conta hoje', c.emConta, true)}
+          {c.guardado > 0 && linha('- guardado à parte', c.guardado)}
+          {linha('- contas que faltam pagar', p.agora.contasTotal)}
+          {contasAgora.map((x, i) => (
+            <div key={i}>{linha(`${x.nome} · ${finDate(x.vence, app.today)} · ${x.tipo}`, x.valor, false, true)}</div>
           ))}
-          <div className="flex justify-between border-t border-linha/60 pt-1">
-            <span className="font-bold">= sobra depois das contas</span>
-            {valor(p.sobraContas)}
-          </div>
-          {p.limites > 0 && (
-            <div className="flex justify-between">
-              <span>- limites</span>
-              <b className="tabular-nums">{brl(p.limites)}</b>
-            </div>
+          {p.agora.limites > 0 && linha('- o que falta dos limites', p.agora.limites)}
+          {p.agora.compras > 0 && linha('- compras do mês', p.agora.compras)}
+          {linha('= sobra deste mês', valor(sobraMes), true)}
+          {sobraMes < 0 && <p className="text-[11px] text-tinta-suave">o que falta sai do próximo salário (já está na conta do mês que vem).</p>}
+
+          {p.salario > 0 ? (
+            <>
+              <p className="pt-2 font-bold">mês que vem · salário de {quando}</p>
+              {linha('+ salário', p.salario)}
+              {p.faltaAgora > 0 && linha('- o que falta deste mês', <b className="tabular-nums text-forte">{brl(p.faltaAgora)}</b>)}
+              {linha(`- contas até ${finDate(lastDay(p.ate), app.today)}`, p.contasTotal)}
+              {p.contas.map((x, i) => (
+                <div key={i}>{linha(`${x.nome} · ${finDate(x.vence, app.today)} · ${x.tipo}`, x.valor, false, true)}</div>
+              ))}
+              {p.naoVoltam.length > 0 && (
+                <p className="pl-3 text-[11px] text-tinta-suave">não voltam (eram de uma vez só ou acabaram as parcelas): {p.naoVoltam.join(', ')}</p>
+              )}
+              {linha('= sobra depois das contas', valor(p.sobraContas), true)}
+              {p.limites > 0 && linha('- limites', p.limites)}
+              {p.compras > 0 && linha('- compras do mês', p.compras)}
+              {temReserva && linha(`= sobra depois dos limites${p.compras > 0 ? ' e compras' : ''}`, valor(p.sobra), true)}
+              <p className="text-[11px] text-tinta-suave">
+                {p.sobra < 0 ? `não sobra: faltam ${brl(-p.sobra)}. vale rever os limites ou as contas. ` : ''}
+                o app sabe pelo tipo de cada conta: "todo mês" volta sempre, a parcelada vai até a última parcela e a de "só uma vez" não volta. pra mudar, toque no nome dela na lista de contas.
+              </p>
+            </>
+          ) : (
+            <p className="pt-2 text-[11px] text-tinta-suave">// pra ver o mês que vem, coloque o valor do salário no mês financeiro (lá embaixo).</p>
           )}
-          {p.compras > 0 && (
-            <div className="flex justify-between">
-              <span>- compras do mês</span>
-              <b className="tabular-nums">{brl(p.compras)}</b>
-            </div>
-          )}
-          {temReserva && (
-            <div className="flex justify-between border-t-2 border-linha pt-1">
-              <span className="font-bold">= sobra depois dos limites{p.compras > 0 ? ' e compras' : ''}</span>
-              {valor(p.sobra)}
-            </div>
-          )}
-          <p className="text-[11px] text-tinta-suave">
-            {p.sobra < 0 ? `não sobra: faltam ${brl(-p.sobra)}. vale rever os limites ou as contas. ` : ''}
-            {p.faltaAgora > 0
-              ? `o que falta deste mês já está descontado do salário.`
-              : `o que sobrar deste mês (${brl(c.livre)} livre hoje) fica guardado à parte.`}
-          </p>
         </div>
       )}
     </div>
