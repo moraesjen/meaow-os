@@ -773,9 +773,16 @@ export interface Previsao {
   contasTotal: number
   limites: number
   compras: number
-  /** salário − contas */
+  /**
+   * o que falta neste mês: o dinheiro em conta hoje (fora o guardado) não cobre as contas que vencem antes
+   * do salário + o que falta dos limites e compras deste mês. esse buraco sai do próximo salário.
+   */
+  faltaAgora: number
+  /** o que entra no buraco deste mês (pra mostrar de onde veio) */
+  agora: { contas: { nome: string; vence: string; valor: number }[]; contasTotal: number; limites: number; compras: number; emConta: number }
+  /** salário − falta deste mês − contas */
   sobraContas: number
-  /** salário − contas − limites − compras */
+  /** salário − falta deste mês − contas − limites − compras (negativo = falta) */
   sobra: number
 }
 
@@ -796,7 +803,17 @@ export function previsaoProximo(f: FinanceState, c: FinanceCalc): Previsao {
   const limites = round2(sum(f.limits.map((l) => l.valor)))
   const compras = round2(sum(f.purchases.map((p) => p.valor)))
   const salario = round2(f.renda)
-  return { de, ate, salario, contas, contasTotal, limites, compras, sobraContas: round2(salario - contasTotal), sobra: round2(salario - contasTotal - limites - compras) }
+  // o mês de agora não fecha zerado: se o dinheiro de hoje não cobre o que ainda vence antes do salário, a diferença sai dele
+  const faltaAgora = round2(Math.max(0, -c.livre))
+  const agora = {
+    contas: c.billsDue.map((b) => ({ nome: billLabel(b), vence: b.vence, valor: b.valor })),
+    contasTotal: c.billsDueTotal,
+    limites: c.limitsReserved,
+    compras: c.purchasesReserved,
+    emConta: round2(c.emConta - c.guardado),
+  }
+  const sobraContas = round2(salario - faltaAgora - contasTotal)
+  return { de, ate, salario, contas, contasTotal, limites, compras, faltaAgora, agora, sobraContas, sobra: round2(sobraContas - limites - compras) }
 }
 
 /* ---------------- como está indo: ritmo de gasto do dia a dia ---------------- */

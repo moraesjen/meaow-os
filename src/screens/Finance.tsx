@@ -2035,7 +2035,8 @@ function PrevisaoBox({ c }: { c: FinanceCalc }) {
       </p>
     )
   const temReserva = p.limites > 0 || p.compras > 0
-  const valor = (v: number) => <b className={`tabular-nums ${v < 0 ? 'text-forte' : ''}`}>{brl(v)}</b>
+  // negativo = não sobra: mostra "falta R$ ..." em vermelho
+  const valor = (v: number) => <b className={`tabular-nums ${v < 0 ? 'text-forte' : ''}`}>{v < 0 ? `falta ${brl(-v)}` : brl(v)}</b>
   return (
     <div className="moldura mt-3 bg-claro p-3 text-xs">
       <button type="button" onClick={() => setAberto((a) => !a)} className="block w-full text-left">
@@ -2060,6 +2061,39 @@ function PrevisaoBox({ c }: { c: FinanceCalc }) {
             <span>+ salário</span>
             <b className="tabular-nums">{brl(p.salario)}</b>
           </div>
+          {p.faltaAgora > 0 && (
+            <>
+              <div className="flex justify-between">
+                <span>- falta deste mês</span>
+                <b className="tabular-nums text-forte">{brl(p.faltaAgora)}</b>
+              </div>
+              <p className="pl-3 text-[11px] text-tinta-suave">o dinheiro de hoje não cobre o que ainda vence antes do salário:</p>
+              {p.agora.contas.map((x, i) => (
+                <div key={i} className="flex justify-between pl-3 text-[11px] text-tinta-suave">
+                  <span className="min-w-0 truncate">
+                    {x.nome} · {finDate(x.vence, app.today)}
+                  </span>
+                  <span className="tabular-nums">{brl(x.valor)}</span>
+                </div>
+              ))}
+              {p.agora.limites > 0 && (
+                <div className="flex justify-between pl-3 text-[11px] text-tinta-suave">
+                  <span>o que falta dos limites deste mês</span>
+                  <span className="tabular-nums">{brl(p.agora.limites)}</span>
+                </div>
+              )}
+              {p.agora.compras > 0 && (
+                <div className="flex justify-between pl-3 text-[11px] text-tinta-suave">
+                  <span>compras deste mês</span>
+                  <span className="tabular-nums">{brl(p.agora.compras)}</span>
+                </div>
+              )}
+              <div className="flex justify-between pl-3 text-[11px] text-tinta-suave">
+                <span>- em conta hoje{app.fin.leftovers.some((l) => !l.resgatado) ? ' (fora o guardado)' : ''}</span>
+                <span className="tabular-nums">{brl(p.agora.emConta)}</span>
+              </div>
+            </>
+          )}
           <div className="flex justify-between">
             <span>- contas até {finDate(lastDay(p.ate), app.today)}</span>
             <b className="tabular-nums">{brl(p.contasTotal)}</b>
@@ -2095,8 +2129,10 @@ function PrevisaoBox({ c }: { c: FinanceCalc }) {
             </div>
           )}
           <p className="text-[11px] text-tinta-suave">
-            {p.sobra < 0 ? 'as contas passam do salário: vale rever os limites ou guardar a sobra deste mês. ' : ''}
-            o que sobrar deste mês ({brl(Math.max(0, c.livre))} livre hoje) fica guardado à parte.
+            {p.sobra < 0 ? `não sobra: faltam ${brl(-p.sobra)}. vale rever os limites ou as contas. ` : ''}
+            {p.faltaAgora > 0
+              ? `o que falta deste mês já está descontado do salário.`
+              : `o que sobrar deste mês (${brl(c.livre)} livre hoje) fica guardado à parte.`}
           </p>
         </div>
       )}
